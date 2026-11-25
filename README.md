@@ -70,6 +70,10 @@ docker compose -f docker/docker-compose.yml exec vault sh /vault/config/init-pki
 
 Key design: private keys never leave Vault. The service sends a SHA-256 hash to Vault Transit, which returns the raw signature. The certificate is issued via Vault PKI using a CSR built from the Transit key's public key, ensuring the certificate and signing key are aligned.
 
+## Legal Standing
+
+Tawqi signatures are uncertified electronic signatures under Indonesian law (UU ITE, PP 71/2019): legally valid, suited to internal and institutional documents, not to contracts or documents that require a PSrE-certified signature. See [docs/legal-and-usage.md](docs/legal-and-usage.md) for the Article 11 mapping, document suitability, and the product requirements that follow.
+
 ## Project Structure
 
 ```

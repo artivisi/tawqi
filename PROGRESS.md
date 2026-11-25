@@ -168,6 +168,18 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | Deployment | 0 | 3 | 3 |
 | **Total** | **17** | **63** | **80** |
 
+### Requirements from Legal and Usage Guidance — NOT STARTED
+
+Source: `docs/legal-and-usage.md`.
+
+| Item | Status | Notes |
+|------|--------|-------|
+| Random verification token for QR + public verify | NOT STARTED | `QrCodeService` currently encodes sequential `documentCode` |
+| Verify page shows document content + original PDF | NOT STARTED | |
+| Document revocation (`REVOKED`, reason, timestamp, API, audit) | NOT STARTED | Needs migration: `chk_document_status` |
+| Institutional signer + unattended signing API | NOT STARTED | Template-type allow-list per institutional signer |
+| TOTP second factor on sign action | NOT STARTED | |
+
 ## Next Implementation Phase
 
 Per CLAUDE.md bootstrap priority, phase 6 is **PDF signing service** — the core value of the application. This requires:

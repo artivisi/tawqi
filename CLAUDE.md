@@ -170,6 +170,16 @@ tawqi/
 6. Signed PDF stored → status becomes `SIGNED`
 7. Webhook dispatched to originating application
 
+### Legal and Usage Requirements
+
+`docs/legal-and-usage.md` maps UU ITE Article 11 to Tawqi features and defines requirements that override parts of this file:
+
+- Public verification resolves by a random 128-bit verification token, never by the sequential `documentCode` (prevents enumeration)
+- Verify page shows document content and the original signed PDF, not only signature validity
+- Documents can be revoked (`REVOKED` status, reason, timestamp) independently of certificate revocation
+- Unattended signing by institutional signers, restricted to an allow-list of template types per signer
+- TOTP second factor on the personal sign action
+
 ### Vault PKI Integration
 
 - Root CA mounted at `pki-root/` — offline, issues only the intermediate
