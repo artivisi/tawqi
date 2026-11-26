@@ -56,6 +56,10 @@ jobs:
         env:
           MAVEN_OPTS: -Xmx2g
 
+      # Fails when a screenshot referenced by docs/manual was not captured by the functional tests.
+      - name: Generate user manual
+        run: ./mvnw -B -q exec:java -Dexec.mainClass=id.artivisi.tawqi.manual.UserManualGenerator -Dexec.classpathScope=test
+
       - name: Coverage summary
         if: always()
         run: |

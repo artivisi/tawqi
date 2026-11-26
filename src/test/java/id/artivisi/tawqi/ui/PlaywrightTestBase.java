@@ -1,0 +1,138 @@
+package id.artivisi.tawqi.ui;
+
+import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.BrowserContext;
+import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Page;
+import com.microsoft.playwright.Playwright;
+import id.artivisi.tawqi.TawqiTestConfig;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.extension.RegisterExtension;
+import org.junit.jupiter.api.extension.TestWatcher;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.annotation.Import;
+import org.springframework.test.context.ActiveProfiles;
+
+/**
+ * Browser tests against the embedded server. Chromium resolves the installation's sign and
+ * verify hostnames to 127.0.0.1, so requests carry the real Host and pass host routing.
+ *
+ * <p>System properties: {@code -Dplaywright.headless=false}, {@code -Dplaywright.slowmo=200}.
+ * Screenshots for the user manual go to {@code target/user-manual/screenshots/}; a failing
+ * test leaves a screenshot and the page HTML in {@code target/playwright-debug/}.
+ */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+@Import(TawqiTestConfig.class)
+@ActiveProfiles("test")
+public abstract class PlaywrightTestBase {
+
+    public static final String SIGN_HOST = "sign.test.local";
+    public static final String VERIFY_HOST = "verify.test.local";
+    public static final Path MANUAL_SCREENSHOTS = Path.of("target", "user-manual", "screenshots");
+    private static final Path DEBUG_DIR = Path.of("target", "playwright-debug");
+
+    protected static Playwright playwright;
+    protected static Browser browser;
+    protected BrowserContext context;
+    protected Page page;
+
+    @LocalServerPort
+    protected int port;
+
+    @RegisterExtension
+    final TestWatcher failureArtifacts = new TestWatcher() {
+        @Override
+        public void testFailed(ExtensionContext ctx, Throwable cause) {
+            captureDebug(ctx.getRequiredTestClass().getSimpleName() + "-" + ctx.getRequiredTestMethod().getName());
+        }
+    };
+
+    @BeforeAll
+    static void launchBrowser() {
+        playwright = Playwright.create();
+        browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
+                .setHeadless(!"false".equals(System.getProperty("playwright.headless")))
+                .setSlowMo(Double.parseDouble(System.getProperty("playwright.slowmo", "0")))
+                .setArgs(List.of("--host-resolver-rules=MAP " + SIGN_HOST + " 127.0.0.1, MAP "
+                        + VERIFY_HOST + " 127.0.0.1")));
+    }
+
+    @AfterAll
+    static void closeBrowser() {
+        if (browser != null) {
+            browser.close();
+        }
+        if (playwright != null) {
+            playwright.close();
+        }
+    }
+
+    /** Phone-sized by default: public pages are opened from a QR scan. */
+    @BeforeEach
+    void openPage() {
+        context = browser.newContext(contextOptions());
+        page = context.newPage();
+        page.setDefaultTimeout(15_000);
+        page.onConsoleMessage(msg -> {
+            if ("error".equals(msg.type())) {
+                System.err.println("BROWSER ERROR: " + msg.text());
+            }
+        });
+    }
+
+    protected Browser.NewContextOptions contextOptions() {
+        return new Browser.NewContextOptions()
+                .setViewportSize(390, 844)
+                .setDeviceScaleFactor(2)
+                .setIsMobile(true)
+                .setHasTouch(true)
+                .setLocale("id-ID");
+    }
+
+    @AfterEach
+    void closePage() {
+        if (context != null) {
+            context.close();
+        }
+    }
+
+    protected String verifyUrl(String path) {
+        return "http://" + VERIFY_HOST + ":" + port + path;
+    }
+
+    protected String signUrl(String path) {
+        return "http://" + SIGN_HOST + ":" + port + path;
+    }
+
+    /**
+     * Screenshot for the user manual, referenced from docs/manual as
+     * {@code screenshots/<name>.png}. Full page, so the whole procedure step is visible.
+     */
+    protected void manualScreenshot(String name) {
+        Path target = MANUAL_SCREENSHOTS.resolve(name + ".png");
+        page.screenshot(new Page.ScreenshotOptions().setPath(target).setFullPage(true));
+    }
+
+    private void captureDebug(String name) {
+        if (page == null || page.isClosed()) {
+            return;
+        }
+        try {
+            Files.createDirectories(DEBUG_DIR);
+            page.screenshot(new Page.ScreenshotOptions().setPath(DEBUG_DIR.resolve(name + ".png")).setFullPage(true));
+            Files.writeString(DEBUG_DIR.resolve(name + ".html"), page.content());
+            System.err.println("Playwright debug artifacts: " + DEBUG_DIR.resolve(name) + ".{png,html} url=" + page.url());
+        } catch (IOException | RuntimeException e) {
+            System.err.println("Could not capture Playwright debug artifacts: " + e.getMessage());
+        }
+    }
+}

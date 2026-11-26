@@ -140,6 +140,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `signing/BatchSigningTest.java` | NOT STARTED | Template + CSV → bulk sign → ZIP |
 | `signing/RejectFlowTest.java` | DONE | Covered in `SigningServiceTest.rejectAndRevoke` |
 | `verification/PdfVerificationTest.java` | NOT STARTED | Upload signed PDF → validate |
+| `functional/VerifyFunctionalTest.java` | DONE | Manual 03-verifikasi step by step, screenshots |
 | `verification/VerifyPageTest.java` | DONE | Page per status, PDF, upload, CRL/CA, routing, security headers |
 | `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
 | `api/DocumentApiTest.java` | DONE | Contract, auth, scope, idempotency, sign-now, revoke, host routing |
@@ -156,6 +157,8 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `.semgrep/tawqi-invariants.yml` | DONE | No config defaults, no exportable Transit keys, no public lookup by document code, no mocks |
 | `.gitleaks.toml` | DONE | NIK, NPWP, Tawqi API key, Vault tokens |
 | SonarCloud, Codecov | CONFIG DONE | Needs registration on sonarcloud.io / codecov.io and repo secrets |
+| Playwright functional tests (`ui/PlaywrightTestBase`) | DONE | Real sign/verify hosts via Chromium host-resolver rules; debug artifacts on failure |
+| User manual site (`manual/UserManualGenerator`) + `publish-manual.yml` | DONE | docs/manual → GitHub Pages; screenshots from functional tests; `UserManualCoverageTest` |
 
 ### Deployment — PARTIAL
 
