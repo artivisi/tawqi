@@ -1,16 +1,25 @@
 package id.artivisi.tawqi.service;
 
 import java.time.Instant;
+import java.util.List;
 
-public record VerificationResult(
-        boolean valid,
-        String signerName,
-        Instant signedAt,
-        boolean signatureValid,
-        boolean chainValid,
-        boolean notRevoked) {
+/**
+ * Cryptographic check of every signature in a PDF. {@code valid} when there is at least one
+ * signature, all verify, all certificates were issued by this installation's issuing CA,
+ * and the last signature covers the whole file (nothing appended after it).
+ */
+public record VerificationResult(boolean valid, List<SignatureCheck> signatures, String problem) {
 
-    public static VerificationResult unsigned() {
-        return new VerificationResult(false, null, null, false, false, false);
+    public record SignatureCheck(
+            String signerSubject,
+            String certificateSerial,
+            Instant signedAt,
+            boolean signatureValid,
+            boolean issuedByInstallationCa,
+            boolean coversWholeFile) {
+    }
+
+    public static VerificationResult invalid(String problem) {
+        return new VerificationResult(false, List.of(), problem);
     }
 }

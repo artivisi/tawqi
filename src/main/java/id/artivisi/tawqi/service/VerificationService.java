@@ -2,13 +2,12 @@ package id.artivisi.tawqi.service;
 
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.repository.DocumentRepository;
-import java.io.ByteArrayInputStream;
+import id.artivisi.tawqi.service.VerificationResult.SignatureCheck;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.security.cert.CertificateFactory;
+import java.security.GeneralSecurityException;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import org.apache.pdfbox.Loader;
@@ -16,11 +15,12 @@ import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
+import org.bouncycastle.cms.CMSException;
+import org.bouncycastle.cms.CMSProcessableByteArray;
 import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.SignerInformation;
-import org.bouncycastle.cms.SignerInformationStore;
 import org.bouncycastle.cms.jcajce.JcaSimpleSignerInfoVerifierBuilder;
-import org.bouncycastle.util.Store;
+import org.bouncycastle.operator.OperatorCreationException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -31,90 +31,82 @@ public class VerificationService {
     private static final Logger log = LoggerFactory.getLogger(VerificationService.class);
 
     private final DocumentRepository documentRepository;
+    private final StorageService storageService;
+    private final VaultPkiService vaultPkiService;
 
-    public VerificationService(DocumentRepository documentRepository) {
+    public VerificationService(DocumentRepository documentRepository, StorageService storageService,
+                               VaultPkiService vaultPkiService) {
         this.documentRepository = documentRepository;
+        this.storageService = storageService;
+        this.vaultPkiService = vaultPkiService;
     }
 
-    public VerificationResult verifyPdf(byte[] signedPdf) {
-        try {
-            return doVerifyPdf(signedPdf);
-        } catch (Exception e) {
-            log.error("PDF verification failed", e);
-            return VerificationResult.unsigned();
-        }
-    }
-
-    public VerificationResult verifyByDocumentCode(String documentCode) {
-        Document doc = documentRepository.findByDocumentCodeAndDeletedAtIsNull(documentCode)
-                .orElseThrow(() -> new IllegalArgumentException("Document not found: " + documentCode));
-
+    /** Public lookup by the random verification token; never by the sequential document code. */
+    public VerificationResult verifyByToken(String verificationToken) {
+        Document doc = documentRepository.findByVerificationTokenAndDeletedAtIsNull(verificationToken)
+                .orElseThrow(() -> new Exceptions.NotFoundException("Unknown verification token"));
         if (doc.getSignedStoragePath() == null) {
-            return VerificationResult.unsigned();
+            return VerificationResult.invalid("Document has not been signed");
         }
-
-        try {
-            byte[] signedPdf = Files.readAllBytes(Path.of(doc.getSignedStoragePath()));
-            return verifyPdf(signedPdf);
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to read signed PDF: " + doc.getSignedStoragePath(), e);
-        }
+        return verifyPdf(storageService.read(doc.getSignedStoragePath()));
     }
 
-    @SuppressWarnings("unchecked")
-    private VerificationResult doVerifyPdf(byte[] signedPdf) throws Exception {
-        try (PDDocument document = Loader.loadPDF(signedPdf)) {
+    public VerificationResult verifyPdf(byte[] pdf) {
+        X509Certificate issuingCa = PdfSignerService.parseCertificatePem(vaultPkiService.getCaCertificatePem());
+        try (PDDocument document = Loader.loadPDF(pdf)) {
             List<PDSignature> signatures = document.getSignatureDictionaries();
             if (signatures.isEmpty()) {
-                return VerificationResult.unsigned();
+                return VerificationResult.invalid("PDF has no signature");
             }
-
-            PDSignature lastSignature = signatures.get(signatures.size() - 1);
-            byte[] cmsBytes = lastSignature.getContents(signedPdf);
-            byte[] signedContent = lastSignature.getSignedContent(signedPdf);
-
-            CMSSignedData cmsSignedData = new CMSSignedData(
-                    new org.bouncycastle.cms.CMSProcessableByteArray(signedContent), cmsBytes);
-
-            SignerInformationStore signerInfoStore = cmsSignedData.getSignerInfos();
-            Collection<SignerInformation> signers = signerInfoStore.getSigners();
-
-            if (signers.isEmpty()) {
-                return VerificationResult.unsigned();
+            List<SignatureCheck> checks = new ArrayList<>();
+            for (PDSignature sig : signatures) {
+                checks.add(check(sig, pdf, issuingCa));
             }
+            SignatureCheck last = checks.getLast();
+            boolean valid = last.coversWholeFile() && checks.stream()
+                    .allMatch(c -> c.signatureValid() && c.issuedByInstallationCa());
+            String problem = valid ? null
+                    : !last.coversWholeFile() ? "PDF was modified after the last signature"
+                    : "One or more signatures failed verification";
+            return new VerificationResult(valid, List.copyOf(checks), problem);
+        } catch (IOException e) {
+            log.info("Uploaded file is not a readable PDF: {}", e.getMessage());
+            return VerificationResult.invalid("Not a readable PDF");
+        }
+    }
 
-            SignerInformation signerInfo = signers.iterator().next();
-
-            Store<X509CertificateHolder> certStore = cmsSignedData.getCertificates();
-            Collection<X509CertificateHolder> certMatches =
-                    certStore.getMatches(signerInfo.getSID());
-
-            if (certMatches.isEmpty()) {
-                return VerificationResult.unsigned();
+    private SignatureCheck check(PDSignature sig, byte[] pdf, X509Certificate issuingCa) throws IOException {
+        int[] range = sig.getByteRange();
+        boolean coversWholeFile = range.length == 4 && range[0] == 0 && range[2] + range[3] == pdf.length;
+        Instant signedAt = sig.getSignDate() == null ? null : sig.getSignDate().toInstant();
+        try {
+            CMSSignedData cms = new CMSSignedData(new CMSProcessableByteArray(sig.getSignedContent(pdf)),
+                    sig.getContents(pdf));
+            SignerInformation signerInfo = cms.getSignerInfos().getSigners().iterator().next();
+            @SuppressWarnings("unchecked")
+            Collection<X509CertificateHolder> matches = cms.getCertificates().getMatches(signerInfo.getSID());
+            if (matches.isEmpty()) {
+                return new SignatureCheck(null, null, signedAt, false, false, coversWholeFile);
             }
-
-            X509CertificateHolder certHolder = certMatches.iterator().next();
-            X509Certificate signerCert = new JcaX509CertificateConverter()
-                    .setProvider("BC")
-                    .getCertificate(certHolder);
-
+            X509Certificate cert = new JcaX509CertificateConverter().setProvider("BC")
+                    .getCertificate(matches.iterator().next());
             boolean signatureValid = signerInfo.verify(
-                    new JcaSimpleSignerInfoVerifierBuilder()
-                            .setProvider("BC")
-                            .build(signerCert));
+                    new JcaSimpleSignerInfoVerifierBuilder().setProvider("BC").build(cert));
+            return new SignatureCheck(cert.getSubjectX500Principal().getName(),
+                    cert.getSerialNumber().toString(16), signedAt, signatureValid,
+                    issuedBy(cert, issuingCa), coversWholeFile);
+        } catch (CMSException | OperatorCreationException | GeneralSecurityException e) {
+            log.info("Signature could not be verified: {}", e.getMessage());
+            return new SignatureCheck(null, null, signedAt, false, false, coversWholeFile);
+        }
+    }
 
-            String signerName = signerCert.getSubjectX500Principal().getName();
-            Instant signedAt = lastSignature.getSignDate() != null
-                    ? lastSignature.getSignDate().toInstant()
-                    : null;
-
-            return new VerificationResult(
-                    signatureValid,
-                    signerName,
-                    signedAt,
-                    signatureValid,
-                    true,  // chain validation deferred to full implementation
-                    true); // CRL check deferred to full implementation
+    private static boolean issuedBy(X509Certificate cert, X509Certificate ca) {
+        try {
+            cert.verify(ca.getPublicKey());
+            return cert.getIssuerX500Principal().equals(ca.getSubjectX500Principal());
+        } catch (GeneralSecurityException e) {
+            return false;
         }
     }
 }

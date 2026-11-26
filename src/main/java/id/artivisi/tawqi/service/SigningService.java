@@ -3,273 +3,535 @@ package id.artivisi.tawqi.service;
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
+import id.artivisi.tawqi.domain.DocumentType;
+import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerCertificate;
+import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.domain.SigningRequest;
 import id.artivisi.tawqi.domain.SigningRequestStatus;
 import id.artivisi.tawqi.domain.SigningWorkflow;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.DocumentRepository;
+import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
-import id.artivisi.tawqi.repository.SigningRequestRepository;
 import id.artivisi.tawqi.repository.SigningWorkflowRepository;
+import id.artivisi.tawqi.service.Exceptions.ConflictException;
+import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
+import id.artivisi.tawqi.service.Exceptions.NotFoundException;
+import id.artivisi.tawqi.service.Exceptions.NotPermittedException;
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.util.Base64;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TimeZone;
 import java.util.UUID;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/**
+ * Document lifecycle: submit (pattern A), sign/reject by a personal signer, unattended
+ * sign-now by an institutional signer (pattern B), revoke.
+ * Authorisation of the caller (API key scope) is checked by the caller of this service;
+ * signer type and signer allow-lists are checked here.
+ */
 @Service
 public class SigningService {
 
     private static final Logger log = LoggerFactory.getLogger(SigningService.class);
+    private static final SecureRandom RANDOM = new SecureRandom();
 
     private final DocumentRepository documentRepository;
+    private final DocumentTypeRepository documentTypeRepository;
     private final SignerRepository signerRepository;
     private final SignerCertificateRepository signerCertificateRepository;
     private final SigningWorkflowRepository signingWorkflowRepository;
-    private final SigningRequestRepository signingRequestRepository;
     private final PdfSignerService pdfSignerService;
+    private final QrCodeService qrCodeService;
+    private final StorageService storageService;
     private final AuditService auditService;
+    private final ApplicationEventPublisher events;
     private final TawqiProperties properties;
 
     public SigningService(DocumentRepository documentRepository,
+                          DocumentTypeRepository documentTypeRepository,
                           SignerRepository signerRepository,
                           SignerCertificateRepository signerCertificateRepository,
                           SigningWorkflowRepository signingWorkflowRepository,
-                          SigningRequestRepository signingRequestRepository,
                           PdfSignerService pdfSignerService,
+                          QrCodeService qrCodeService,
+                          StorageService storageService,
                           AuditService auditService,
+                          ApplicationEventPublisher events,
                           TawqiProperties properties) {
         this.documentRepository = documentRepository;
+        this.documentTypeRepository = documentTypeRepository;
         this.signerRepository = signerRepository;
         this.signerCertificateRepository = signerCertificateRepository;
         this.signingWorkflowRepository = signingWorkflowRepository;
-        this.signingRequestRepository = signingRequestRepository;
         this.pdfSignerService = pdfSignerService;
+        this.qrCodeService = qrCodeService;
+        this.storageService = storageService;
         this.auditService = auditService;
+        this.events = events;
         this.properties = properties;
     }
 
-    public String generateDocumentCode() {
-        long seq = documentRepository.getNextDocumentCodeSequence();
-        int year = LocalDate.now().getYear();
-        return String.format("%s-%d-%05d", properties.signing().documentCodePrefix(), year, seq);
+    /** Result of an idempotent submission: {@code created} is false when externalReference already existed. */
+    public record Submission(Document document, boolean created) {
     }
 
-    @Transactional
-    public Document submitDocument(String title, String description, String filename,
-                                   byte[] pdfBytes, String submittedBy,
-                                   List<UUID> signerIds, WorkflowType workflowType) {
-        String documentCode = generateDocumentCode();
-        String storagePath = storeOriginalPdf(documentCode, pdfBytes);
+    // ---------------------------------------------------------------- submit (pattern A)
 
-        Document doc = new Document();
-        doc.setDocumentCode(documentCode);
-        doc.setTitle(title);
-        doc.setDescription(description);
-        doc.setOriginalFilename(filename);
-        doc.setStoragePath(storagePath);
+    @Transactional
+    public Submission submit(Commands.Submit cmd, String actor, String ipAddress) {
+        String hash = cmd.submissionHash();
+        var existing = existingSubmission(cmd.externalReference(), hash);
+        if (existing != null) {
+            return existing;
+        }
+
+        DocumentType type = documentType(cmd.documentType());
+        validateSubject(cmd.subject());
+        validateWorkflow(cmd.workflow(), cmd.signers().size());
+
+        Set<String> seen = new HashSet<>();
+        for (int i = 0; i < cmd.signers().size(); i++) {
+            String field = "signers[" + i + "]";
+            Commands.SignerAssignment a = cmd.signers().get(i);
+            if (!seen.add(a.username())) {
+                throw new InvalidRequestException(field + ".username", "signer listed twice: " + a.username());
+            }
+            Signer signer = signerByUsername(a.username(), field + ".username");
+            if (signer.getType() != SignerType.PERSONAL) {
+                throw new InvalidRequestException(field + ".username",
+                        a.username() + " is an institutional signer; use POST /documents/sign-now");
+            }
+            requireAllowed(signer, type);
+            activeCertificate(signer);
+        }
+        validatePdf(cmd.pdf(), cmd.signers().stream().map(Commands.SignerAssignment::placement).toList(),
+                "signers[].signaturePlacement");
+
+        Document doc = newDocument(cmd.externalReference(), hash, type, cmd.title(), cmd.subject(),
+                cmd.issueDate(), cmd.originalFilename(), cmd.pdf(), actor);
         doc.setStatus(DocumentStatus.PENDING);
-        doc.setSubmittedBy(submittedBy);
-        doc.setCreatedBy(submittedBy);
-        doc.setUpdatedBy(submittedBy);
+        doc.setCallbackUrl(cmd.callbackUrl());
         documentRepository.save(doc);
 
-        SigningWorkflow workflow = new SigningWorkflow();
-        workflow.setDocument(doc);
-        workflow.setWorkflowType(workflowType);
-        workflow.setCreatedBy(submittedBy);
-        workflow.setUpdatedBy(submittedBy);
+        SigningWorkflow workflow = newWorkflow(doc, cmd.workflow(), actor);
+        for (int i = 0; i < cmd.signers().size(); i++) {
+            Commands.SignerAssignment a = cmd.signers().get(i);
+            Signer signer = signerByUsername(a.username(), "signers[" + i + "].username");
+            workflow.getSigningRequests().add(newRequest(workflow, signer, i + 1, a.placement(), actor));
+        }
         signingWorkflowRepository.save(workflow);
 
-        for (int i = 0; i < signerIds.size(); i++) {
-            Signer signer = signerRepository.findById(signerIds.get(i))
-                    .orElseThrow(() -> new IllegalArgumentException("Signer not found"));
-
-            SigningRequest request = new SigningRequest();
-            request.setWorkflow(workflow);
-            request.setSigner(signer);
-            request.setSequenceOrder(i + 1);
-            request.setStatus(SigningRequestStatus.PENDING);
-            request.setCreatedBy(submittedBy);
-            request.setUpdatedBy(submittedBy);
-            signingRequestRepository.save(request);
-        }
-
-        auditService.log("Document", doc.getId(), "SUBMITTED", submittedBy,
-                Map.of("documentCode", documentCode, "title", title), null);
-
-        log.info("Document submitted: {} ({})", documentCode, title);
-        return doc;
+        audit(doc, "SUBMITTED", actor, ipAddress, Map.of(
+                "externalReference", doc.getExternalReference(),
+                "documentType", type.getCode(),
+                "signers", cmd.signers().stream().map(Commands.SignerAssignment::username).toList(),
+                "originalSha256", Commands.sha256Hex(cmd.pdf())));
+        log.info("Document submitted: {} ({}) by {}", doc.getDocumentCode(), doc.getExternalReference(), actor);
+        return new Submission(doc, true);
     }
 
+    // ---------------------------------------------------------------- sign / reject (personal)
+
+    /** Signs as {@code signerUsername}. The caller has verified the signer's session and TOTP. */
     @Transactional
-    public Document signDocument(UUID documentId, UUID signerId, String actor) {
-        Document doc = documentRepository.findById(documentId)
-                .orElseThrow(() -> new IllegalArgumentException("Document not found: " + documentId));
+    public Document sign(UUID documentId, String signerUsername, String ipAddress) {
+        Document doc = document(documentId);
+        requireStatus(doc, DocumentStatus.PENDING);
+        Signer signer = signerByUsername(signerUsername, "signer");
+        SigningWorkflow workflow = workflow(doc);
+        SigningRequest request = pendingRequest(workflow, signer, doc);
 
-        if (doc.getStatus() != DocumentStatus.PENDING) {
-            throw new IllegalStateException("Document is not in PENDING status: " + doc.getDocumentCode());
-        }
-
-        Signer signer = signerRepository.findById(signerId)
-                .orElseThrow(() -> new IllegalArgumentException("Signer not found: " + signerId));
-
-        SigningWorkflow workflow = signingWorkflowRepository.findByDocument(doc)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No workflow found for document: " + doc.getDocumentCode()));
-
-        SigningRequest request = signingRequestRepository.findByWorkflowAndSigner(workflow, signer)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No signing request found for this signer on document: " + doc.getDocumentCode()));
-
-        if (request.getStatus() != SigningRequestStatus.PENDING) {
-            throw new IllegalStateException("Signing request is not PENDING for signer: " + signer.getUsername());
-        }
-
-        // Validate sequential order
         if (workflow.getWorkflowType() == WorkflowType.SEQUENTIAL) {
-            List<SigningRequest> allRequests =
-                    signingRequestRepository.findByWorkflowOrderBySequenceOrderAsc(workflow);
-            for (SigningRequest r : allRequests) {
-                if (r.getSequenceOrder() < request.getSequenceOrder()
-                        && r.getStatus() == SigningRequestStatus.PENDING) {
-                    throw new IllegalStateException(
-                            "Previous signer in sequence has not yet signed: " + r.getSigner().getUsername());
+            for (SigningRequest r : workflow.getSigningRequests()) {
+                if (r.getSequenceOrder() < request.getSequenceOrder() && r.getStatus() != SigningRequestStatus.SIGNED) {
+                    throw new ConflictException("Document " + doc.getDocumentCode()
+                            + " waits for an earlier signer: " + r.getSigner().getUsername());
                 }
             }
         }
+        requireAllowed(signer, doc.getDocumentType());
+        requireInTerm(signer);
 
-        SignerCertificate cert = signerCertificateRepository.findBySignerAndActiveTrue(signer)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No active certificate found for signer: " + signer.getUsername()));
+        boolean first = workflow.getSigningRequests().stream().noneMatch(r -> r.getStatus() == SigningRequestStatus.SIGNED);
+        byte[] input = storageService.read(doc.getSignedStoragePath() != null
+                ? doc.getSignedStoragePath() : doc.getStoragePath());
+        Instant now = Instant.now();
+        byte[] signed = signPdf(input, signer, doc, request.getPlacement(), first, now);
 
-        // Read the current PDF (original or last signed version)
-        byte[] pdfToSign = readPdfForSigning(doc);
-
-        X509Certificate x509Cert = PdfSignerService.parseCertificatePem(cert.getCertificatePem());
-
-        byte[] signedPdf = pdfSignerService.signPdf(
-                pdfToSign, x509Cert, cert.getTransitKeyName(),
-                doc.getDocumentCode(), signer.getDisplayName());
-
-        String signedPath = storeSignedPdf(doc.getDocumentCode(), signedPdf);
-        doc.setSignedStoragePath(signedPath);
-
+        String fileName = "signed-" + request.getSequenceOrder() + ".pdf";
+        doc.setSignedStoragePath(storageService.store(doc.getDocumentCode(), fileName, signed));
         request.setStatus(SigningRequestStatus.SIGNED);
-        request.setSignedAt(Instant.now());
-        request.setUpdatedBy(actor);
-        signingRequestRepository.save(request);
+        request.setSignedAt(now);
+        request.setUpdatedBy(signer.getUsername());
 
-        // Check if all requests are now signed
-        List<SigningRequest> allRequests =
-                signingRequestRepository.findByWorkflowOrderBySequenceOrderAsc(workflow);
-        boolean allSigned = allRequests.stream()
+        boolean allSigned = workflow.getSigningRequests().stream()
                 .allMatch(r -> r.getStatus() == SigningRequestStatus.SIGNED);
-
         if (allSigned) {
             doc.setStatus(DocumentStatus.SIGNED);
+            doc.setSignedAt(now);
         }
-        doc.setUpdatedBy(actor);
-        documentRepository.save(doc);
+        doc.setUpdatedBy(signer.getUsername());
 
-        auditService.log("Document", doc.getId(), "SIGNED", actor,
-                Map.of("signer", signer.getUsername()), null);
-
-        log.info("Document signed by {}: {}", signer.getUsername(), doc.getDocumentCode());
+        audit(doc, "SIGNED", signer.getUsername(), ipAddress, Map.of(
+                "signer", signer.getUsername(),
+                "sequenceOrder", request.getSequenceOrder(),
+                "inputSha256", Commands.sha256Hex(input),
+                "signedSha256", Commands.sha256Hex(signed)));
+        if (allSigned) {
+            events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null));
+        }
+        log.info("Document {} signed by {}", doc.getDocumentCode(), signer.getUsername());
         return doc;
     }
 
     @Transactional
-    public Document rejectDocument(UUID documentId, UUID signerId, String reason, String actor) {
-        Document doc = documentRepository.findById(documentId)
-                .orElseThrow(() -> new IllegalArgumentException("Document not found: " + documentId));
-
-        if (doc.getStatus() != DocumentStatus.PENDING) {
-            throw new IllegalStateException("Document is not in PENDING status: " + doc.getDocumentCode());
-        }
-
-        Signer signer = signerRepository.findById(signerId)
-                .orElseThrow(() -> new IllegalArgumentException("Signer not found: " + signerId));
-
-        SigningWorkflow workflow = signingWorkflowRepository.findByDocument(doc)
-                .orElseThrow(() -> new IllegalStateException(
-                        "No workflow found for document: " + doc.getDocumentCode()));
-
-        SigningRequest request = signingRequestRepository.findByWorkflowAndSigner(workflow, signer)
-                .orElseThrow(() -> new IllegalArgumentException(
-                        "No signing request found for this signer on document: " + doc.getDocumentCode()));
-
-        if (request.getStatus() != SigningRequestStatus.PENDING) {
-            throw new IllegalStateException("Signing request is not PENDING for signer: " + signer.getUsername());
-        }
+    public Document reject(UUID documentId, String signerUsername, String reason, String ipAddress) {
+        requireText(reason, "reason");
+        Document doc = document(documentId);
+        requireStatus(doc, DocumentStatus.PENDING);
+        Signer signer = signerByUsername(signerUsername, "signer");
+        SigningRequest request = pendingRequest(workflow(doc), signer, doc);
 
         request.setStatus(SigningRequestStatus.REJECTED);
         request.setRejectionReason(reason);
-        request.setUpdatedBy(actor);
-        signingRequestRepository.save(request);
-
+        request.setUpdatedBy(signer.getUsername());
         doc.setStatus(DocumentStatus.REJECTED);
-        doc.setUpdatedBy(actor);
-        documentRepository.save(doc);
+        doc.setUpdatedBy(signer.getUsername());
 
-        auditService.log("Document", doc.getId(), "REJECTED", actor,
-                Map.of("signer", signer.getUsername(), "reason", reason), null);
-
-        log.info("Document rejected by {}: {} - {}", signer.getUsername(), doc.getDocumentCode(), reason);
+        Instant now = Instant.now();
+        audit(doc, "REJECTED", signer.getUsername(), ipAddress, Map.of("signer", signer.getUsername(), "reason", reason));
+        events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason));
+        log.info("Document {} rejected by {}: {}", doc.getDocumentCode(), signer.getUsername(), reason);
         return doc;
     }
 
-    private String storeOriginalPdf(String documentCode, byte[] pdfBytes) {
-        LocalDate now = LocalDate.now();
-        Path dir = Path.of(properties.storage().path(),
-                String.valueOf(now.getYear()),
-                String.format("%02d", now.getMonthValue()),
-                documentCode);
-        try {
-            Files.createDirectories(dir);
-            Path filePath = dir.resolve("original.pdf");
-            Files.write(filePath, pdfBytes);
-            return filePath.toString();
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to store original PDF: " + documentCode, e);
+    // ---------------------------------------------------------------- sign-now (pattern B)
+
+    @Transactional
+    public Submission signNow(Commands.SignNow cmd, String actor, String ipAddress) {
+        String hash = cmd.submissionHash();
+        var existing = existingSubmission(cmd.externalReference(), hash);
+        if (existing != null) {
+            if (existing.document().getStatus() != DocumentStatus.SIGNED) {
+                throw new ConflictException("externalReference " + cmd.externalReference()
+                        + " belongs to a document with status " + existing.document().getStatus());
+            }
+            return existing;
+        }
+
+        DocumentType type = documentType(cmd.documentType());
+        validateSubject(cmd.subject());
+        requireText(cmd.requestedBy().user(), "requestedBy.user");
+        Signer signer = signerByUsername(cmd.institutionalKey(), "institutionalKey");
+        if (signer.getType() != SignerType.INSTITUTIONAL) {
+            throw new InvalidRequestException("institutionalKey",
+                    cmd.institutionalKey() + " is not an institutional signer");
+        }
+        requireAllowed(signer, type);
+        validatePdf(cmd.pdf(), List.of(cmd.placement()), "signaturePlacement");
+
+        Document doc = newDocument(cmd.externalReference(), hash, type, cmd.title(), cmd.subject(),
+                cmd.issueDate(), cmd.originalFilename(), cmd.pdf(), actor);
+        doc.setRequestedBy(cmd.requestedBy().user(), cmd.requestedBy().unit());
+
+        Instant now = Instant.now();
+        // Sign before the document row is written: a Vault failure leaves no document record.
+        byte[] signed = signPdf(cmd.pdf(), signer, doc, cmd.placement(), true, now);
+        doc.setSignedStoragePath(storageService.store(doc.getDocumentCode(), "signed-1.pdf", signed));
+        doc.setStatus(DocumentStatus.SIGNED);
+        doc.setSignedAt(now);
+        documentRepository.save(doc);
+
+        SigningWorkflow workflow = newWorkflow(doc, WorkflowType.SINGLE, actor);
+        SigningRequest request = newRequest(workflow, signer, 1, cmd.placement(), actor);
+        request.setStatus(SigningRequestStatus.SIGNED);
+        request.setSignedAt(now);
+        workflow.getSigningRequests().add(request);
+        signingWorkflowRepository.save(workflow);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("externalReference", doc.getExternalReference());
+        details.put("documentType", type.getCode());
+        details.put("institutionalKey", signer.getUsername());
+        details.put("requestedByUser", cmd.requestedBy().user());
+        if (cmd.requestedBy().unit() != null) {
+            details.put("requestedByUnit", cmd.requestedBy().unit());
+        }
+        details.put("originalSha256", Commands.sha256Hex(cmd.pdf()));
+        details.put("signedSha256", Commands.sha256Hex(signed));
+        audit(doc, "SIGNED_UNATTENDED", actor, ipAddress, details);
+        log.info("Document {} signed unattended with {} for {} by {}", doc.getDocumentCode(),
+                signer.getUsername(), cmd.requestedBy().user(), actor);
+        return new Submission(doc, true);
+    }
+
+    // ---------------------------------------------------------------- revoke
+
+    @Transactional
+    public Document revoke(UUID documentId, String reason, String actor, String ipAddress) {
+        requireText(reason, "reason");
+        Document doc = document(documentId);
+        requireStatus(doc, DocumentStatus.SIGNED);
+        Instant now = Instant.now();
+        doc.revoke(reason, actor, now);
+        audit(doc, "REVOKED", actor, ipAddress, Map.of("reason", reason));
+        events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REVOKED, now, reason));
+        log.info("Document {} revoked by {}: {}", doc.getDocumentCode(), actor, reason);
+        return doc;
+    }
+
+    // ---------------------------------------------------------------- reads
+
+    @Transactional(readOnly = true)
+    public Document document(UUID documentId) {
+        return documentRepository.findById(documentId)
+                .filter(d -> d.getDeletedAt() == null)
+                .orElseThrow(() -> new NotFoundException("Document not found: " + documentId));
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] signedPdf(Document doc) {
+        if (doc.getStatus() != DocumentStatus.SIGNED && doc.getStatus() != DocumentStatus.REVOKED) {
+            throw new ConflictException("Document " + doc.getDocumentCode() + " is " + doc.getStatus() + ", not signed");
+        }
+        return storageService.read(doc.getSignedStoragePath());
+    }
+
+    // ---------------------------------------------------------------- internals
+
+    private Submission existingSubmission(String externalReference, String hash) {
+        return documentRepository.findByExternalReference(externalReference)
+                .map(d -> {
+                    if (!d.getSubmissionHash().equals(hash)) {
+                        throw new ConflictException("externalReference " + externalReference
+                                + " already exists with different content");
+                    }
+                    return new Submission(d, false);
+                })
+                .orElse(null);
+    }
+
+    private byte[] signPdf(byte[] input, Signer signer, Document doc, SignaturePlacement placement,
+                           boolean withQr, Instant signingTime) {
+        SignerCertificate cert = activeCertificate(signer);
+        X509Certificate x509 = PdfSignerService.parseCertificatePem(cert.getCertificatePem());
+        List<X509Certificate> chain = PdfSignerService.parseCertificateChainPem(cert.getIssuingCaPem());
+        VisibleSignature visible = new VisibleSignature(
+                placement,
+                withQr ? qrCodeService.verificationUrl(doc.getVerificationToken()) : null,
+                signer.getDisplayName(),
+                signer.roleLabel(),
+                properties.institution().name(),
+                doc.getDocumentCode());
+        Calendar cal = new GregorianCalendar(TimeZone.getTimeZone(ZoneOffset.UTC));
+        cal.setTimeInMillis(signingTime.toEpochMilli());
+        return pdfSignerService.signPdf(input, x509, chain, cert.getTransitKeyName(), visible, cal);
+    }
+
+    private Document newDocument(String externalReference, String hash, DocumentType type, String title,
+                                 Commands.Subject subject, LocalDate issueDate, String filename,
+                                 byte[] pdf, String actor) {
+        requireText(externalReference, "externalReference");
+        requireText(title, "title");
+        if (issueDate == null) {
+            throw new InvalidRequestException("issueDate", "is required");
+        }
+        Document doc = new Document();
+        doc.setDocumentCode(nextDocumentCode());
+        doc.setVerificationToken(newVerificationToken());
+        doc.setExternalReference(externalReference);
+        doc.setSubmissionHash(hash);
+        doc.setDocumentType(type);
+        doc.setTitle(title);
+        doc.setSubject(subject.name(), subject.identifier(), subject.identifierLabel());
+        doc.setIssueDate(issueDate);
+        doc.setOriginalFilename(filename);
+        doc.setStoragePath(storageService.store(doc.getDocumentCode(), "original.pdf", pdf));
+        doc.setSubmittedBy(actor);
+        doc.setCreatedBy(actor);
+        doc.setUpdatedBy(actor);
+        return doc;
+    }
+
+    private SigningWorkflow newWorkflow(Document doc, WorkflowType type, String actor) {
+        SigningWorkflow workflow = new SigningWorkflow();
+        workflow.setDocument(doc);
+        workflow.setWorkflowType(type);
+        workflow.setCreatedBy(actor);
+        workflow.setUpdatedBy(actor);
+        return workflow;
+    }
+
+    private SigningRequest newRequest(SigningWorkflow workflow, Signer signer, int order,
+                                      SignaturePlacement placement, String actor) {
+        SigningRequest r = new SigningRequest();
+        r.setWorkflow(workflow);
+        r.setSigner(signer);
+        r.setSequenceOrder(order);
+        r.setPlacement(placement);
+        r.setStatus(SigningRequestStatus.PENDING);
+        r.setCreatedBy(actor);
+        r.setUpdatedBy(actor);
+        return r;
+    }
+
+    /** {prefix}-{year}-{sequence}, e.g. STMIK-2026-00123. Printed on the document; not used for public lookup. */
+    String nextDocumentCode() {
+        long seq = documentRepository.getNextDocumentCodeSequence();
+        int year = LocalDate.now(ZoneOffset.UTC).getYear();
+        return String.format("%s-%d-%05d", properties.signing().documentCodePrefix(), year, seq);
+    }
+
+    /** 128-bit random, URL-safe Base64 without padding (22 characters). */
+    static String newVerificationToken() {
+        byte[] bytes = new byte[16];
+        RANDOM.nextBytes(bytes);
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
+    }
+
+    private DocumentType documentType(String code) {
+        requireText(code, "documentType");
+        return documentTypeRepository.findById(code)
+                .orElseThrow(() -> new InvalidRequestException("documentType", "unknown document type " + code));
+    }
+
+    private Signer signerByUsername(String username, String field) {
+        requireText(username, field);
+        return signerRepository.findByUsernameAndDeletedAtIsNull(username)
+                .orElseThrow(() -> new InvalidRequestException(field, "unknown signer " + username));
+    }
+
+    private SignerCertificate activeCertificate(Signer signer) {
+        return signerCertificateRepository.findBySignerAndActiveTrue(signer)
+                .orElseThrow(() -> new NotPermittedException("Signer " + signer.getUsername()
+                        + " has no active certificate (not activated, or revoked)"));
+    }
+
+    private static void requireAllowed(Signer signer, DocumentType type) {
+        if (!signer.isAllowedToSign(type.getCode())) {
+            throw new NotPermittedException("Signer " + signer.getUsername()
+                    + " is not allowed to sign document type " + type.getCode());
         }
     }
 
-    private String storeSignedPdf(String documentCode, byte[] signedPdf) {
-        LocalDate now = LocalDate.now();
-        Path dir = Path.of(properties.storage().path(),
-                String.valueOf(now.getYear()),
-                String.format("%02d", now.getMonthValue()),
-                documentCode);
-        try {
-            Files.createDirectories(dir);
-            Path filePath = dir.resolve("signed.pdf");
-            Files.write(filePath, signedPdf);
-            return filePath.toString();
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to store signed PDF: " + documentCode, e);
+    private static void requireInTerm(Signer signer) {
+        if (signer.getType() == SignerType.PERSONAL) {
+            LocalDate today = LocalDate.now(ZoneOffset.UTC);
+            if (today.isBefore(signer.getTermStart()) || today.isAfter(signer.getTermEnd())) {
+                throw new NotPermittedException("Signer " + signer.getUsername() + " is outside the term of office "
+                        + signer.getTermStart() + " to " + signer.getTermEnd());
+            }
         }
     }
 
-    private byte[] readPdfForSigning(Document doc) {
-        String path = doc.getSignedStoragePath() != null
-                ? doc.getSignedStoragePath()
-                : doc.getStoragePath();
-        try {
-            return Files.readAllBytes(Path.of(path));
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to read PDF for signing: " + path, e);
+    private SigningWorkflow workflow(Document doc) {
+        return signingWorkflowRepository.findByDocument(doc)
+                .orElseThrow(() -> new IllegalStateException("No workflow for document " + doc.getDocumentCode()));
+    }
+
+    private static SigningRequest pendingRequest(SigningWorkflow workflow, Signer signer, Document doc) {
+        SigningRequest request = workflow.getSigningRequests().stream()
+                .filter(r -> r.getSigner().getId().equals(signer.getId()))
+                .findFirst()
+                .orElseThrow(() -> new NotPermittedException(
+                        signer.getUsername() + " is not a signer of document " + doc.getDocumentCode()));
+        if (request.getStatus() != SigningRequestStatus.PENDING) {
+            throw new ConflictException(signer.getUsername() + " has already acted on document "
+                    + doc.getDocumentCode() + " (" + request.getStatus() + ")");
         }
+        return request;
+    }
+
+    private static void requireStatus(Document doc, DocumentStatus expected) {
+        if (doc.getStatus() != expected) {
+            throw new ConflictException("Document " + doc.getDocumentCode() + " is " + doc.getStatus()
+                    + ", expected " + expected);
+        }
+    }
+
+    private static void validateWorkflow(WorkflowType workflow, int signerCount) {
+        if (workflow == null) {
+            throw new InvalidRequestException("workflow", "is required");
+        }
+        if (workflow == WorkflowType.SINGLE && signerCount != 1) {
+            throw new InvalidRequestException("signers", "SINGLE workflow takes exactly one signer, got " + signerCount);
+        }
+        if (workflow == WorkflowType.SEQUENTIAL && signerCount < 2) {
+            throw new InvalidRequestException("signers", "SEQUENTIAL workflow takes two or more signers");
+        }
+    }
+
+    private static void validateSubject(Commands.Subject subject) {
+        if (subject == null) {
+            throw new InvalidRequestException("subject", "is required");
+        }
+        requireText(subject.name(), "subject.name");
+        if ((subject.identifier() == null) != (subject.identifierLabel() == null)) {
+            throw new InvalidRequestException("subject", "identifier and identifierLabel go together");
+        }
+    }
+
+    /** The upload is a readable, unencrypted PDF and every placement fits its page. */
+    private static void validatePdf(byte[] pdf, List<SignaturePlacement> placements, String field) {
+        if (pdf == null || pdf.length == 0) {
+            throw new InvalidRequestException("file", "is required");
+        }
+        try (PDDocument doc = Loader.loadPDF(pdf)) {
+            if (doc.isEncrypted()) {
+                throw new InvalidRequestException("file", "encrypted PDFs are not accepted");
+            }
+            for (SignaturePlacement p : placements) {
+                if (p == null) {
+                    throw new InvalidRequestException(field, "is required");
+                }
+                int index;
+                try {
+                    index = p.pageIndex(doc.getNumberOfPages());
+                } catch (IllegalArgumentException e) {
+                    throw new InvalidRequestException(field + ".page", e.getMessage());
+                }
+                PDRectangle box = doc.getPage(index).getMediaBox();
+                if (p.width() <= 0 || p.height() <= 0 || p.x() < 0 || p.y() < 0
+                        || p.x() + p.width() > box.getWidth() || p.y() + p.height() > box.getHeight()) {
+                    throw new InvalidRequestException(field, "box " + p + " does not fit page "
+                            + (index + 1) + " (" + box.getWidth() + " x " + box.getHeight() + " pt)");
+                }
+            }
+        } catch (IOException e) {
+            throw new InvalidRequestException("file", "not a readable PDF: " + e.getMessage());
+        }
+    }
+
+    private static void requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new InvalidRequestException(field, "is required");
+        }
+    }
+
+    private void audit(Document doc, String action, String actor, String ipAddress, Map<String, Object> details) {
+        auditService.log("Document", doc.getId(), action, actor, details, ipAddress);
     }
 }

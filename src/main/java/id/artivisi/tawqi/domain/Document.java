@@ -10,6 +10,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.LocalDate;
 
 @Entity
 @Table(name = "documents")
@@ -46,6 +47,53 @@ public class Document extends BaseAuditableEntity {
 
     @OneToOne(mappedBy = "document", fetch = FetchType.LAZY)
     private SigningWorkflow signingWorkflow;
+
+    @Column(name = "verification_token", nullable = false, unique = true, updatable = false)
+    private String verificationToken;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "document_type_code", nullable = false, updatable = false)
+    private DocumentType documentType;
+
+    @Column(name = "external_reference", nullable = false, unique = true, updatable = false)
+    private String externalReference;
+
+    /** SHA-256 over the submitted PDF and metadata; detects a reused externalReference with different content. */
+    @Column(name = "submission_hash", nullable = false, updatable = false)
+    private String submissionHash;
+
+    @Column(name = "subject_name", nullable = false)
+    private String subjectName;
+
+    @Column(name = "subject_identifier")
+    private String subjectIdentifier;
+
+    @Column(name = "subject_identifier_label")
+    private String subjectIdentifierLabel;
+
+    @Column(name = "issue_date", nullable = false)
+    private LocalDate issueDate;
+
+    @Column(name = "callback_url")
+    private String callbackUrl;
+
+    @Column(name = "requested_by_user")
+    private String requestedByUser;
+
+    @Column(name = "requested_by_unit")
+    private String requestedByUnit;
+
+    @Column(name = "signed_at")
+    private Instant signedAt;
+
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
+
+    @Column(name = "revocation_reason")
+    private String revocationReason;
+
+    @Column(name = "revoked_by")
+    private String revokedBy;
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
@@ -128,6 +176,113 @@ public class Document extends BaseAuditableEntity {
 
     public void setSigningWorkflow(SigningWorkflow signingWorkflow) {
         this.signingWorkflow = signingWorkflow;
+    }
+
+    public String getVerificationToken() {
+        return verificationToken;
+    }
+
+    public void setVerificationToken(String verificationToken) {
+        this.verificationToken = verificationToken;
+    }
+
+    public DocumentType getDocumentType() {
+        return documentType;
+    }
+
+    public void setDocumentType(DocumentType documentType) {
+        this.documentType = documentType;
+    }
+
+    public String getExternalReference() {
+        return externalReference;
+    }
+
+    public void setExternalReference(String externalReference) {
+        this.externalReference = externalReference;
+    }
+
+    public String getSubmissionHash() {
+        return submissionHash;
+    }
+
+    public void setSubmissionHash(String submissionHash) {
+        this.submissionHash = submissionHash;
+    }
+
+    public String getSubjectName() {
+        return subjectName;
+    }
+
+    public String getSubjectIdentifier() {
+        return subjectIdentifier;
+    }
+
+    public String getSubjectIdentifierLabel() {
+        return subjectIdentifierLabel;
+    }
+
+    public void setSubject(String name, String identifier, String identifierLabel) {
+        this.subjectName = name;
+        this.subjectIdentifier = identifier;
+        this.subjectIdentifierLabel = identifierLabel;
+    }
+
+    public LocalDate getIssueDate() {
+        return issueDate;
+    }
+
+    public void setIssueDate(LocalDate issueDate) {
+        this.issueDate = issueDate;
+    }
+
+    public String getCallbackUrl() {
+        return callbackUrl;
+    }
+
+    public void setCallbackUrl(String callbackUrl) {
+        this.callbackUrl = callbackUrl;
+    }
+
+    public String getRequestedByUser() {
+        return requestedByUser;
+    }
+
+    public String getRequestedByUnit() {
+        return requestedByUnit;
+    }
+
+    public void setRequestedBy(String user, String unit) {
+        this.requestedByUser = user;
+        this.requestedByUnit = unit;
+    }
+
+    public Instant getSignedAt() {
+        return signedAt;
+    }
+
+    public void setSignedAt(Instant signedAt) {
+        this.signedAt = signedAt;
+    }
+
+    public Instant getRevokedAt() {
+        return revokedAt;
+    }
+
+    public String getRevocationReason() {
+        return revocationReason;
+    }
+
+    public String getRevokedBy() {
+        return revokedBy;
+    }
+
+    public void revoke(String reason, String actor, Instant at) {
+        this.status = DocumentStatus.REVOKED;
+        this.revocationReason = reason;
+        this.revokedBy = actor;
+        this.revokedAt = at;
+        setUpdatedBy(actor);
     }
 
     public Instant getDeletedAt() {

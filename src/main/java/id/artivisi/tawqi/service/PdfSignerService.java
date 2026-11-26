@@ -1,54 +1,62 @@
 package id.artivisi.tawqi.service;
 
+import id.artivisi.tawqi.domain.SignaturePlacement;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
 import java.security.Security;
 import java.security.cert.CertificateException;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
+import java.util.ArrayList;
+import java.util.Calendar;
 import java.util.List;
 import org.apache.pdfbox.Loader;
-import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.pdmodel.PDFormContentStream;
 import org.apache.pdfbox.pdmodel.PDPage;
+import org.apache.pdfbox.pdmodel.PDResources;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
-import org.apache.pdfbox.pdmodel.interactive.digitalsignature.ExternalSigningSupport;
-import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
-import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
-import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
-import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
-import org.apache.pdfbox.pdmodel.PDPageContentStream;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.pdmodel.graphics.image.LosslessFactory;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationWidget;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceDictionary;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAppearanceStream;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.ExternalSigningSupport;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.PDSignature;
+import org.apache.pdfbox.pdmodel.interactive.digitalsignature.SignatureOptions;
+import org.apache.pdfbox.pdmodel.interactive.form.PDAcroForm;
+import org.apache.pdfbox.pdmodel.interactive.form.PDSignatureField;
 import org.bouncycastle.cert.jcajce.JcaCertStore;
+import org.bouncycastle.cms.CMSException;
 import org.bouncycastle.cms.CMSProcessableByteArray;
 import org.bouncycastle.cms.CMSSignedData;
 import org.bouncycastle.cms.CMSSignedDataGenerator;
 import org.bouncycastle.cms.jcajce.JcaSignerInfoGeneratorBuilder;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.operator.DigestCalculatorProvider;
+import org.bouncycastle.operator.OperatorCreationException;
 import org.bouncycastle.operator.jcajce.JcaDigestCalculatorProviderBuilder;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 @Service
 public class PdfSignerService {
-
-    private static final Logger log = LoggerFactory.getLogger(PdfSignerService.class);
 
     static {
         if (Security.getProvider("BC") == null) {
             Security.addProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider());
         }
     }
+
+    private static final float TEXT_SIZE = 6.5f;
+    private static final float LINE_HEIGHT = 8.5f;
+    private static final float PADDING = 3f;
 
     private final VaultPkiService vaultPkiService;
     private final QrCodeService qrCodeService;
@@ -58,102 +66,120 @@ public class PdfSignerService {
         this.qrCodeService = qrCodeService;
     }
 
-    public byte[] signPdf(byte[] inputPdf, X509Certificate cert, String transitKeyName,
-                          String documentCode, String signerName) {
+    /**
+     * Adds one PAdES-B-B signature as an incremental update, so earlier signatures stay valid.
+     * The CMS carries the signer certificate and {@code chain} (issuing CA).
+     */
+    public byte[] signPdf(byte[] inputPdf, X509Certificate cert, List<X509Certificate> chain,
+                          String transitKeyName, VisibleSignature visible, Calendar signingTime) {
         try {
-            return doSignPdf(inputPdf, cert, transitKeyName, documentCode, signerName);
-        } catch (Exception e) {
-            throw new IllegalStateException("Failed to sign PDF document: " + documentCode, e);
+            return doSignPdf(inputPdf, cert, chain, transitKeyName, visible, signingTime);
+        } catch (IOException | GeneralSecurityException | OperatorCreationException | CMSException e) {
+            throw new IllegalStateException("Failed to sign PDF document " + visible.documentCode(), e);
         }
     }
 
-    private byte[] doSignPdf(byte[] inputPdf, X509Certificate cert, String transitKeyName,
-                             String documentCode, String signerName) throws Exception {
+    private byte[] doSignPdf(byte[] inputPdf, X509Certificate cert, List<X509Certificate> chain,
+                             String transitKeyName, VisibleSignature visible, Calendar signingTime)
+            throws IOException, GeneralSecurityException, OperatorCreationException, CMSException {
         ByteArrayOutputStream signedOutput = new ByteArrayOutputStream();
 
         try (PDDocument document = Loader.loadPDF(inputPdf)) {
             PDSignature signature = new PDSignature();
             signature.setFilter(PDSignature.FILTER_ADOBE_PPKLITE);
             signature.setSubFilter(PDSignature.SUBFILTER_ADBE_PKCS7_DETACHED);
-            signature.setName(signerName);
-            signature.setReason("Document signing via Tawqi");
-            signature.setSignDate(java.util.Calendar.getInstance());
+            signature.setName(visible.signerName());
+            signature.setReason(visible.documentCode());
+            signature.setLocation(visible.institutionName());
+            signature.setSignDate(signingTime);
 
-            addVisibleSignature(document, documentCode, signerName);
+            SignatureOptions options = new SignatureOptions();
+            options.setPreferredSignatureSize(SignatureOptions.DEFAULT_SIGNATURE_SIZE * 2);
+            int pageIndex = visible.placement().pageIndex(document.getNumberOfPages());
+            options.setPage(pageIndex);
+            options.setVisualSignature(buildAppearance(document, pageIndex, visible));
 
-            document.addSignature(signature);
+            document.addSignature(signature, options);
 
-            ExternalSigningSupport externalSigning =
-                    document.saveIncrementalForExternalSigning(signedOutput);
-
-            InputStream content = externalSigning.getContent();
-            byte[] cmsSignature = buildCmsSignature(content, cert, transitKeyName);
+            ExternalSigningSupport externalSigning = document.saveIncrementalForExternalSigning(signedOutput);
+            byte[] cmsSignature = buildCmsSignature(externalSigning.getContent(), cert, chain, transitKeyName);
             externalSigning.setSignature(cmsSignature);
+            options.close();
         }
 
         return signedOutput.toByteArray();
     }
 
-    private void addVisibleSignature(PDDocument document, String documentCode, String signerName) throws IOException {
-        PDPage lastPage = document.getPage(document.getNumberOfPages() - 1);
-        PDRectangle pageRect = lastPage.getMediaBox();
+    /** Appearance as a one-page template document, the form PDFBox expects for visual signatures. */
+    private InputStream buildAppearance(PDDocument source, int pageIndex, VisibleSignature visible) throws IOException {
+        SignaturePlacement p = visible.placement();
+        PDPage sourcePage = source.getPage(pageIndex);
+        PDRectangle rect = new PDRectangle(p.x(), p.y(), p.width(), p.height());
 
-        float qrSize = 80;
-        float margin = 20;
-        float sigWidth = 150;
-        float sigHeight = qrSize;
+        try (PDDocument template = new PDDocument()) {
+            PDPage page = new PDPage(sourcePage.getMediaBox());
+            page.setRotation(sourcePage.getRotation());
+            template.addPage(page);
 
-        float x = pageRect.getWidth() - sigWidth - margin;
-        float y = margin;
+            PDAcroForm acroForm = new PDAcroForm(template);
+            template.getDocumentCatalog().setAcroForm(acroForm);
+            PDSignatureField field = new PDSignatureField(acroForm);
+            PDAnnotationWidget widget = field.getWidgets().get(0);
+            acroForm.setSignaturesExist(true);
+            acroForm.setAppendOnly(true);
+            acroForm.getCOSObject().setDirect(true);
+            acroForm.getFields().add(field);
+            widget.setRectangle(rect);
+            widget.setPage(page);
+            page.getAnnotations().add(widget);
 
-        BufferedImage qrImage = qrCodeService.generateQrCodeImage(documentCode, 200, 200);
-        PDImageXObject qrPdImage = LosslessFactory.createFromImage(document, qrImage);
+            PDAppearanceStream stream = new PDAppearanceStream(template);
+            stream.setResources(new PDResources());
+            stream.setBBox(new PDRectangle(p.width(), p.height()));
 
-        PDAcroForm acroForm = document.getDocumentCatalog().getAcroForm();
-        if (acroForm == null) {
-            acroForm = new PDAcroForm(document);
-            document.getDocumentCatalog().setAcroForm(acroForm);
+            float textX = PADDING;
+            try (PDFormContentStream cs = new PDFormContentStream(stream)) {
+                if (visible.qrUrl() != null) {
+                    float qrSize = Math.min(p.height(), p.width() / 2);
+                    BufferedImage qr = qrCodeService.generateQrCodeImage(visible.qrUrl(), 300, 300);
+                    PDImageXObject qrImage = LosslessFactory.createFromImage(template, qr);
+                    cs.drawImage(qrImage, 0, (p.height() - qrSize) / 2, qrSize, qrSize);
+                    textX = qrSize + PADDING;
+                }
+                PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+                PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+                float maxWidth = p.width() - textX - PADDING;
+                String[][] lines = {
+                        {"Ditandatangani secara elektronik oleh", "r"},
+                        {visible.signerName(), "b"},
+                        {visible.roleLabel(), "r"},
+                        {visible.institutionName(), "r"},
+                        {visible.documentCode(), "r"}};
+                cs.beginText();
+                cs.newLineAtOffset(textX, p.height() - PADDING - TEXT_SIZE);
+                for (String[] line : lines) {
+                    PDType1Font f = "b".equals(line[1]) ? bold : font;
+                    cs.setFont(f, TEXT_SIZE);
+                    cs.showText(fit(line[0], f, maxWidth));
+                    cs.newLineAtOffset(0, -LINE_HEIGHT);
+                }
+                cs.endText();
+            }
+
+            PDAppearanceDictionary appearance = new PDAppearanceDictionary();
+            appearance.getCOSObject().setDirect(true);
+            appearance.setNormalAppearance(stream);
+            widget.setAppearance(appearance);
+
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            template.save(out);
+            return new ByteArrayInputStream(out.toByteArray());
         }
-
-        PDSignatureField sigField = new PDSignatureField(acroForm);
-        sigField.setPartialName("TawqiSignature_" + documentCode);
-        acroForm.getFields().add(sigField);
-
-        PDAnnotationWidget widget = sigField.getWidgets().get(0);
-        PDRectangle rect = new PDRectangle(x, y, sigWidth, sigHeight);
-        widget.setRectangle(rect);
-        widget.setPage(lastPage);
-
-        PDAppearanceStream appearanceStream = new PDAppearanceStream(document);
-        appearanceStream.setBBox(new PDRectangle(sigWidth, sigHeight));
-        appearanceStream.setResources(new org.apache.pdfbox.pdmodel.PDResources());
-
-        PDType1Font font = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
-
-        try (var cs = new org.apache.pdfbox.pdmodel.PDFormContentStream(appearanceStream)) {
-            cs.drawImage(qrPdImage, 0, 0, qrSize, qrSize);
-            cs.beginText();
-            cs.setFont(font, 6);
-            cs.newLineAtOffset(qrSize + 4, qrSize - 12);
-            cs.showText("Signed by:");
-            cs.newLineAtOffset(0, -10);
-            cs.showText(truncate(signerName, 15));
-            cs.newLineAtOffset(0, -10);
-            cs.showText("Tawqi Digital");
-            cs.newLineAtOffset(0, -10);
-            cs.showText("Signature");
-            cs.endText();
-        }
-
-        PDAppearanceDictionary appearance = new PDAppearanceDictionary();
-        appearance.setNormalAppearance(appearanceStream);
-        widget.setAppearance(appearance);
-
-        lastPage.getAnnotations().add(widget);
     }
 
-    private byte[] buildCmsSignature(InputStream content, X509Certificate cert,
-                                     String transitKeyName) throws Exception {
+    private byte[] buildCmsSignature(InputStream content, X509Certificate cert, List<X509Certificate> chain,
+                                     String transitKeyName)
+            throws IOException, GeneralSecurityException, OperatorCreationException, CMSException {
         byte[] contentBytes = content.readAllBytes();
 
         ContentSigner contentSigner = new VaultTransitContentSigner(vaultPkiService, transitKeyName);
@@ -166,7 +192,10 @@ public class PdfSignerService {
         generator.addSignerInfoGenerator(
                 new JcaSignerInfoGeneratorBuilder(digestProvider)
                         .build(contentSigner, cert));
-        generator.addCertificates(new JcaCertStore(List.of(cert)));
+        List<X509Certificate> certs = new ArrayList<>();
+        certs.add(cert);
+        certs.addAll(chain);
+        generator.addCertificates(new JcaCertStore(certs));
 
         CMSProcessableByteArray cmsData = new CMSProcessableByteArray(contentBytes);
         CMSSignedData signedData = generator.generate(cmsData, false);
@@ -178,16 +207,39 @@ public class PdfSignerService {
         try {
             CertificateFactory cf = CertificateFactory.getInstance("X.509");
             return (X509Certificate) cf.generateCertificate(
-                    new ByteArrayInputStream(pem.getBytes()));
+                    new ByteArrayInputStream(pem.getBytes(StandardCharsets.US_ASCII)));
         } catch (CertificateException e) {
             throw new IllegalArgumentException("Failed to parse X.509 certificate PEM", e);
         }
     }
 
-    private static String truncate(String text, int maxLength) {
-        if (text.length() <= maxLength) {
+    /** Shortens text to fit {@code maxWidth} at TEXT_SIZE; the full value is in the certificate. */
+    private static String fit(String text, PDType1Font font, float maxWidth) throws IOException {
+        if (width(text, font) <= maxWidth) {
             return text;
         }
-        return text.substring(0, maxLength - 2) + "..";
+        String t = text;
+        while (!t.isEmpty() && width(t + "...", font) > maxWidth) {
+            t = t.substring(0, t.length() - 1);
+        }
+        return t + "...";
+    }
+
+    private static float width(String text, PDType1Font font) throws IOException {
+        return font.getStringWidth(text) / 1000 * TEXT_SIZE;
+    }
+
+    /** Parses one or more concatenated PEM certificates. */
+    public static List<X509Certificate> parseCertificateChainPem(String pem) {
+        try {
+            CertificateFactory cf = CertificateFactory.getInstance("X.509");
+            List<X509Certificate> out = new ArrayList<>();
+            for (var c : cf.generateCertificates(new ByteArrayInputStream(pem.getBytes(StandardCharsets.US_ASCII)))) {
+                out.add((X509Certificate) c);
+            }
+            return out;
+        } catch (CertificateException e) {
+            throw new IllegalArgumentException("Failed to parse X.509 certificate chain PEM", e);
+        }
     }
 }

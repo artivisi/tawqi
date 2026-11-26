@@ -35,6 +35,7 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | `application-dev.yml` | DONE | Localhost PG/Vault, debug logging |
 | `application-prod.yml` | DONE | Env var placeholders, APPROLE auth |
 | `V001__initial_schema.sql` | DONE | 8 tables, indexes, constraints, audit columns, sequence |
+| `V003__signer_types_and_document_verification.sql` | DONE | document_types, signer type + check constraints, allow-list, verification fields, REVOKED, per-signer placement |
 | Test infrastructure | DONE | TawqiTestConfig: PG + Vault bootstrapped by `dev-init.sh`, app runs under the institution AppRole |
 
 ### Configuration Classes — DONE
@@ -49,10 +50,11 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | Item | Status | Notes |
 |------|--------|-------|
 | `Document.java` | DONE | JPA entity, document_code (TQ-2026-00001), status enum |
-| `DocumentStatus.java` | DONE | DRAFT, PENDING, SIGNED, REJECTED |
+| `DocumentStatus.java` | DONE | DRAFT, PENDING, SIGNED, REJECTED, REVOKED |
 | `SigningRequest.java` | DONE | Per-signer signing action |
 | `SigningWorkflow.java` | DONE | SINGLE or SEQUENTIAL |
-| `Signer.java` | DONE | Username, display name, email |
+| `Signer.java` | DONE | PERSONAL / INSTITUTIONAL with per-type fields, document-type allow-list |
+| `DocumentType.java` | DONE | Code + display name; unit of authorisation |
 | `SignerCertificate.java` | DONE | Link to Vault Transit key |
 | `Template.java` | DONE | PDF template with JSONB field mapping |
 | `Batch.java` | DONE | Bulk signing job with counters |
@@ -66,11 +68,13 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `SigningService.java` | DONE | Core signing orchestration |
-| `PdfSignerService.java` | DONE | PDFBox PKCS#7/CMS, PAdES-B-B, byte-range |
+| `SigningService.java` | DONE | submit, sign (sequential order, allow-list, term), reject, sign-now, revoke; idempotent on externalReference |
+| `SignerService.java` | DONE | Create signers, issue Transit key + certificate with per-type subject |
+| `StorageService.java` | DONE | Relative paths under `tawqi.storage.path`, no overwrite |
+| `PdfSignerService.java` | DONE | PAdES-B-B incremental signature at the requested placement; QR in first signer's box only; issuing CA in CMS |
 | `VaultPkiService.java` | DONE | Vault PKI: issue certs, Transit signing, CRL |
 | `QrCodeService.java` | DONE | ZXing QR generation + embedding |
-| `VerificationService.java` | DONE | Signature verification |
+| `VerificationService.java` | DONE | Every signature: CMS validity, issued by installation CA, last covers whole file. Certificate revocation status not checked yet |
 | `BatchService.java` | NOT STARTED | Bulk signing, @Async + virtual threads |
 | `TemplateService.java` | NOT STARTED | PDF template + data merge |
 | `WebhookService.java` | NOT STARTED | Callback dispatch, 3 retries, 10s timeout |
@@ -135,9 +139,9 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | `TawqiApplicationTests.java` | DONE | Context-load test |
 | `TawqiTestConfig.java` | DONE | PG + Vault via `docker/vault` scripts, AppRole auth |
 | `config/RequiredConfigurationTest.java` | DONE | Every installation property required |
-| `signing/SigningFlowTest.java` | DONE | Submit → sign → verify round trip |
+| `signing/SigningServiceTest.java` | DONE | Sequential signing + QR decode, tamper detection, allow-list, idempotency, sign-now + audit, reject, revoke |
 | `signing/BatchSigningTest.java` | NOT STARTED | Template + CSV → bulk sign → ZIP |
-| `signing/RejectFlowTest.java` | NOT STARTED | Submit → reject → resubmit |
+| `signing/RejectFlowTest.java` | DONE | Covered in `SigningServiceTest.rejectAndRevoke` |
 | `verification/PdfVerificationTest.java` | NOT STARTED | Upload signed PDF → validate |
 | `verification/QrVerificationTest.java` | NOT STARTED | QR URL → verification result |
 | `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
@@ -175,13 +179,13 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Random verification token for QR + public verify | NOT STARTED | `QrCodeService` currently encodes sequential `documentCode` |
+| Random verification token for QR + public verify | PARTIAL | Token stored and encoded in QR; public endpoint/page not built |
 | Verify page shows document content + original PDF | NOT STARTED | |
-| Document revocation (`REVOKED`, reason, timestamp, API, audit) | NOT STARTED | Needs migration: `chk_document_status` |
-| Institutional signer + unattended signing API | NOT STARTED | Template-type allow-list per institutional signer |
+| Document revocation (`REVOKED`, reason, timestamp, API, audit) | PARTIAL | Schema, service, audit, event done; API pending |
+| Institutional signer + unattended signing API | PARTIAL | Service with allow-list and audit done; API pending |
 | TOTP second factor on sign action | NOT STARTED | |
 | Signer onboarding: identity-check record, consent statement, term of office | NOT STARTED | Procedure in `docs/manual/01-admin.md` |
-| Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | NOT STARTED | `docs/signer-types.md`; needs migration on `signers` |
+| Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | DONE | Type immutable via trigger |
 | Required config, no defaults (`TawqiProperties`, `application.yml`) | DONE | Validated record; startup fails naming the property |
 | Institution identity in config (name, code, certificate O=) | DONE | Certificates via `sign-verbatim` with Tawqi-built subject |
 | Host-based routing: verify host serves only public verification | NOT STARTED | |

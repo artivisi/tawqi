@@ -21,8 +21,13 @@ public class QrCodeService {
         this.properties = properties;
     }
 
-    public byte[] generateQrCode(String documentCode, int width, int height) {
-        BufferedImage image = generateQrCodeImage(documentCode, width, height);
+    /** Public verification URL for a document's verification token. */
+    public String verificationUrl(String verificationToken) {
+        return properties.hosts().verifyBaseUrl() + verificationToken;
+    }
+
+    public byte[] generateQrCodePng(String content, int width, int height) {
+        BufferedImage image = generateQrCodeImage(content, width, height);
         try {
             ByteArrayOutputStream baos = new ByteArrayOutputStream();
             ImageIO.write(image, "PNG", baos);
@@ -32,13 +37,12 @@ public class QrCodeService {
         }
     }
 
-    public BufferedImage generateQrCodeImage(String documentCode, int width, int height) {
-        String url = properties.hosts().verifyBaseUrl() + documentCode;
+    public BufferedImage generateQrCodeImage(String content, int width, int height) {
         try {
-            BitMatrix matrix = new MultiFormatWriter().encode(url, BarcodeFormat.QR_CODE, width, height);
+            BitMatrix matrix = new MultiFormatWriter().encode(content, BarcodeFormat.QR_CODE, width, height);
             return MatrixToImageWriter.toBufferedImage(matrix);
         } catch (WriterException e) {
-            throw new IllegalStateException("Failed to generate QR code for document: " + documentCode, e);
+            throw new IllegalStateException("Failed to generate QR code for: " + content, e);
         }
     }
 }

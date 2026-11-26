@@ -1,8 +1,6 @@
 package id.artivisi.tawqi.service;
 
 import id.artivisi.tawqi.config.TawqiProperties;
-import java.io.ByteArrayInputStream;
-import java.io.StringReader;
 import java.io.StringWriter;
 import java.security.KeyFactory;
 import java.security.PublicKey;
@@ -12,7 +10,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import org.bouncycastle.asn1.x500.X500Name;
-import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.openssl.jcajce.JcaPEMWriter;
 import org.bouncycastle.operator.ContentSigner;
 import org.bouncycastle.pkcs.PKCS10CertificationRequest;
@@ -130,13 +127,23 @@ public class VaultPkiService {
         log.info("Revoked certificate: {}", serialNumber);
     }
 
+    /** Issuing (intermediate) CA certificate of this installation. */
     public String getCaCertificatePem() {
-        String path = properties.vault().pkiMount() + "/ca/pem";
+        return readCertField("/cert/ca");
+    }
+
+    /** Current CRL of the issuing CA, PEM. */
+    public String getCrlPem() {
+        return readCertField("/cert/crl");
+    }
+
+    private String readCertField(String suffix) {
+        String path = properties.vault().pkiMount() + suffix;
         VaultResponse response = vaultTemplate.read(path);
-        if (response == null || response.getData() == null) {
-            throw new IllegalStateException("Vault returned empty response for CA certificate");
+        if (response == null || response.getData() == null || response.getData().get("certificate") == null) {
+            throw new IllegalStateException("Vault returned empty response for " + path);
         }
-        return (String) response.getData().get("data");
+        return (String) response.getData().get("certificate");
     }
 
     private static PublicKey parsePublicKeyPem(String pem) {

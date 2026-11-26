@@ -7,7 +7,7 @@ tawqi:
     verify: verify.test.local
     verify-base-url: https://verify.test.local/d/
   storage:
-    path: ${java.io.tmpdir}/tawqi-test-documents
+    path: ${java.io.tmpdir}/tawqi-test-${random.uuid}
   vault:
     pki-mount: pki-test
     transit-mount: transit-test

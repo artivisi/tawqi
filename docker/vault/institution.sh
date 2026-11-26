@@ -70,10 +70,9 @@ import)
     vault policy write "tawqi-$code" - <<EOF
 path "$pki/sign-verbatim/signer-cert" { capabilities = ["update"] }
 path "$pki/revoke"                    { capabilities = ["update"] }
-path "$pki/ca/pem"                    { capabilities = ["read"] }
-path "$pki/ca_chain"                  { capabilities = ["read"] }
-path "$pki/crl"                       { capabilities = ["read"] }
-path "$pki/crl/pem"                   { capabilities = ["read"] }
+path "$pki/cert/ca"                   { capabilities = ["read"] }
+path "$pki/cert/ca_chain"             { capabilities = ["read"] }
+path "$pki/cert/crl"                  { capabilities = ["read"] }
 path "$transit/keys/signer-*"         { capabilities = ["create", "read", "update"] }
 path "$transit/sign/signer-*"         { capabilities = ["update"] }
 path "$transit/encrypt/webhook-secrets" { capabilities = ["update"] }

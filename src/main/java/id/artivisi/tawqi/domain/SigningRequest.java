@@ -1,6 +1,7 @@
 package id.artivisi.tawqi.domain;
 
 import jakarta.persistence.Column;
+import jakarta.persistence.Embedded;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -34,6 +35,9 @@ public class SigningRequest extends BaseAuditableEntity {
 
     @Column(name = "signed_at")
     private Instant signedAt;
+
+    @Embedded
+    private SignaturePlacement placement;
 
     public SigningWorkflow getWorkflow() {
         return workflow;
@@ -73,6 +77,14 @@ public class SigningRequest extends BaseAuditableEntity {
 
     public void setRejectionReason(String rejectionReason) {
         this.rejectionReason = rejectionReason;
+    }
+
+    public SignaturePlacement getPlacement() {
+        return placement;
+    }
+
+    public void setPlacement(SignaturePlacement placement) {
+        this.placement = placement;
     }
 
     public Instant getSignedAt() {
