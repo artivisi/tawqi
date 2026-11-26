@@ -26,6 +26,31 @@ A document that needs signatures from both institutions (e.g. a joint letter) is
 
 An official who signs for both institutions gets an account and certificate in each installation, since they sign in a different capacity for each.
 
+## Infrastructure
+
+| Component | Notes |
+|---|---|
+| Tawqi application | One process per institution |
+| PostgreSQL | One database per institution |
+| Vault | One cluster for all installations; see "Vault in production" |
+| Reverse proxy with TLS | Terminates `sign.*` and `verify.*`; rate-limits `verify.*` |
+| SMTP | Activation invites, rejection and failure notices |
+| NTP | `chrony` with 3–4 public sources (e.g. `id.pool.ntp.org`, `time.google.com`, `time.cloudflare.com`); outbound UDP 123; alert when offset exceeds 1 s |
+| Backups | PostgreSQL dump, signed-PDF storage, and Vault Raft snapshot, taken together so they restore to a consistent point |
+| Monitoring | Vault sealed, clock offset, webhook delivery failures, certificates nearing expiry |
+
+Not used:
+
+- **LDAP.** Signers are a few dozen officials per institution, onboarded in person against their appointment SK (`docs/manual/01-admin.md`). A directory adds nothing to that evidence, does not hold position or term of office, and would let whoever controls a directory account control signatures. Local accounts with TOTP. OIDC login through a campus identity provider can be added later; the TOTP check on the sign action stays in Tawqi.
+- **Kafka.** Client applications submit and download over REST and receive status by webhook, with polling as reconciliation (`docs/developer-guide/README.md`). A broker would only replace webhooks, at the cost of an extra dependency, an outbox, and a second delivery path. Not every integration needs messaging; revisit only if a concrete need appears that webhooks and polling cannot meet.
+- **Timestamp authority (RFC 3161).** Signatures are PAdES-B-B, with signing time from the server clock. A TSA (PAdES-B-T) is needed only if signing time must be proven independently of Tawqi's own clock.
+
+## Vault in production
+
+- Integrated Raft storage; Raft snapshots in the backup set.
+- Shamir unseal, 3 of 5 key shares held by named staff, with a written unseal procedure. After any restart Vault is sealed and signing fails until it is unsealed; this is intended, and the sealed state raises an alert.
+- **Offline root CA.** The root CA is generated outside the production Vault (an offline machine or an offline Vault), signs each institution's intermediate, and is then stored offline. Only the intermediates are imported into the production Vault. Current gap: `init-pki.sh` generates the root inside Vault with `generate/internal`, so the root key can never be taken offline.
+
 ## Hostnames
 
 Each installation answers on two hostnames:

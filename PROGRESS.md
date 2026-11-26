@@ -185,6 +185,7 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | Institution identity in config (name, code, certificate O=) | NOT STARTED | |
 | Host-based routing: verify host serves only public verification | NOT STARTED | |
 | `init-pki.sh` per institution (issuing CA, Transit path, policy, AppRole) | NOT STARTED | |
+| Offline root CA: generate outside production Vault, import intermediates only | NOT STARTED | `init-pki.sh` uses `pki-root/root/generate/internal` |
 | API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | NOT STARTED | Supersedes CLAUDE.md endpoint table |
 | `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | NOT STARTED | |
 | HMAC-signed webhooks, per-application secret; failed deliveries on admin page | NOT STARTED | |

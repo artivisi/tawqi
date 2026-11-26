@@ -100,6 +100,8 @@ Same metadata minus `signers`, `workflow`, `callbackUrl`, plus `institutionalKey
 - Tawqi retries 3 times with a 10-second timeout, then marks the delivery failed and shows it on the admin page. The application must also reconcile by polling `GET /documents/{id}` for documents left `PENDING` longer than expected.
 - Handlers must be idempotent: the same event can arrive more than once.
 
+Tawqi does not publish to Kafka or any other message broker, including for applications that use Kafka elsewhere (SMILE, `aplikasi-spmb`). Webhooks plus polling cover status delivery; see `docs/deployment.md`.
+
 ## Errors
 
 Errors use RFC 7807 Problem Details. The application shows the error to its user or operator and logs it. It does not retry silently in the background, queue a document for later signing without telling the user, or issue the document unsigned.
