@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/public}">
+<head>
+    <title>Periksa dokumen PDF</title>
+</head>
+<body>
+<main layout:fragment="content">
+
+    <th:block th:if="${check != null}" th:switch="${check.problem() != null ? check.problem().name() : 'VALID'}">
+        <section class="status status-invalid" data-status="invalid" th:case="'NOT_A_PDF'">
+            <p class="status-label">Bukan PDF</p>
+            <p>File yang diunggah tidak dapat dibaca sebagai PDF.</p>
+        </section>
+        <section class="status status-invalid" data-status="invalid" th:case="'NO_SIGNATURE'">
+            <p class="status-label">Tanpa tanda tangan</p>
+            <p>PDF ini tidak memiliki tanda tangan elektronik.</p>
+        </section>
+        <section class="status status-invalid" data-status="invalid" th:case="'MODIFIED_AFTER_SIGNING'">
+            <p class="status-label">Diubah</p>
+            <p>PDF ini diubah setelah ditandatangani.</p>
+        </section>
+        <section class="status status-invalid" data-status="invalid" th:case="'FOREIGN_SIGNER'">
+            <p class="status-label">Bukan dari institusi ini</p>
+            <p>Tanda tangan elektronik pada PDF ini tidak diterbitkan oleh
+                <span th:text="${institutionName}">institusi</span>.</p>
+        </section>
+        <section class="status status-invalid" data-status="invalid" th:case="'INVALID_SIGNATURE'">
+            <p class="status-label">Tanda tangan tidak valid</p>
+            <p>Tanda tangan elektronik pada PDF ini tidak cocok dengan isinya.</p>
+        </section>
+        <section class="status status-unknown" data-status="unmatched" th:case="*">
+            <p class="status-label">Tidak terdaftar</p>
+            <p>Tanda tangan elektronik pada PDF ini valid, tetapi PDF ini tidak sama dengan dokumen yang
+                tersimpan. Pindai kode QR pada dokumen untuk melihat versi yang diterbitkan.</p>
+        </section>
+    </th:block>
+
+    <section class="card">
+        <h1>Periksa dokumen PDF</h1>
+        <p>Unggah PDF yang diterima untuk memeriksa tanda tangan elektroniknya. PDF tidak disimpan.</p>
+        <form method="post" enctype="multipart/form-data" th:action="@{/verify}">
+            <label for="file">File PDF</label>
+            <input id="file" name="file" type="file" accept="application/pdf">
+            <p class="field-error" th:if="${missingFile}">Pilih file PDF terlebih dahulu.</p>
+            <button type="submit" class="button">Periksa</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

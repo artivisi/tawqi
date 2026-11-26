@@ -20,7 +20,7 @@ public class HostRoutingFilter extends OncePerRequestFilter {
     private static final Logger log = LoggerFactory.getLogger(HostRoutingFilter.class);
 
     /** Paths served by the verify host only. */
-    static final List<String> PUBLIC_PREFIXES = List.of("/d/", "/verify", "/crl", "/ca.pem", "/api/v1/verify");
+    static final List<String> PUBLIC_PREFIXES = List.of("/d/", "/verify", "/crl", "/ca.pem");
     /** Static assets served on both hosts. */
     static final List<String> SHARED_PREFIXES = List.of("/css/", "/vendor/", "/favicon.ico");
 

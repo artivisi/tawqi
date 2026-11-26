@@ -7,6 +7,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.net.URI;
+import java.time.ZoneId;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -25,10 +26,14 @@ public record TawqiProperties(
         @Valid @NotNull Signing signing,
         @Valid @NotNull Webhook webhook) {
 
-    /** Legal body this installation signs for. {@code name} becomes O= in every certificate. */
+    /**
+     * Legal body this installation signs for. {@code name} becomes O= in every certificate.
+     * {@code timeZone} is used only to display times on pages (storage is UTC).
+     */
     public record Institution(
             @NotBlank String name,
-            @NotBlank @Pattern(regexp = "[a-z0-9-]+") String code) {
+            @NotBlank @Pattern(regexp = "[a-z0-9-]+") String code,
+            @NotNull ZoneId timeZone) {
     }
 
     /**

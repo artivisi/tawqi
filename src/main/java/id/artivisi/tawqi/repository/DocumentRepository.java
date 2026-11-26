@@ -14,6 +14,8 @@ public interface DocumentRepository extends JpaRepository<Document, UUID> {
 
     Optional<Document> findByExternalReference(String externalReference);
 
+    Optional<Document> findBySignedSha256(String signedSha256);
+
     @Query(value = "SELECT nextval('document_code_seq')", nativeQuery = true)
     long getNextDocumentCodeSequence();
 }

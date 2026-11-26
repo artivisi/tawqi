@@ -189,7 +189,7 @@ public class SigningService {
         byte[] signed = signPdf(input, signer, doc, request.getPlacement(), first, now);
 
         String fileName = "signed-" + request.getSequenceOrder() + ".pdf";
-        doc.setSignedStoragePath(storageService.store(doc.getDocumentCode(), fileName, signed));
+        doc.setSigned(storageService.store(doc.getDocumentCode(), fileName, signed), Commands.sha256Hex(signed));
         request.setStatus(SigningRequestStatus.SIGNED);
         request.setSignedAt(now);
         request.setUpdatedBy(signer.getUsername());
@@ -269,7 +269,7 @@ public class SigningService {
         Instant now = Instant.now();
         // Sign before the document row is written: a Vault failure leaves no document record.
         byte[] signed = signPdf(cmd.pdf(), signer, doc, cmd.placement(), true, now);
-        doc.setSignedStoragePath(storageService.store(doc.getDocumentCode(), "signed-1.pdf", signed));
+        doc.setSigned(storageService.store(doc.getDocumentCode(), "signed-1.pdf", signed), Commands.sha256Hex(signed));
         doc.setStatus(DocumentStatus.SIGNED);
         doc.setSignedAt(now);
         documentRepository.save(doc);

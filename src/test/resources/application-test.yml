@@ -2,6 +2,7 @@ tawqi:
   institution:
     name: Institut Uji
     code: test
+    time-zone: Asia/Jakarta
   hosts:
     sign: sign.test.local
     verify: verify.test.local

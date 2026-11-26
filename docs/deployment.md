@@ -76,6 +76,7 @@ Every installation-specific value is required. The application refuses to start,
 |---|---|
 | `tawqi.institution.name` (O= in certificates) | `STMIK Tazkia` |
 | `tawqi.institution.code` | `stmik` |
+| `tawqi.institution.time-zone` (times shown on pages; storage is UTC) | `Asia/Jakarta` |
 | `tawqi.hosts.sign` | `sign.stmik.tazkia.ac.id` |
 | `tawqi.hosts.verify` | `verify.stmik.tazkia.ac.id` |
 | `tawqi.hosts.verify-base-url` (QR prefix, must be on the verify host) | `https://verify.stmik.tazkia.ac.id/d/` |

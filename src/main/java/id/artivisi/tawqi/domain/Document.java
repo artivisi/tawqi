@@ -34,6 +34,9 @@ public class Document extends BaseAuditableEntity {
     @Column(name = "signed_storage_path")
     private String signedStoragePath;
 
+    @Column(name = "signed_sha256")
+    private String signedSha256;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
     private DocumentStatus status;
@@ -147,8 +150,14 @@ public class Document extends BaseAuditableEntity {
         return signedStoragePath;
     }
 
-    public void setSignedStoragePath(String signedStoragePath) {
-        this.signedStoragePath = signedStoragePath;
+    public String getSignedSha256() {
+        return signedSha256;
+    }
+
+    /** Sets the current signed PDF and its SHA-256 together. */
+    public void setSigned(String storagePath, String sha256) {
+        this.signedStoragePath = storagePath;
+        this.signedSha256 = sha256;
     }
 
     public DocumentStatus getStatus() {

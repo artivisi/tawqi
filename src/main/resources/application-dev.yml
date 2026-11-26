@@ -27,6 +27,7 @@ tawqi:
   institution:
     name: STMIK Tazkia (dev)
     code: dev
+    time-zone: Asia/Jakarta
   hosts:
     sign: sign.localhost
     verify: verify.localhost

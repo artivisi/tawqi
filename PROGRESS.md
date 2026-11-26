@@ -100,7 +100,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 |------|--------|-------|
 | `PortalController.java` | NOT STARTED | Signer dashboard, creator UI, HTMX fragments |
 | `AdminController.java` | NOT STARTED | PKI admin panel |
-| `VerifyController.java` | NOT STARTED | Public verification page |
+| `VerifyController.java` | DONE | `/d/{token}`, `/d/{token}/dokumen.pdf`, `/verify`, `/crl`, `/ca.pem` |
 
 ### Thymeleaf Templates — NOT STARTED
 
@@ -115,7 +115,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `admin/certificates.html` | NOT STARTED |
 | `admin/audit.html` | NOT STARTED |
 | `admin/health.html` | NOT STARTED |
-| `verify/index.html` | NOT STARTED |
+| `verify/document.html`, `not-found.html`, `upload.html`, `layout/public.html`, error pages | DONE |
 | `fragments/header.html` | NOT STARTED |
 | `fragments/nav.html` | NOT STARTED |
 | `fragments/document-card.html` | NOT STARTED |
@@ -140,7 +140,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `signing/BatchSigningTest.java` | NOT STARTED | Template + CSV → bulk sign → ZIP |
 | `signing/RejectFlowTest.java` | DONE | Covered in `SigningServiceTest.rejectAndRevoke` |
 | `verification/PdfVerificationTest.java` | NOT STARTED | Upload signed PDF → validate |
-| `verification/QrVerificationTest.java` | NOT STARTED | QR URL → verification result |
+| `verification/VerifyPageTest.java` | DONE | Page per status, PDF, upload, CRL/CA, routing, security headers |
 | `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
 | `api/DocumentApiTest.java` | DONE | Contract, auth, scope, idempotency, sign-now, revoke, host routing |
 | `api/TemplateApiTest.java` | NOT STARTED | Template CRUD |
@@ -188,8 +188,8 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 
 | Item | Status | Notes |
 |------|--------|-------|
-| Random verification token for QR + public verify | PARTIAL | Token stored and encoded in QR; public endpoint/page not built |
-| Verify page shows document content + original PDF | NOT STARTED | |
+| Random verification token for QR + public verify | DONE | `/d/{token}`; document code and unissued documents do not resolve |
+| Verify page shows document content + original PDF | DONE | Fields, signers, revocation, fresh signature check, inline PDF, PDF upload check, CRL, CA |
 | Document revocation (`REVOKED`, reason, timestamp, API, audit) | PARTIAL | Done except the verify page display and admin page |
 | Institutional signer + unattended signing API | DONE | Admin page for creating institutional signers pending |
 | TOTP second factor on sign action | NOT STARTED | |

@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/public}">
+<head>
+    <title>Tidak ditemukan</title>
+</head>
+<body>
+<main layout:fragment="content">
+    <section class="status status-unknown" data-status="not-found">
+        <p class="status-label">Tidak ditemukan</p>
+        <p>Kode QR ini tidak dikenal. Dokumen ini tidak diterbitkan melalui layanan tanda tangan elektronik
+            <span th:text="${institutionName}">institusi</span>.</p>
+    </section>
+    <section class="notice">
+        <p>Hubungi <span th:text="${institutionName}">institusi</span> untuk memastikan keaslian dokumen ini.</p>
+    </section>
+</main>
+</body>
+</html>

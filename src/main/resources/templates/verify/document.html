@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/public}">
+<head>
+    <title th:text="${doc.documentCode}">Dokumen</title>
+</head>
+<body>
+<main layout:fragment="content">
+
+    <section class="status status-invalid" th:if="${!doc.signatureValid}" data-status="invalid">
+        <p class="status-label">Tanda tangan tidak valid</p>
+        <p>Tanda tangan elektronik pada dokumen ini gagal diperiksa. Jangan gunakan dokumen ini sebelum
+            mendapat konfirmasi dari <span th:text="${institutionName}">institusi</span>.</p>
+    </section>
+
+    <section class="status status-revoked" th:if="${doc.signatureValid and doc.revoked}" data-status="revoked">
+        <p class="status-label">Dicabut</p>
+        <p>Dokumen ini dicabut pada <strong th:text="${@fmt.date(doc.revokedAt)}">1 Januari 2026</strong>
+            dan tidak berlaku lagi.</p>
+        <p>Alasan pencabutan: <span th:text="${doc.revocationReason}">alasan</span></p>
+    </section>
+
+    <section class="status status-valid" th:if="${doc.signatureValid and !doc.revoked}" data-status="valid">
+        <p class="status-label">Sah</p>
+        <p>Dokumen ini diterbitkan oleh <span th:text="${institutionName}">institusi</span> dan belum dicabut.</p>
+    </section>
+
+    <section class="notice">
+        <p>Cocokkan data di bawah ini dengan dokumen kertas. Kode QR asli dapat disalin ke dokumen palsu,
+            sehingga status sah saja belum cukup.</p>
+    </section>
+
+    <section class="card">
+        <h1 th:text="${doc.title}">Perihal dokumen</h1>
+        <dl class="fields">
+            <dt>Jenis dokumen</dt>
+            <dd th:text="${doc.documentTypeName}">Jenis</dd>
+            <dt>Kode dokumen</dt>
+            <dd class="code" th:text="${doc.documentCode}">KODE-2026-00001</dd>
+            <dt>Nama</dt>
+            <dd th:text="${doc.subjectName}">Nama</dd>
+            <th:block th:if="${doc.subjectIdentifier != null}">
+                <dt th:text="${doc.subjectIdentifierLabel}">NIM</dt>
+                <dd class="code" th:text="${doc.subjectIdentifier}">0000000000</dd>
+            </th:block>
+            <dt>Tanggal terbit</dt>
+            <dd th:text="${@fmt.date(doc.issueDate)}">1 Januari 2026</dd>
+        </dl>
+    </section>
+
+    <section class="card">
+        <h2>Penanda tangan</h2>
+        <ul class="signers">
+            <li th:each="s : ${doc.signers}">
+                <p class="signer-name" th:text="${s.name}">Nama penanda tangan</p>
+                <p th:text="${s.role}">Jabatan</p>
+                <p class="muted">Ditandatangani <span th:text="${@fmt.dateTime(s.signedAt)}">1 Januari 2026</span></p>
+            </li>
+        </ul>
+    </section>
+
+    <section class="card">
+        <h2>PDF asli</h2>
+        <p>Untuk pemeriksaan yang lebih teliti, buka PDF asli dan bandingkan isinya dengan dokumen kertas.</p>
+        <p><a class="button" th:href="@{/d/{t}/dokumen.pdf(t=${doc.verificationToken})}">Buka PDF asli</a></p>
+    </section>
+
+    <p class="aside"><a th:href="@{/verify}">Periksa dokumen PDF lain</a></p>
+</main>
+</body>
+</html>

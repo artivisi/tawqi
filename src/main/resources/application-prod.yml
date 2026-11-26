@@ -26,6 +26,7 @@ tawqi:
   institution:
     name: ${TAWQI_INSTITUTION_NAME}
     code: ${TAWQI_INSTITUTION_CODE}
+    time-zone: ${TAWQI_INSTITUTION_TIME_ZONE}
   hosts:
     sign: ${TAWQI_SIGN_HOST}
     verify: ${TAWQI_VERIFY_HOST}

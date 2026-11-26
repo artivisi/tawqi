@@ -46,7 +46,7 @@ public class VerificationService {
         Document doc = documentRepository.findByVerificationTokenAndDeletedAtIsNull(verificationToken)
                 .orElseThrow(() -> new Exceptions.NotFoundException("Unknown verification token"));
         if (doc.getSignedStoragePath() == null) {
-            return VerificationResult.invalid("Document has not been signed");
+            return VerificationResult.invalid(VerificationResult.Problem.NO_SIGNATURE);
         }
         return verifyPdf(storageService.read(doc.getSignedStoragePath()));
     }
@@ -56,22 +56,26 @@ public class VerificationService {
         try (PDDocument document = Loader.loadPDF(pdf)) {
             List<PDSignature> signatures = document.getSignatureDictionaries();
             if (signatures.isEmpty()) {
-                return VerificationResult.invalid("PDF has no signature");
+                return VerificationResult.invalid(VerificationResult.Problem.NO_SIGNATURE);
             }
             List<SignatureCheck> checks = new ArrayList<>();
             for (PDSignature sig : signatures) {
                 checks.add(check(sig, pdf, issuingCa));
             }
-            SignatureCheck last = checks.getLast();
-            boolean valid = last.coversWholeFile() && checks.stream()
-                    .allMatch(c -> c.signatureValid() && c.issuedByInstallationCa());
-            String problem = valid ? null
-                    : !last.coversWholeFile() ? "PDF was modified after the last signature"
-                    : "One or more signatures failed verification";
-            return new VerificationResult(valid, List.copyOf(checks), problem);
+            VerificationResult.Problem problem;
+            if (checks.stream().anyMatch(c -> !c.signatureValid())) {
+                problem = VerificationResult.Problem.INVALID_SIGNATURE;
+            } else if (!checks.getLast().coversWholeFile()) {
+                problem = VerificationResult.Problem.MODIFIED_AFTER_SIGNING;
+            } else if (checks.stream().anyMatch(c -> !c.issuedByInstallationCa())) {
+                problem = VerificationResult.Problem.FOREIGN_SIGNER;
+            } else {
+                problem = null;
+            }
+            return new VerificationResult(problem == null, List.copyOf(checks), problem);
         } catch (IOException e) {
             log.info("Uploaded file is not a readable PDF: {}", e.getMessage());
-            return VerificationResult.invalid("Not a readable PDF");
+            return VerificationResult.invalid(VerificationResult.Problem.NOT_A_PDF);
         }
     }
 

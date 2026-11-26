@@ -91,7 +91,7 @@ class SigningServiceTest {
 
         byte[] pdf = signingService.signedPdf(signed);
         VerificationResult result = verificationService.verifyPdf(pdf);
-        assertThat(result.valid()).as(result.problem()).isTrue();
+        assertThat(result.valid()).as(String.valueOf(result.problem())).isTrue();
         assertThat(result.signatures()).hasSize(2).allSatisfy(s -> {
             assertThat(s.signatureValid()).isTrue();
             assertThat(s.issuedByInstallationCa()).isTrue();
@@ -113,7 +113,7 @@ class SigningServiceTest {
         VerificationResult result = verificationService.verifyPdf(tampered);
 
         assertThat(result.valid()).isFalse();
-        assertThat(result.problem()).contains("modified after the last signature");
+        assertThat(result.problem()).isEqualTo(VerificationResult.Problem.MODIFIED_AFTER_SIGNING);
     }
 
     @Test

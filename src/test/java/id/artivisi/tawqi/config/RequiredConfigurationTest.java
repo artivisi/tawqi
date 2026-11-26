@@ -20,6 +20,7 @@ class RequiredConfigurationTest {
     private static final List<String> COMPLETE = List.of(
             "tawqi.institution.name=STMIK Tazkia",
             "tawqi.institution.code=stmik",
+            "tawqi.institution.time-zone=Asia/Jakarta",
             "tawqi.hosts.sign=sign.stmik.tazkia.ac.id",
             "tawqi.hosts.verify=verify.stmik.tazkia.ac.id",
             "tawqi.hosts.verify-base-url=https://verify.stmik.tazkia.ac.id/d/",
