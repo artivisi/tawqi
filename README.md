@@ -74,6 +74,12 @@ Key design: private keys never leave Vault. The service sends a SHA-256 hash to 
 
 Tawqi signatures are uncertified electronic signatures under Indonesian law (UU ITE, PP 71/2019): legally valid, suited to internal and institutional documents, not to contracts or documents that require a PSrE-certified signature. See [docs/legal-and-usage.md](docs/legal-and-usage.md) for the Article 11 mapping, document suitability, and the product requirements that follow.
 
+| Document | Audience |
+|---|---|
+| [docs/deployment.md](docs/deployment.md) | Operators: one installation per institution, hostnames, required configuration, Vault layout |
+| [docs/developer-guide/](docs/developer-guide/README.md) | Developers of client applications (SPMB, SMILE/SILINCAH, kiosk): API contract and per-application integration |
+| [docs/manual/](docs/manual/README.md) | Admins, signing officials, document recipients (Indonesian, draft) |
+
 ## Project Structure
 
 ```

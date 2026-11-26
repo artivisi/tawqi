@@ -297,6 +297,8 @@ The dev compose file runs:
 
 ## REST API Endpoints
 
+`docs/developer-guide/README.md` is the integration contract and supersedes this table where they differ. Deployment model (one installation per institution, `sign.*` and `verify.*` hosts): `docs/deployment.md`. User procedures: `docs/manual/`.
+
 | Endpoint | Method | Description | Auth |
 |---|---|---|---|
 | `POST /api/v1/documents` | POST | Submit document for signing | API key |

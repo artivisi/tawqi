@@ -1,0 +1,76 @@
+# Deployment Model
+
+Decided 2026-11-26 for the first two deployments, Universitas Tazkia (under Kemenag) and STMIK Tazkia (under Kemdiktisaintek): **one Tawqi installation per institution**, on shared infrastructure. Tawqi is not multi-tenant.
+
+## Why not multi-tenant
+
+- Each institution signs as a separate legal body, under its own SK and its own verification domain, and its certificates name it as the organisation. Separate installations make it impossible for a filtering bug to let one institution's official sign as the other, or expose the other's documents.
+- Auditors (BAN-PT/LAM for one, Kemenag for the other) ask for one institution's audit log and documents. A separate database answers that directly.
+- Multi-tenancy would need a tenant column on every table, tenant resolution from the request host, a CA, verify URL, branding and admin roles per tenant, and cross-tenant leak tests. That cost pays off with many institutions, not two.
+
+Revisit if Tawqi is offered as a hosted service to many campuses. Keeping institution identity in configuration (below) keeps that path open.
+
+## Shared and per-institution resources
+
+| Layer | Shared | Per institution |
+|---|---|---|
+| Server, application artifact | Yes | Own process, own config file |
+| PostgreSQL server | Yes | Own database and database user |
+| Vault cluster | Yes | Own PKI issuing mount, Transit mount or key prefix, policy, AppRole |
+| Certificate chain | One offline root CA (e.g. "Yayasan Tazkia Root CA") | Own issuing (intermediate) CA, subject O = institution name |
+| File storage | — | Own storage path |
+| Hostnames | — | `sign.<domain>` and `verify.<domain>` |
+| Document code prefix | — | Own prefix |
+
+A document that needs signatures from both institutions (e.g. a joint letter) is signed in one installation, then the same PDF is signed in the other. PAdES allows several signatures on one PDF.
+
+An official who signs for both institutions gets an account and certificate in each installation, since they sign in a different capacity for each.
+
+## Hostnames
+
+Each installation answers on two hostnames:
+
+| Hostname | Users | Serves | Exposure |
+|---|---|---|---|
+| `verify.<institution-domain>` | Anyone holding a printed or PDF document | Public verification page and CRL only, read-only, no login | Internet, rate-limited |
+| `sign.<institution-domain>` | Officials, document creators, admins, client applications (API) | Login, onboarding, signing portal, admin, REST API | Campus network or VPN where possible |
+
+Example: `verify.stmik.tazkia.ac.id` / `sign.stmik.tazkia.ac.id`, and `verify.tazkia.ac.id` / `sign.tazkia.ac.id`.
+
+- The verify hostname is printed in every QR code and must stay valid for as long as the documents do. It describes the function, not the product. Do not use `tawqi.*` for it: replacing the software later would leave old QR codes pointing at a product name. Avoid `verisign`: it is a registered trademark of an unrelated company.
+- The sign hostname is not printed anywhere and can change later. `sign.*` is preferred for the same product-neutral reason.
+- Session cookies are scoped to the sign hostname, so the public page never carries a staff session.
+
+Product requirement: the application routes by `Host`. On the verify hostname, only the public verification paths and the CRL respond; every other path returns 404. On the sign hostname, everything except the public page responds. A request with any other `Host` is rejected and logged.
+
+## Configuration
+
+Every installation-specific value is required. The application refuses to start, naming the missing property, when any is absent. No default values: a second installation with a missing setting must fail at startup, not sign with the first installation's Vault mounts or print the wrong verify URL.
+
+| Property | Example (STMIK) |
+|---|---|
+| Institution name | `STMIK Tazkia` |
+| Institution code | `stmik` |
+| Sign hostname | `sign.stmik.tazkia.ac.id` |
+| Verify hostname and QR base URL | `https://verify.stmik.tazkia.ac.id/d/` |
+| Document code prefix | `STMIK` |
+| PKI issuing mount | `pki-stmik` |
+| Transit mount and key prefix | `transit-stmik`, `signer-` |
+| Storage path | `/var/lib/tawqi/stmik` |
+| Database URL and credentials | `tawqi_stmik` |
+| Vault AppRole | `tawqi-stmik` |
+
+Current gap: `TawqiProperties` and `application.yml` carry defaults for `storage.path`, `storage.type`, `vault.pki-mount`, `vault.transit-mount`, `vault.transit-key-prefix`, and `signing.qr-base-url` (`https://verify.example.ac.id/doc/`). Remove them.
+
+## Vault bootstrap
+
+`docker/vault/init-pki.sh` currently creates one root CA, one intermediate (`pki-campus`), and one Transit key. Split it:
+
+1. Once per Vault cluster: the root CA. Keep it offline after it signs the intermediates.
+2. Once per institution, with the institution code as an argument: issuing CA mount signed by the root, signer role with O = institution name, Transit mount, a policy limited to that institution's mounts, and an AppRole bound to that policy.
+
+The AppRole of one installation must not be able to read or use the other's mounts.
+
+## Onboarding
+
+Signer and institutional-key onboarding procedures live in the user manual draft, `docs/manual/01-admin.md`.

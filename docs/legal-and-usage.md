@@ -21,8 +21,8 @@ A Tawqi deployment runs its own CA (Vault PKI), so its signatures are **uncertif
 | 2 | Signature-creation data is under the signer's sole control at signing time | Private key never leaves Vault; signing requires the signer's SSO session plus a per-action passphrase. Second factor (TOTP) recommended | Passphrase designed; TOTP not designed |
 | 3 | Changes to the signature after signing are detectable | CMS/PKCS#7 signature over the PDF byte range (PAdES-B-B) | Implemented |
 | 4 | Changes to the signed document after signing are detectable | Same byte-range signature; verification page serves the original signed PDF | Signature implemented; original-PDF view not designed |
-| 5 | A method exists to identify the signer | Signer certificate (subject = signer identity) issued by the institution CA; CRL published by Tawqi Verify | Designed |
-| 6 | A method exists to show the signer consented to the document | Explicit sign action in the Portal, recorded in the append-only audit log (who, when, source IP, document hash) | Audit log designed; field list to confirm |
+| 5 | A method exists to identify the signer | Signer certificate (subject = signer identity, O = institution) issued by the institution CA after an in-person identity check recorded at onboarding; CRL published by Tawqi Verify | Certificate designed; onboarding record not designed |
+| 6 | A method exists to show the signer consented to the document | Consent statement accepted at onboarding, plus an explicit sign action in the Portal, recorded in the append-only audit log (who, when, source IP, document hash). Institutional key: consent given in advance by the SK that sets its template allow-list | Audit log designed; field list to confirm |
 
 ## Document suitability
 
@@ -77,6 +77,16 @@ Self-service systems (e.g. a document kiosk) need documents signed at request ti
 
 Passphrase per action covers requirement 2 weakly. Add TOTP as a second factor on the sign action.
 
+### 6. Signer onboarding record
+
+Requirements 5 and 6 of Article 11 rest on how an official was enrolled, since no external CA vouches for the identity. Onboarding records, per signer:
+
+- The in-person identity check: who checked, when, and which documents (KTP, appointment SK)
+- The position and term of office, taken from the appointment SK
+- The signer's acceptance of a statement that signing in Tawqi carries the same intent as a handwritten signature, with timestamp, in the audit log
+
+At the end of the term the certificate is revoked; documents signed during the term stay valid. Procedure: `docs/manual/01-admin.md`.
+
 ## Deployment naming
 
-Host Tawqi Verify on a subdomain of the institution's own domain, so the domain itself is the proof of origin. Use a neutral name such as `verify.<institution-domain>` or `dokumen.<institution-domain>`. Avoid `verisign`: it is a registered trademark of an unrelated certificate and DNS company.
+Public verification runs on `verify.<institution-domain>`, staff and API use on `sign.<institution-domain>`, one installation per institution. See `docs/deployment.md`. Avoid `verisign`: it is a registered trademark of an unrelated certificate and DNS company.

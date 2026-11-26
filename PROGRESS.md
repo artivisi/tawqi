@@ -11,7 +11,7 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | 3 | Spring Boot application + config | DONE |
 | 4 | Database schema (Flyway V001) | DONE |
 | 5 | Vault config (init-pki.sh) | DONE |
-| 6 | PDF signing service | NOT STARTED |
+| 6 | PDF signing service | DONE |
 | 7 | REST API | NOT STARTED |
 | 8 | Thymeleaf pages | NOT STARTED |
 | 9 | Functional tests | NOT STARTED |
@@ -37,40 +37,40 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | `V001__initial_schema.sql` | DONE | 8 tables, indexes, constraints, audit columns, sequence |
 | Test infrastructure | DONE | TawqiTestConfig (Testcontainers PG), context-load test |
 
-### Configuration Classes — NOT STARTED
+### Configuration Classes — DONE
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `VaultConfig.java` | NOT STARTED | Vault auto-config, lease renewal, PKI/Transit client |
-| `WebMvcConfig.java` | NOT STARTED | Virtual thread executor for @Async |
+| `VaultConfig.java` | DONE | Vault auto-config, lease renewal, PKI/Transit client |
+| `WebMvcConfig.java` | DONE | Virtual thread executor for @Async |
 
-### Domain Entities — NOT STARTED
+### Domain Entities — DONE
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `Document.java` | NOT STARTED | JPA entity, document_code (TQ-2026-00001), status enum |
-| `DocumentStatus.java` | NOT STARTED | DRAFT, PENDING, SIGNED, REJECTED |
-| `SigningRequest.java` | NOT STARTED | Per-signer signing action |
-| `SigningWorkflow.java` | NOT STARTED | SINGLE or SEQUENTIAL |
-| `Signer.java` | NOT STARTED | Username, display name, email |
-| `SignerCertificate.java` | NOT STARTED | Link to Vault Transit key |
-| `Template.java` | NOT STARTED | PDF template with JSONB field mapping |
-| `Batch.java` | NOT STARTED | Bulk signing job with counters |
-| `AuditEntry.java` | NOT STARTED | Immutable append-only log |
+| `Document.java` | DONE | JPA entity, document_code (TQ-2026-00001), status enum |
+| `DocumentStatus.java` | DONE | DRAFT, PENDING, SIGNED, REJECTED |
+| `SigningRequest.java` | DONE | Per-signer signing action |
+| `SigningWorkflow.java` | DONE | SINGLE or SEQUENTIAL |
+| `Signer.java` | DONE | Username, display name, email |
+| `SignerCertificate.java` | DONE | Link to Vault Transit key |
+| `Template.java` | DONE | PDF template with JSONB field mapping |
+| `Batch.java` | DONE | Bulk signing job with counters |
+| `AuditEntry.java` | DONE | Immutable append-only log |
 
-### Repositories — NOT STARTED
+### Repositories — DONE
 
 One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerRepository, SignerCertificateRepository, SigningWorkflowRepository, SigningRequestRepository, TemplateRepository, BatchRepository, AuditEntryRepository.
 
-### Services — NOT STARTED
+### Services — PARTIAL
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `SigningService.java` | NOT STARTED | Core signing orchestration |
-| `PdfSignerService.java` | NOT STARTED | PDFBox PKCS#7/CMS, PAdES-B-B, byte-range |
-| `VaultPkiService.java` | NOT STARTED | Vault PKI: issue certs, Transit signing, CRL |
-| `QrCodeService.java` | NOT STARTED | ZXing QR generation + embedding |
-| `VerificationService.java` | NOT STARTED | Signature verification |
+| `SigningService.java` | DONE | Core signing orchestration |
+| `PdfSignerService.java` | DONE | PDFBox PKCS#7/CMS, PAdES-B-B, byte-range |
+| `VaultPkiService.java` | DONE | Vault PKI: issue certs, Transit signing, CRL |
+| `QrCodeService.java` | DONE | ZXing QR generation + embedding |
+| `VerificationService.java` | DONE | Signature verification |
 | `BatchService.java` | NOT STARTED | Bulk signing, @Async + virtual threads |
 | `TemplateService.java` | NOT STARTED | PDF template + data merge |
 | `WebhookService.java` | NOT STARTED | Callback dispatch, 3 retries, 10s timeout |
@@ -128,18 +128,18 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | `static/vendor/alpine.csp.min.js` | NOT STARTED | Alpine.js CSP build |
 | `static/css/tawqi.css` | DONE | Empty placeholder |
 
-### Functional Tests — NOT STARTED
+### Functional Tests — PARTIAL
 
 | Item | Status | Notes |
 |------|--------|-------|
 | `TawqiApplicationTests.java` | DONE | Context-load test |
 | `TawqiTestConfig.java` | DONE | Testcontainers PG (Vault container not yet configured) |
-| `signing/SigningFlowTest.java` | NOT STARTED | Submit → sign → verify round trip |
+| `signing/SigningFlowTest.java` | DONE | Submit → sign → verify round trip |
 | `signing/BatchSigningTest.java` | NOT STARTED | Template + CSV → bulk sign → ZIP |
 | `signing/RejectFlowTest.java` | NOT STARTED | Submit → reject → resubmit |
 | `verification/PdfVerificationTest.java` | NOT STARTED | Upload signed PDF → validate |
 | `verification/QrVerificationTest.java` | NOT STARTED | QR URL → verification result |
-| `pki/VaultPkiTest.java` | NOT STARTED | Issue cert, revoke, CRL check |
+| `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
 | `api/DocumentApiTest.java` | NOT STARTED | REST API contract tests |
 | `api/TemplateApiTest.java` | NOT STARTED | Template CRUD |
 
@@ -156,21 +156,21 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | Category | Done | Not Started | Total |
 |----------|------|-------------|-------|
 | Build & Infrastructure | 13 | 0 | 13 |
-| Config classes | 1 | 2 | 3 |
-| Domain entities | 0 | 9 | 9 |
-| Repositories | 0 | 8 | 8 |
-| Services | 0 | 8 | 8 |
+| Config classes | 3 | 0 | 3 |
+| Domain entities | 9 | 0 | 9 |
+| Repositories | 8 | 0 | 8 |
+| Services | 5 | 3 | 8 |
 | REST controllers | 0 | 5 | 5 |
 | Web controllers | 0 | 3 | 3 |
 | Templates | 0 | 13 | 13 |
 | Static assets | 1 | 3 | 4 |
-| Tests | 2 | 9 | 11 |
+| Tests | 4 | 7 | 11 |
 | Deployment | 0 | 3 | 3 |
-| **Total** | **17** | **63** | **80** |
+| **Total** | **43** | **37** | **80** |
 
-### Requirements from Legal and Usage Guidance — NOT STARTED
+### Requirements from Legal and Usage Guidance and Deployment — NOT STARTED
 
-Source: `docs/legal-and-usage.md`.
+Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 
 | Item | Status | Notes |
 |------|--------|-------|
@@ -179,14 +179,23 @@ Source: `docs/legal-and-usage.md`.
 | Document revocation (`REVOKED`, reason, timestamp, API, audit) | NOT STARTED | Needs migration: `chk_document_status` |
 | Institutional signer + unattended signing API | NOT STARTED | Template-type allow-list per institutional signer |
 | TOTP second factor on sign action | NOT STARTED | |
+| Signer onboarding: identity-check record, consent statement, term of office | NOT STARTED | Procedure in `docs/manual/01-admin.md` |
+| Required config, no defaults (`TawqiProperties`, `application.yml`) | NOT STARTED | Defaults on Vault mounts, storage path, `qr-base-url` |
+| Institution identity in config (name, code, certificate O=) | NOT STARTED | |
+| Host-based routing: verify host serves only public verification | NOT STARTED | |
+| `init-pki.sh` per institution (issuing CA, Transit path, policy, AppRole) | NOT STARTED | |
+| API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | NOT STARTED | Supersedes CLAUDE.md endpoint table |
+| `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | NOT STARTED | |
+| HMAC-signed webhooks, per-application secret; failed deliveries on admin page | NOT STARTED | |
+| API key scope: document types, signers or institutional key | NOT STARTED | |
 
 ## Next Implementation Phase
 
-Per CLAUDE.md bootstrap priority, phase 6 is **PDF signing service** — the core value of the application. This requires:
+Phase 6 (PDF signing) landed in `839ec72`. Next:
 
-1. Domain entities + repositories (Document, Signer, SignerCertificate, SigningRequest, SigningWorkflow)
-2. VaultPkiService — Vault Transit signing, certificate issuance
-3. PdfSignerService — PDFBox PKCS#7 embedding with byte-range dictionary
-4. QrCodeService — ZXing QR generation
-5. SigningService — orchestration tying it all together
-6. VerificationService — signature validation
+1. Required configuration with no defaults, and institution identity in config (`docs/deployment.md`) — needed before a second installation
+2. REST API (phase 7), including the unattended institutional signing endpoint
+3. Requirements from `docs/legal-and-usage.md` and `docs/deployment.md`
+4. Thymeleaf pages (phase 8): sign host (portal, admin, onboarding) and verify host (public page)
+
+The user manual draft (`docs/manual/`) describes the onboarding and signing procedures the UI must support; the developer guide (`docs/developer-guide/`) is the API contract for SPMB, SMILE/SILINCAH and the kiosk.
