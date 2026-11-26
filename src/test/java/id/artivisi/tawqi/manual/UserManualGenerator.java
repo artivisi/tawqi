@@ -81,11 +81,15 @@ public final class UserManualGenerator {
         return pages;
     }
 
-    /** Every screenshot path the manual references, e.g. screenshots/verifikasi/dokumen-sah.png. */
+    /**
+     * Every screenshot path the manual references, e.g. screenshots/verifikasi/dokumen-sah.png.
+     * Images inside code spans and fenced blocks are examples, not references.
+     */
     public static Set<String> referencedScreenshots(List<Page> pages) {
         Set<String> out = new LinkedHashSet<>();
         for (Page p : pages) {
-            Matcher m = IMAGE.matcher(p.markdown());
+            String prose = p.markdown().replaceAll("(?s)```.*?```", "").replaceAll("`[^`\n]*`", "");
+            Matcher m = IMAGE.matcher(prose);
             while (m.find()) {
                 out.add(m.group(1));
             }
