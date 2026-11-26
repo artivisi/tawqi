@@ -20,7 +20,7 @@ The academic information systems issue letters for students and documents for st
 SILINCAH's `Surat` today moves `diajukan → disetujui → selesai`, with Bagian Akademik approving.
 
 1. Student submits the request (`diajukan`).
-2. Bagian Akademik approves (`disetujui`). SILINCAH generates the PDF and submits it to Tawqi, `externalReference: silincah:surat:<id>`.
+2. Bagian Akademik approves (`disetujui`). SILINCAH generates the PDF and submits it to Tawqi, `externalReference: silincah:surat:<id>:<n>`, where `<n>` is the submission attempt (1, 2, ...). A corrected letter after `REJECTED` has different content, so it is a new attempt with a new reference; reusing the old one returns `409`. A retry of the same attempt sends byte-identical content (the PDF's CreationDate is the issue date) and returns the existing document.
 3. The official signs in Tawqi. On the `SIGNED` webhook, SILINCAH stores the signed PDF and sets `selesai`. On `REJECTED`, it returns the request to Bagian Akademik with the reason.
 
 The signing step is the official's decision; Bagian Akademik's approval stays as the check that the request is complete.
