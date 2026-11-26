@@ -34,8 +34,15 @@ management:
     health:
       probes:
         enabled: true
-      # OpenBao health (sealed = DOWN; component "vault", named by Spring Cloud Vault) and database are part of readiness.
       show-components: always
+      group:
+        # A sealed OpenBao or an unreachable database makes the installation not ready.
+        readiness:
+          include: readinessState,db,openbao
+  health:
+    # Replaced by OpenBaoHealthIndicator (component "openbao").
+    vault:
+      enabled: false
   endpoints:
     web:
       exposure:

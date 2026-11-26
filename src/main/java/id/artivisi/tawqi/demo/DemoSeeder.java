@@ -76,6 +76,17 @@ public class DemoSeeder implements ApplicationRunner {
             throw new IllegalStateException("Demo seed refused: the database already has document types. "
                     + "Seed only an empty installation.");
         }
+        Path storage = Path.of(properties.storage().path());
+        if (Files.isDirectory(storage)) {
+            try (var entries = Files.list(storage)) {
+                if (entries.findAny().isPresent()) {
+                    throw new IllegalStateException("Demo seed refused: document storage is not empty: "
+                            + storage.toAbsolutePath() + ". Seed only an empty installation (empty it with the database).");
+                }
+            } catch (IOException e) {
+                throw new UncheckedIOException("Failed to read document storage " + storage, e);
+            }
+        }
         DemoSeed seed = load(demo.pack());
         Path credentials = Path.of(demo.credentialsFile());
         if (Files.exists(credentials)) {

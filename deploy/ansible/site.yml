@@ -48,4 +48,4 @@
         msg: >-
           OpenBao initialized={{ (site_openbao_status.stdout | from_json).initialized }}
           sealed={{ (site_openbao_status.stdout | from_json).sealed }}.
-          Next: OpenBao init/unseal and PKI bootstrap (README.md), then instance.yml per installation.
+          Next: openbao-init.yml (new host) or openbao-unseal.yml (sealed), institution.yml and instance.yml per installation.

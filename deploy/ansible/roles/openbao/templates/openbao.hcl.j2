@@ -16,3 +16,11 @@ listener "tcp" {
   cluster_address = "127.0.0.1:8201"
   tls_disable     = true
 }
+
+# Audit devices are declarative in OpenBao (the API refuses to enable them).
+audit "file" "file" {
+  description = "Every request and response, HMAC-protected values"
+  options {
+    file_path = "{{ openbao_audit_dir }}/audit.log"
+  }
+}

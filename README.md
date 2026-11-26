@@ -36,7 +36,7 @@ docker compose -f docker/docker-compose.yml exec openbao sh /openbao/scripts/dev
   -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"
 ```
 
-API keys and webhook secrets are written once to the credentials file (refused if it exists). The seed needs an empty database: `docker compose -f docker/docker-compose.yml down -v` resets it. Requests are routed by Host: `sign.localhost:8080` for the API, `verify.localhost:8080` for the verify pages. `DemoSeedTest` keeps the pack loadable.
+API keys and webhook secrets are written once to the credentials file (refused if it exists). The seed needs an empty database and empty document storage, and refuses otherwise. Reset both: `docker compose -f docker/docker-compose.yml down -v && rm -rf data/documents`. Requests are routed by Host: `sign.localhost:8080` for the API, `verify.localhost:8080` for the verify pages. `DemoSeedTest` keeps the pack loadable.
 
 ## Quality and security checks
 
