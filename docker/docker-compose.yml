@@ -11,7 +11,7 @@ services:
       - pgdata:/var/lib/postgresql/data
 
   vault:
-    image: hashicorp/vault:1.17.6
+    image: hashicorp/vault:2.2.2
     ports:
       - "8200:8200"
     environment:

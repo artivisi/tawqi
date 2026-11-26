@@ -28,7 +28,7 @@ public class TawqiTestConfig {
         // Before the application context: Tawqi's webhook client trusts the receiver's certificate.
         WebhookReceiver.start();
 
-        VAULT = new VaultContainer<>("hashicorp/vault:1.17.6")
+        VAULT = new VaultContainer<>("hashicorp/vault:2.2.2")
                 .withVaultToken(VAULT_ROOT_TOKEN)
                 .withEnv("VAULT_ADDR", "http://127.0.0.1:8200")
                 .withCopyFileToContainer(MountableFile.forHostPath("docker/vault/"), "/vault/scripts/");
