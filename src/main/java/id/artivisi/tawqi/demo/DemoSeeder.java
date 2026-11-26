@@ -186,8 +186,9 @@ public class DemoSeeder implements ApplicationRunner {
 
     private static void writeCredentials(Path file, List<String> lines) {
         try {
-            if (file.getParent() != null) {
-                Files.createDirectories(file.getParent());
+            Path dir = file.toAbsolutePath().getParent();
+            if (dir != null) {
+                Files.createDirectories(dir);
             }
             Files.write(file, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
         } catch (IOException e) {
