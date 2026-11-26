@@ -180,6 +180,7 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | Institutional signer + unattended signing API | NOT STARTED | Template-type allow-list per institutional signer |
 | TOTP second factor on sign action | NOT STARTED | |
 | Signer onboarding: identity-check record, consent statement, term of office | NOT STARTED | Procedure in `docs/manual/01-admin.md` |
+| Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | NOT STARTED | `docs/signer-types.md`; needs migration on `signers` |
 | Required config, no defaults (`TawqiProperties`, `application.yml`) | NOT STARTED | Defaults on Vault mounts, storage path, `qr-base-url` |
 | Institution identity in config (name, code, certificate O=) | NOT STARTED | |
 | Host-based routing: verify host serves only public verification | NOT STARTED | |

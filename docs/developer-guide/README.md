@@ -21,6 +21,8 @@ Base URLs are configuration in the client application, required, with no default
 
 ## Two signing patterns
 
+Pattern A uses personal signers, pattern B institutional signers; see `docs/signer-types.md`.
+
 ### A. Official signs (asynchronous)
 
 The application generates the PDF; an official reviews and signs it in the Tawqi portal.

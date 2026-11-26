@@ -65,6 +65,8 @@ Reissued or withdrawn documents must show as revoked on the verify page, with re
 
 ### 4. Unattended signing with an institutional key
 
+Personal and institutional signers are compared in `docs/signer-types.md`.
+
 Self-service systems (e.g. a document kiosk) need documents signed at request time with no human clicking "sign". Requirement:
 
 - An institutional signer (e.g. "Bagian Akademik") with its own Transit key and certificate, distinct from personal signer keys

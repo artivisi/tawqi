@@ -76,6 +76,7 @@ Tawqi signatures are uncertified electronic signatures under Indonesian law (UU 
 
 | Document | Audience |
 |---|---|
+| [docs/signer-types.md](docs/signer-types.md) | Everyone: personal vs institutional signers, basis, consent, data model |
 | [docs/deployment.md](docs/deployment.md) | Operators: one installation per institution, hostnames, required configuration, Vault layout |
 | [docs/developer-guide/](docs/developer-guide/README.md) | Developers of client applications (SPMB, SMILE/SILINCAH, kiosk): API contract and per-application integration |
 | [docs/manual/](docs/manual/README.md) | Admins, signing officials, document recipients (Indonesian, draft) |
