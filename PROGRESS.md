@@ -15,7 +15,7 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | 7 | REST API | NOT STARTED |
 | 8 | Thymeleaf pages | NOT STARTED |
 | 9 | Functional tests | NOT STARTED |
-| 10 | Dockerfile | NOT STARTED |
+| 10 | Dockerfile | DONE |
 
 ## Detailed Breakdown
 
@@ -146,12 +146,23 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `api/TemplateApiTest.java` | NOT STARTED | Template CRUD |
 | `api/WebhookTest.java` | DONE | HTTPS receiver: HMAC, payloads, retries, FAILED |
 
-### Deployment — NOT STARTED
+### Quality and CI — DONE
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `docker/Dockerfile` | NOT STARTED | Multi-stage build, Eclipse Temurin base |
-| `README.md` | NOT STARTED | |
+| `.github/workflows/ci.yml` | DONE | Gitleaks + TruffleHog gate; verify with JaCoCo → Codecov; CodeQL; Semgrep; Dependency-Check |
+| `.github/workflows/docker-publish.yml`, `release.yml` | DONE | GHCR + Docker Hub with attestation; release requires `docs/releases/<tag>.md`, attaches jar + SBOM |
+| SpotBugs + FindSecBugs in `verify` | DONE | Exclusions justified in `spotbugs-exclude.xml` |
+| `.semgrep/tawqi-invariants.yml` | DONE | No config defaults, no exportable Transit keys, no public lookup by document code, no mocks |
+| `.gitleaks.toml` | DONE | NIK, NPWP, Tawqi API key, Vault tokens |
+| SonarCloud, Codecov | CONFIG DONE | Needs registration on sonarcloud.io / codecov.io and repo secrets |
+
+### Deployment — PARTIAL
+
+| Item | Status | Notes |
+|------|--------|-------|
+| `Dockerfile` | DONE | Multi-stage, Temurin 25 JRE Alpine, layered, health check on management port |
+| `README.md` | DONE | |
 | `LICENSE` | NOT STARTED | Apache-2.0 |
 
 ## Summary

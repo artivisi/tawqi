@@ -86,6 +86,7 @@ Every installation-specific value is required. The application refuses to start,
 | `tawqi.storage.path` | `/var/lib/tawqi/stmik` |
 | Database URL and credentials | `tawqi_stmik` |
 | Vault AppRole | `tawqi-stmik` |
+| `server.port`, `management.server.port` (`TAWQI_SERVER_PORT`, `TAWQI_MANAGEMENT_PORT`) | distinct per installation on one host; management binds to 127.0.0.1 and serves `/actuator/health` (Vault sealed = DOWN) |
 
 `application-prod.yml` reads each from an environment variable (`TAWQI_INSTITUTION_NAME`, `TAWQI_SIGN_HOST`, …) with no fallback. `tawqi.webhook.timeout-seconds` and `retry-count` are the same for every installation and are set in `application.yml`.
 

@@ -23,6 +23,8 @@ import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
 import id.artivisi.tawqi.service.Exceptions.NotFoundException;
 import id.artivisi.tawqi.service.Exceptions.NotPermittedException;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.security.cert.X509Certificate;
 import java.time.Instant;
@@ -332,7 +334,8 @@ public class SigningService {
     private Submission existingSubmission(String externalReference, String hash) {
         return documentRepository.findByExternalReference(externalReference)
                 .map(d -> {
-                    if (!d.getSubmissionHash().equals(hash)) {
+                    if (!MessageDigest.isEqual(d.getSubmissionHash().getBytes(StandardCharsets.US_ASCII),
+                            hash.getBytes(StandardCharsets.US_ASCII))) {
                         throw new ConflictException("externalReference " + externalReference
                                 + " already exists with different content");
                     }

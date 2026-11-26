@@ -1,5 +1,14 @@
 # Production installation. Every value comes from the environment; an unset
 # variable fails startup with "Could not resolve placeholder".
+server:
+  port: ${TAWQI_SERVER_PORT}
+
+# Actuator on its own port, loopback only: not reachable through the sign/verify hosts.
+management:
+  server:
+    port: ${TAWQI_MANAGEMENT_PORT}
+    address: 127.0.0.1
+
 spring:
   datasource:
     url: ${DB_URL}

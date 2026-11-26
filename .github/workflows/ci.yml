@@ -1,0 +1,178 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  checks: write
+  pull-requests: write
+  security-events: write
+  actions: read
+
+jobs:
+  # Runs first; any leaked secret blocks everything else.
+  secret-scan:
+    name: Secret Detection
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: Install Gitleaks
+        run: |
+          curl -sSfL https://github.com/gitleaks/gitleaks/releases/download/v8.21.2/gitleaks_8.21.2_linux_x64.tar.gz | tar xz
+          sudo mv gitleaks /usr/local/bin/
+      - name: Gitleaks
+        run: gitleaks detect --source . --config .gitleaks.toml --verbose --redact --exit-code 1
+      - name: TruffleHog
+        uses: trufflesecurity/trufflehog@main
+        with:
+          extra_args: --only-verified
+
+  # Unit, integration, functional (Playwright) and DAST (ZAP) tests, with coverage.
+  build-and-test:
+    name: Build & Test
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+
+      - name: Install Playwright browser
+        run: ./mvnw -q exec:java -Dexec.mainClass="com.microsoft.playwright.CLI" -Dexec.classpathScope=test -Dexec.args="install --with-deps chromium"
+
+      - name: Build, test, SpotBugs
+        run: ./mvnw -B clean verify
+        timeout-minutes: 60
+        env:
+          MAVEN_OPTS: -Xmx2g
+
+      - name: Coverage summary
+        if: always()
+        run: |
+          csv=target/site/jacoco/jacoco.csv
+          [ -f "$csv" ] || exit 0
+          awk -F, 'NR>1 {m+=$8; c+=$9} END {t=m+c; if (t>0) printf "## Test Coverage\n\n| Metric | Value |\n|---|---|\n| **Line coverage** | **%d%%** |\n| Lines covered | %d |\n| Lines missed | %d |\n", c*100/t, c, m}' "$csv" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish test results
+        uses: dorny/test-reporter@v1
+        if: always()
+        with:
+          name: Test Results
+          path: target/surefire-reports/*.xml
+          reporter: java-junit
+          fail-on-error: false
+
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: jacoco-report
+          path: target/site/jacoco/
+
+      - name: Upload Playwright debug artifacts
+        uses: actions/upload-artifact@v5
+        if: failure()
+        with:
+          name: playwright-debug
+          path: target/playwright-debug/
+          if-no-files-found: ignore
+
+      - name: Upload ZAP DAST reports
+        uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: zap-dast-reports
+          path: target/security-reports/
+          if-no-files-found: ignore
+
+      - name: Coverage comment on PR
+        uses: madrapps/jacoco-report@v1.7.1
+        if: github.event_name == 'pull_request'
+        with:
+          paths: target/site/jacoco/jacoco.xml
+          token: ${{ secrets.GITHUB_TOKEN }}
+          min-coverage-overall: 0
+          min-coverage-changed-files: 0
+          title: Code Coverage
+          update-comment: true
+
+      - name: Upload coverage to Codecov
+        uses: codecov/codecov-action@v5
+        with:
+          files: target/site/jacoco/jacoco.xml
+          fail_ci_if_error: false
+          token: ${{ secrets.CODECOV_TOKEN }}
+
+  codeql:
+    name: CodeQL SAST
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          queries: +security-extended,security-and-quality
+      - run: ./mvnw -q compile -DskipTests
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:java-kotlin"
+
+  semgrep:
+    name: Semgrep SAST
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    container:
+      image: semgrep/semgrep
+    steps:
+      - uses: actions/checkout@v5
+      # Project invariants: must pass.
+      - name: Tawqi invariants
+        run: semgrep scan --config .semgrep/ --error
+      # Community rule packs: reported to code scanning.
+      - name: Community rules
+        run: semgrep scan --config p/java --config p/security-audit --sarif --output semgrep-results.sarif
+        continue-on-error: true
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always()
+        with:
+          sarif_file: semgrep-results.sarif
+          category: semgrep
+
+  dependency-check:
+    name: Dependency Check
+    needs: secret-scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+      - name: OWASP Dependency-Check
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./mvnw -B dependency-check:check
+        continue-on-error: true
+      - uses: actions/upload-artifact@v5
+        if: always()
+        with:
+          name: dependency-check-report
+          path: target/dependency-check-report.*
+          if-no-files-found: ignore

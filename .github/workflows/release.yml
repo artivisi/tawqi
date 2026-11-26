@@ -1,0 +1,40 @@
+name: Release
+
+on:
+  push:
+    tags: ['*-RELEASE']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          java-version: '25'
+          distribution: temurin
+          cache: maven
+
+      - name: Build JAR and SBOM
+        run: ./mvnw -B package -DskipTests
+
+      # Release notes are required: docs/releases/<tag>.md.
+      - name: Release notes
+        run: |
+          notes="docs/releases/${GITHUB_REF_NAME}.md"
+          [ -f "$notes" ] || { echo "::error::Missing $notes"; exit 1; }
+          # Spring Boot's CycloneDX execution writes the SBOM into the jar's META-INF/sbom.
+          sbom=target/classes/META-INF/sbom/application.cdx.json
+          [ -f "$sbom" ] || { echo "::error::Missing $sbom"; exit 1; }
+          cp "$sbom" target/sbom.json
+          echo "NOTES=$notes" >> "$GITHUB_ENV"
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          body_path: ${{ env.NOTES }}
+          files: |
+            target/tawqi-*.jar
+            target/sbom.json

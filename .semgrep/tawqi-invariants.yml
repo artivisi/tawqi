@@ -1,0 +1,46 @@
+rules:
+  - id: tawqi-no-config-default
+    message: >-
+      Configuration placeholder with a default value. Tawqi has no defaults:
+      a missing property must fail startup (docs/deployment.md, "Configuration").
+      Bind through TawqiProperties instead.
+    severity: ERROR
+    languages: [java]
+    pattern-regex: '\$\{[A-Za-z0-9_.\-]+:[^}]*\}'
+    paths:
+      include: ['src/main/java/**']
+
+  - id: tawqi-no-exportable-transit-key
+    message: >-
+      Transit keys must never be exportable: the private key may not leave Vault
+      (UU ITE Art. 11 b, docs/legal-and-usage.md).
+    severity: ERROR
+    languages: [java]
+    pattern-either:
+      - pattern: 'Map.of(..., "exportable", true, ...)'
+      - pattern-regex: '"[^"]*/export/[^"]*"'
+      - pattern-regex: '"allow_plaintext_backup"'
+    paths:
+      include: ['src/main/java/**']
+
+  - id: tawqi-no-public-lookup-by-document-code
+    message: >-
+      Public verification must resolve by the random verification token, never by
+      the sequential document code (docs/legal-and-usage.md, requirement 1).
+    severity: ERROR
+    languages: [java]
+    pattern: $REPO.findByDocumentCodeAndDeletedAtIsNull(...)
+    paths:
+      include: ['src/main/java/**/web/**', 'src/main/java/**/Verif*.java']
+
+  - id: tawqi-no-mocks
+    message: >-
+      No mocks: tests run against real PostgreSQL and Vault (CLAUDE.md, "Testing Strategy").
+    severity: ERROR
+    languages: [java]
+    pattern-either:
+      - pattern-regex: 'import\s+org\.mockito\.'
+      - pattern-regex: '@MockBean|@MockitoBean|@SpyBean|@MockitoSpyBean'
+      - pattern-regex: 'import\s+org\.springframework\.test\.web\.servlet\.MockMvc'
+    paths:
+      include: ['src/test/java/**']

@@ -57,11 +57,10 @@ public class VaultPkiService {
                 "key_usage", List.of("DigitalSignature", "ContentCommitment"),
                 "ext_key_usage", List.of()));
 
-        if (response == null || response.getData() == null) {
+        Map<String, Object> data = response == null ? null : response.getData();
+        if (data == null) {
             throw new IllegalStateException("Vault returned empty response for CSR signing at " + path);
         }
-
-        Map<String, Object> data = response.getData();
         Object expiration = data.get("expiration");
         if (!(expiration instanceof Number num)) {
             throw new IllegalStateException("Vault response has no expiration for certificate at " + path);
@@ -87,11 +86,10 @@ public class VaultPkiService {
         String path = properties.vault().transitMount() + "/keys/" + transitKeyName;
         VaultResponse response = vaultTemplate.read(path);
 
-        if (response == null || response.getData() == null) {
+        Map<String, Object> data = response == null ? null : response.getData();
+        if (data == null) {
             throw new IllegalStateException("Vault returned empty response for transit key: " + transitKeyName);
         }
-
-        Map<String, Object> data = response.getData();
         Map<String, Object> keys = (Map<String, Object>) data.get("keys");
         // Get the latest version's public key
         String latestVersion = String.valueOf(data.get("latest_version"));
@@ -111,11 +109,10 @@ public class VaultPkiService {
                 "hash_algorithm", "sha2-256",
                 "signature_algorithm", "pkcs1v15"));
 
-        if (response == null || response.getData() == null) {
-            throw new IllegalStateException("Vault returned empty response for signing operation");
+        Map<String, Object> data = response == null ? null : response.getData();
+        if (data == null || !(data.get("signature") instanceof String signature)) {
+            throw new IllegalStateException("Vault returned no signature from " + path);
         }
-
-        String signature = (String) response.getData().get("signature");
         // Vault returns signatures in format "vault:v1:<base64>"
         String base64Sig = signature.substring(signature.lastIndexOf(':') + 1);
         return Base64.getDecoder().decode(base64Sig);
@@ -140,10 +137,11 @@ public class VaultPkiService {
     private String readCertField(String suffix) {
         String path = properties.vault().pkiMount() + suffix;
         VaultResponse response = vaultTemplate.read(path);
-        if (response == null || response.getData() == null || response.getData().get("certificate") == null) {
-            throw new IllegalStateException("Vault returned empty response for " + path);
+        Map<String, Object> data = response == null ? null : response.getData();
+        if (data == null || !(data.get("certificate") instanceof String certificate)) {
+            throw new IllegalStateException("Vault returned no certificate from " + path);
         }
-        return (String) response.getData().get("certificate");
+        return certificate;
     }
 
     private static PublicKey parsePublicKeyPem(String pem) {

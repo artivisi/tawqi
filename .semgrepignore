@@ -1,0 +1,5 @@
+# Replaces semgrep defaults, which skip test/ directories (the no-mocks rule needs them).
+target/
+data/
+logs/
+.git/

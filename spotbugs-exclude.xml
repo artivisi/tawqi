@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SpotBugs/FindSecBugs exclusions. Add an entry only after the finding is mitigated or shown
+to be a false positive, with a comment stating which.
+-->
+<FindBugsFilter>
+
+    <!--
+    EI_EXPOSE_REP / EI_EXPOSE_REP2 on JPA entities, records and Spring beans.
+    Entities expose their associations and collections by design (Hibernate manages them;
+    copying would detach them from the persistence context). Records carry byte[] PDFs and
+    lists between layers within one request; defensive copies of multi-megabyte PDFs would
+    double memory per request for no security gain, since nothing outside the process holds
+    a reference. Injected collaborators (VaultTemplate, JsonMapper, ProblemWriter) are
+    singletons owned by the container.
+    -->
+    <Match>
+        <Or>
+            <Package name="id.artivisi.tawqi.domain"/>
+            <Package name="id.artivisi.tawqi.service"/>
+            <Package name="id.artivisi.tawqi.api"/>
+            <Package name="id.artivisi.tawqi.config"/>
+            <Package name="id.artivisi.tawqi.web"/>
+        </Or>
+        <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
+    </Match>
+
+    <!--
+    SPRING_CSRF_PROTECTION_DISABLED in SecurityConfig.apiFilterChain only. That chain matches
+    /api/v1/** and is STATELESS: callers authenticate per request with X-API-Key, no session
+    cookie is issued, so a cross-site request carries no credential to abuse. The web chain
+    (portal) keeps CSRF enabled.
+    -->
+    <Match>
+        <Class name="id.artivisi.tawqi.config.SecurityConfig"/>
+        <Method name="~.*apiFilterChain.*"/>
+        <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
+    </Match>
+
+</FindBugsFilter>

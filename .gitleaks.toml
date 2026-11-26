@@ -1,0 +1,43 @@
+# Gitleaks: default rules plus Indonesian identity data and Tawqi credentials.
+title = "Tawqi gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "indonesian-nik"
+description = "Indonesian national ID (NIK/KTP)"
+regex = '''(?i)(nik|ktp|national.?id)['":\s=]*[0-9]{16}'''
+keywords = ["nik", "ktp"]
+tags = ["pii", "indonesia"]
+
+[[rules]]
+id = "indonesian-npwp"
+description = "Indonesian tax ID (NPWP)"
+regex = '''(?i)(npwp|tax.?id)['":\s=]*[0-9]{2}\.?[0-9]{3}\.?[0-9]{3}\.?[0-9]-?[0-9]{3}\.?[0-9]{3}'''
+keywords = ["npwp", "tax"]
+tags = ["pii", "indonesia"]
+
+[[rules]]
+id = "tawqi-api-key"
+description = "Tawqi API key (tq_ + 43 base64url characters)"
+regex = '''tq_[A-Za-z0-9_-]{43}'''
+keywords = ["tq_"]
+tags = ["credential"]
+
+[[rules]]
+id = "vault-unseal-or-root-token"
+description = "Vault token or unseal key assignment"
+regex = '''(?i)(vault[_-]?(token|unseal[_-]?key)|unseal[_-]?key|secret[_-]?id)['":\s=]+[A-Za-z0-9+/._-]{24,}'''
+keywords = ["vault", "unseal", "secret_id", "secret-id"]
+tags = ["credential"]
+
+[allowlist]
+description = "Development and test fixtures"
+regexes = [
+    '''dev-root-token''',
+    '''test-root-token''',
+]
+paths = [
+    '''src/test/resources/.*''',
+]

@@ -25,11 +25,13 @@ public class StorageService {
 
     public String store(String documentCode, String fileName, byte[] content) {
         LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        Path relative = Path.of(String.valueOf(today.getYear()),
-                String.format("%02d", today.getMonthValue()), documentCode, fileName);
+        Path relativeDir = Path.of(String.valueOf(today.getYear()),
+                String.format("%02d", today.getMonthValue()), documentCode);
+        Path relative = relativeDir.resolve(fileName);
+        Path dir = resolve(relativeDir.toString());
         Path target = resolve(relative.toString());
         try {
-            Files.createDirectories(target.getParent());
+            Files.createDirectories(dir);
             Files.write(target, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
         } catch (IOException e) {
             throw new StorageUnavailableException("Failed to write " + target, e);

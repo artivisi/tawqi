@@ -1,0 +1,14 @@
+# The image build consumes pom.xml, .git, src/ and the two analysis config files only.
+# Do NOT exclude .git: git-commit-id-maven-plugin reads it.
+target/
+data/
+logs/
+docs/
+deploy/
+docker/
+.github/
+.claude/
+.idea/
+.vscode/
+*.log
+.DS_Store
