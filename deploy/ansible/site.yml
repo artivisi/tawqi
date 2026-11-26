@@ -1,0 +1,50 @@
+---
+# Full host setup: hardening, PostgreSQL, Vault, nginx base, backup.
+# Installations are added afterwards with instance.yml, one per institution.
+#   ./deploy.sh <client> site.yml
+
+- name: Set up Tawqi host
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+
+  pre_tasks:
+    - name: Validate host settings
+      ansible.builtin.import_tasks: tasks/validate-host.yml
+      vars:
+        validate_scope: site
+      tags: [always]
+
+    - name: Refuse to install the full stack on an undersized host
+      ansible.builtin.fail:
+        msg: >-
+          Host has {{ ansible_facts['processor_vcpus'] }} vCPU and {{ ansible_facts['memtotal_mb'] }} MB RAM;
+          site.yml needs at least {{ site_min_vcpus }} vCPU and {{ site_min_memtotal_mb }} MB.
+          Resize the host first (README.md).
+      when: >-
+        ansible_facts['processor_vcpus'] | int < site_min_vcpus
+        or ansible_facts['memtotal_mb'] | int < site_min_memtotal_mb
+
+  roles:
+    - common
+    - postgresql
+    - vault
+    - nginx
+    - backup
+
+  post_tasks:
+    - name: Report Vault state
+      ansible.builtin.command: vault status -format=json
+      environment:
+        VAULT_ADDR: "{{ vault_addr }}"
+      register: site_vault_status
+      changed_when: false
+      failed_when: site_vault_status.rc not in [0, 2]
+
+    - name: Show next step
+      ansible.builtin.debug:
+        msg: >-
+          Vault initialized={{ (site_vault_status.stdout | from_json).initialized }}
+          sealed={{ (site_vault_status.stdout | from_json).sealed }}.
+          Next: Vault init/unseal and PKI bootstrap (README.md), then instance.yml per installation.

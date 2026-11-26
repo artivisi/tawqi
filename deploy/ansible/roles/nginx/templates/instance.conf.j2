@@ -1,0 +1,90 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/nginx).
+# Tawqi {{ tawqi_institution_name }} ({{ tawqi_code }}): {{ tawqi_sign_host }}, {{ tawqi_verify_host }}
+
+limit_req_zone $binary_remote_addr zone=verify_{{ tawqi_code }}:10m rate={{ nginx_verify_rate }};
+
+upstream {{ tawqi_service }} {
+    server 127.0.0.1:{{ tawqi_server_port }};
+    keepalive 16;
+}
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name {{ tawqi_sign_host }} {{ tawqi_verify_host }};
+
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ acme_webroot }};
+    }
+
+    location / {
+{% if nginx_tls_enabled | bool %}
+        return 301 https://$host$request_uri;
+{% else %}
+        return 404;
+{% endif %}
+    }
+}
+{% if nginx_tls_enabled | bool %}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ tawqi_sign_host }};
+
+    ssl_certificate /etc/letsencrypt/live/{{ tawqi_cert_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ tawqi_cert_name }}/privkey.pem;
+    include /etc/nginx/snippets/tawqi-tls.conf;
+
+    access_log /var/log/nginx/{{ tawqi_service }}-sign.access.log;
+    error_log /var/log/nginx/{{ tawqi_service }}-sign.error.log warn;
+
+    # Uploads: application.yml allows 25 MB per multipart request.
+    client_max_body_size 25m;
+
+    location ^~ /actuator {
+        return 404;
+    }
+
+    # Batch progress is a server-sent event stream.
+    location ~ ^/api/v1/batch/[^/]+/progress$ {
+        proxy_pass http://{{ tawqi_service }};
+        include /etc/nginx/snippets/tawqi-proxy.conf;
+        proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+
+    location / {
+        proxy_pass http://{{ tawqi_service }};
+        include /etc/nginx/snippets/tawqi-proxy.conf;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name {{ tawqi_verify_host }};
+
+    ssl_certificate /etc/letsencrypt/live/{{ tawqi_cert_name }}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/{{ tawqi_cert_name }}/privkey.pem;
+    include /etc/nginx/snippets/tawqi-tls.conf;
+
+    access_log /var/log/nginx/{{ tawqi_service }}-verify.access.log;
+    error_log /var/log/nginx/{{ tawqi_service }}-verify.error.log warn;
+
+    # POST /verify accepts a signed PDF for checking.
+    client_max_body_size 25m;
+    limit_req zone=verify_{{ tawqi_code }} burst={{ nginx_verify_burst }} nodelay;
+
+    location ^~ /actuator {
+        return 404;
+    }
+
+    location / {
+        proxy_pass http://{{ tawqi_service }};
+        include /etc/nginx/snippets/tawqi-proxy.conf;
+    }
+}
+{% endif %}

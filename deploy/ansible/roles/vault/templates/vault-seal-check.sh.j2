@@ -1,0 +1,15 @@
+#!/bin/sh
+# Logs an error when Vault is sealed or unreachable. `vault status` exits 0 when
+# unsealed, 2 when sealed, 1 on error.
+set -u
+export VAULT_ADDR={{ vault_addr }}
+vault status > /dev/null 2>&1
+rc=$?
+case $rc in
+0) exit 0 ;;
+2) msg="Vault is sealed: signing is unavailable until key holders unseal it" ;;
+*) msg="Vault status failed (exit $rc)" ;;
+esac
+logger -p daemon.err -t tawqi-vault "$msg"
+echo "$msg" >&2
+exit 1

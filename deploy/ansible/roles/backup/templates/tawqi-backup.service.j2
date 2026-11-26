@@ -1,0 +1,10 @@
+[Unit]
+Description=Tawqi backup (PostgreSQL, document storage, Vault Raft snapshot)
+After=postgresql.service vault.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tawqi-backup
+PrivateTmp=true
+NoNewPrivileges=true
+UMask=0077

@@ -1,0 +1,13 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/nginx).
+# Tawqi routes by Host (HostRoutingFilter) and trusts X-Forwarded-* from loopback.
+proxy_http_version 1.1;
+proxy_set_header Connection "";
+proxy_set_header Host $host;
+proxy_set_header X-Real-IP $remote_addr;
+# Overwritten, not appended: a client-supplied X-Forwarded-For never reaches the app.
+proxy_set_header X-Forwarded-For $remote_addr;
+proxy_set_header X-Forwarded-Proto $scheme;
+proxy_set_header X-Forwarded-Host $host;
+proxy_set_header X-Forwarded-Port $server_port;
+proxy_connect_timeout 5s;
+proxy_read_timeout 120s;

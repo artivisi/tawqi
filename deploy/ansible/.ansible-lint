@@ -1,0 +1,14 @@
+---
+exclude_paths:
+  - .cache/
+enable_list:
+  - args
+  - empty-string-compare
+  - no-log-password
+  - no-same-owner
+warn_list:
+  - experimental
+skip_list:
+  - yaml[line-length]
+strict: true
+offline: true

@@ -104,6 +104,10 @@ Signer certificates are issued through `sign-verbatim`: Tawqi builds the CSR wit
 
 `dev-init.sh <code> "<name>" <verify-host>` runs all four steps against one Vault, for development and the test suite only. The tests authenticate with the resulting AppRole and check that it cannot use another institution's mounts.
 
+## Provisioning
+
+Ansible roles and playbooks: `deploy/ansible/` (hardening, PostgreSQL 17, Vault, Tawqi per installation, nginx, backup; run order in its README). Per-client inventory and secrets live in the private `tawqi-deploy` repository. `site.yml` refuses hosts under 2 vCPU / 3.6 GB RAM.
+
 ## Onboarding
 
 Signer and institutional-key onboarding procedures live in the user manual draft, `docs/manual/01-admin.md`.

@@ -1,0 +1,7 @@
+[Unit]
+Description=Check system clock offset against chrony sources
+After=chrony.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/tawqi-clock-offset-check

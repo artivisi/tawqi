@@ -1,0 +1,7 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/postgresql).
+listen_addresses = 'localhost'
+password_encryption = 'scram-sha-256'
+shared_buffers = {{ postgresql_shared_buffers }}
+effective_cache_size = {{ postgresql_effective_cache_size }}
+log_timezone = 'UTC'
+timezone = 'UTC'

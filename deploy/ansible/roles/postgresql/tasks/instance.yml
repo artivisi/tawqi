@@ -1,0 +1,32 @@
+---
+# One database and one login role per installation (docs/deployment.md).
+
+- name: Create database role {{ tawqi_db_name }}
+  community.postgresql.postgresql_user:
+    name: "{{ tawqi_db_name }}"
+    password: "{{ tawqi_db_password }}"
+    role_attr_flags: LOGIN,NOSUPERUSER,NOCREATEDB,NOCREATEROLE
+    state: present
+  become: true
+  become_user: postgres
+  no_log: true
+
+- name: Create database {{ tawqi_db_name }}
+  community.postgresql.postgresql_db:
+    name: "{{ tawqi_db_name }}"
+    owner: "{{ tawqi_db_name }}"
+    encoding: UTF8
+    template: template0
+    state: present
+  become: true
+  become_user: postgres
+
+- name: Revoke CONNECT from PUBLIC on {{ tawqi_db_name }}
+  community.postgresql.postgresql_privs:
+    login_db: "{{ tawqi_db_name }}"
+    type: database
+    privs: CONNECT
+    roles: PUBLIC
+    state: absent
+  become: true
+  become_user: postgres

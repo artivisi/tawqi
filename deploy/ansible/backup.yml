@@ -1,0 +1,22 @@
+---
+# Run the host backup now (all registered installations + one Vault snapshot).
+#   ./deploy.sh <client> backup.yml
+
+- name: Run Tawqi backup
+  hosts: tawqi
+  become: true
+
+  tasks:
+    - name: Run tawqi-backup.service (oneshot; start blocks until it finishes)
+      ansible.builtin.systemd:
+        name: tawqi-backup.service
+        state: started
+
+    - name: Show the latest backup set
+      ansible.builtin.command: journalctl -u tawqi-backup.service -n 5 --no-pager -o cat
+      register: backup_journal
+      changed_when: false
+
+    - name: Print backup log
+      ansible.builtin.debug:
+        var: backup_journal.stdout_lines

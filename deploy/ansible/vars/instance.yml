@@ -1,0 +1,14 @@
+---
+# Names derived from tawqi_code. Fixed by docs/deployment.md and
+# docker/vault/institution.sh; not configurable per installation.
+tawqi_user: "tawqi-{{ tawqi_code }}"
+tawqi_service: "tawqi-{{ tawqi_code }}"
+tawqi_app_dir: "/opt/tawqi-{{ tawqi_code }}"
+tawqi_jar: "{{ tawqi_app_dir }}/tawqi.jar"
+tawqi_env_file: "{{ tawqi_app_dir }}/tawqi.env"
+tawqi_storage_path: "{{ tawqi_storage_root }}/{{ tawqi_code }}"
+tawqi_db_name: "tawqi_{{ tawqi_code }}"
+tawqi_pki_mount: "pki-{{ tawqi_code }}"
+tawqi_transit_mount: "transit-{{ tawqi_code }}"
+tawqi_verify_base_url: "https://{{ tawqi_verify_host }}/d/"
+tawqi_cert_name: "tawqi-{{ tawqi_code }}"

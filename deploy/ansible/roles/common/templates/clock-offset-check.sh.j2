@@ -1,0 +1,22 @@
+#!/bin/sh
+# Logs an error and exits non-zero when chrony is unsynchronised or the system
+# clock offset exceeds {{ chrony_max_offset_seconds }} s (docs/deployment.md, NTP).
+set -eu
+max={{ chrony_max_offset_seconds }}
+
+tracking=$(chronyc -c tracking)
+# CSV fields: 5 = system time offset (s), 14 = leap status.
+offset=$(echo "$tracking" | cut -d, -f5)
+leap=$(echo "$tracking" | cut -d, -f14)
+
+if [ "$leap" = "Not synchronised" ]; then
+    logger -p daemon.err -t tawqi-clock "chrony not synchronised"
+    echo "chrony not synchronised" >&2
+    exit 1
+fi
+
+if awk -v o="$offset" -v m="$max" 'BEGIN { if (o < 0) o = -o; exit !(o > m) }'; then
+    logger -p daemon.err -t tawqi-clock "clock offset ${offset}s exceeds ${max}s"
+    echo "clock offset ${offset}s exceeds ${max}s" >&2
+    exit 1
+fi

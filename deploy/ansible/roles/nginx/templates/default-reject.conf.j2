@@ -1,0 +1,15 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/nginx).
+# Requests for any hostname not configured below are closed without a response.
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name _;
+    return 444;
+}
+
+server {
+    listen 443 ssl default_server;
+    listen [::]:443 ssl default_server;
+    server_name _;
+    ssl_reject_handshake on;
+}

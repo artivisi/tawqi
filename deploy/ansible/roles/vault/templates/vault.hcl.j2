@@ -1,0 +1,18 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/vault).
+# Single node, integrated Raft storage. The listener is loopback-only without TLS:
+# only local processes (Tawqi instances, operators over SSH) reach it.
+ui            = false
+disable_mlock = true
+api_addr      = "{{ vault_addr }}"
+cluster_addr  = "{{ vault_cluster_addr }}"
+
+storage "raft" {
+  path    = "{{ vault_data_dir }}/raft"
+  node_id = "{{ vault_node_id }}"
+}
+
+listener "tcp" {
+  address         = "127.0.0.1:8200"
+  cluster_address = "127.0.0.1:8201"
+  tls_disable     = true
+}

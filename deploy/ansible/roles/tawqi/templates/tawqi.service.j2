@@ -1,0 +1,57 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/tawqi).
+[Unit]
+Description=Tawqi {{ tawqi_institution_name }} ({{ tawqi_code }})
+After=network-online.target postgresql.service vault.service
+Wants=network-online.target postgresql.service vault.service
+ConditionFileNotEmpty={{ tawqi_jar }}
+
+[Service]
+Type=simple
+User={{ tawqi_user }}
+Group={{ tawqi_user }}
+WorkingDirectory={{ tawqi_app_dir }}
+EnvironmentFile={{ tawqi_env_file }}
+
+ExecStart={{ java_bin }} \
+    -Xms{{ tawqi_java_heap_max }} \
+    -Xmx{{ tawqi_java_heap_max }} \
+    -XX:+ExitOnOutOfMemoryError \
+    -XX:+DisableAttachMechanism \
+    -Dfile.encoding=UTF-8 \
+    -Duser.timezone=UTC \
+    -jar {{ tawqi_jar }} \
+    --spring.profiles.active=prod
+
+SuccessExitStatus=143
+Restart=on-failure
+RestartSec=10
+
+LimitCORE=0
+UMask=0077
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths={{ tawqi_storage_path }}
+PrivateTmp=true
+PrivateDevices=true
+NoNewPrivileges=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+SystemCallArchitectures=native
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier={{ tawqi_service }}
+
+[Install]
+WantedBy=multi-user.target

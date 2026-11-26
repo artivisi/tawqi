@@ -1,0 +1,46 @@
+---
+# One installation: database and role, Tawqi user/dirs/env/unit, nginx server blocks,
+# backup registration. Requires site.yml and the Vault AppRole of the installation.
+#   ./deploy.sh <client> <instance> instance.yml
+
+- name: Set up Tawqi installation
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+    - vars/instance.yml
+
+  pre_tasks:
+    - name: Validate installation settings
+      ansible.builtin.import_tasks: tasks/validate-instance.yml
+      tags: [always]
+
+    - name: Check that site.yml has been applied
+      ansible.builtin.stat:
+        path: "{{ vault_config_dir }}/vault.hcl"
+      register: instance_site_applied
+
+    - name: Fail when site.yml has not been applied
+      ansible.builtin.fail:
+        msg: "{{ vault_config_dir }}/vault.hcl not found; run site.yml first."
+      when: not instance_site_applied.stat.exists
+
+  tasks:
+    - name: Create database and role
+      ansible.builtin.include_role:
+        name: postgresql
+        tasks_from: instance
+
+    - name: Install Tawqi installation
+      ansible.builtin.include_role:
+        name: tawqi
+
+    - name: Install nginx server blocks
+      ansible.builtin.include_role:
+        name: nginx
+        tasks_from: instance
+
+    - name: Register with the host backup
+      ansible.builtin.include_role:
+        name: backup
+        tasks_from: instance

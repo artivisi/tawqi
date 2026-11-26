@@ -1,0 +1,11 @@
+---
+- name: Reload systemd
+  ansible.builtin.systemd:
+    daemon_reload: true
+
+- name: Restart Tawqi instance
+  ansible.builtin.systemd:
+    name: "{{ tawqi_service }}"
+    state: restarted
+    daemon_reload: true
+  when: tawqi_jar_stat.stat.exists

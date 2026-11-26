@@ -1,0 +1,26 @@
+---
+# Two server blocks per installation (sign, verify). TLS blocks are rendered only
+# once the certificate exists; until then port 80 serves ACME challenges only.
+
+- name: Check for the installation certificate
+  ansible.builtin.stat:
+    path: "/etc/letsencrypt/live/{{ tawqi_cert_name }}/fullchain.pem"
+  register: nginx_instance_cert
+
+- name: Install server blocks for {{ tawqi_code }}
+  ansible.builtin.template:
+    src: instance.conf.j2
+    dest: "/etc/nginx/sites-enabled/{{ tawqi_service }}.conf"
+    owner: root
+    group: root
+    mode: "0644"
+  vars:
+    nginx_tls_enabled: "{{ nginx_instance_cert.stat.exists }}"
+  notify: Reload nginx
+
+- name: Test nginx configuration before reload
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Apply nginx changes
+  ansible.builtin.meta: flush_handlers

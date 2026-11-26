@@ -1,0 +1,50 @@
+---
+# Obtain one Let's Encrypt certificate (sign + verify hostnames) for one installation
+# by HTTP-01 webroot, then render the TLS server blocks. Renewal: certbot.timer from
+# the certbot package; nginx reloads through the deploy hook installed by site.yml.
+# DNS for both hostnames must point to this host first.
+#   ./deploy.sh <client> <instance> setup-ssl.yml
+
+- name: Set up TLS for a Tawqi installation
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+    - vars/instance.yml
+
+  pre_tasks:
+    - name: Validate TLS settings
+      ansible.builtin.include_tasks: tasks/require-vars.yml
+      vars:
+        required_vars:
+          - tawqi_code
+          - tawqi_institution_name
+          - tawqi_sign_host
+          - tawqi_verify_host
+          - tawqi_server_port
+          - nginx_verify_rate
+          - nginx_verify_burst
+          - certbot_email
+      tags: [always]
+
+  tasks:
+    - name: Obtain certificate {{ tawqi_cert_name }}
+      ansible.builtin.command:
+        cmd: >-
+          certbot certonly --webroot -w {{ acme_webroot }}
+          --cert-name {{ tawqi_cert_name }}
+          -d {{ tawqi_sign_host }} -d {{ tawqi_verify_host }}
+          --non-interactive --agree-tos --email {{ certbot_email }}
+          --key-type ecdsa
+        creates: "/etc/letsencrypt/live/{{ tawqi_cert_name }}/fullchain.pem"
+
+    - name: Render TLS server blocks
+      ansible.builtin.include_role:
+        name: nginx
+        tasks_from: instance
+
+    - name: Enable certbot renewal timer
+      ansible.builtin.systemd:
+        name: certbot.timer
+        state: started
+        enabled: true

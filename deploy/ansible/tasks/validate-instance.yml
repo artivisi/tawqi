@@ -1,0 +1,63 @@
+---
+# Installation-level settings (clients/<client>/instances/<code>.yml).
+
+- name: Validate installation settings
+  ansible.builtin.include_tasks: require-vars.yml
+  vars:
+    required_vars:
+      - tawqi_code
+      - tawqi_institution_name
+      - tawqi_time_zone
+      - tawqi_sign_host
+      - tawqi_verify_host
+      - tawqi_document_code_prefix
+      - tawqi_server_port
+      - tawqi_management_port
+      - tawqi_java_heap_max
+      - tawqi_db_password
+      - tawqi_vault_role_id
+      - tawqi_vault_secret_id
+      - nginx_verify_rate
+      - nginx_verify_burst
+
+- name: Validate tawqi_code
+  # Also used in the database name tawqi_<code>, hence no hyphen.
+  ansible.builtin.fail:
+    msg: "tawqi_code must match ^[a-z0-9]+$, got '{{ tawqi_code }}'"
+  when: tawqi_code is not match('^[a-z0-9]+$')
+
+- name: Validate tawqi_document_code_prefix
+  ansible.builtin.fail:
+    msg: "tawqi_document_code_prefix must match ^[A-Z0-9]+$, got '{{ tawqi_document_code_prefix }}'"
+  when: tawqi_document_code_prefix is not match('^[A-Z0-9]+$')
+
+- name: Validate hostnames differ
+  ansible.builtin.fail:
+    msg: "tawqi_sign_host and tawqi_verify_host must differ"
+  when: tawqi_sign_host | lower == tawqi_verify_host | lower
+
+- name: Validate ports differ
+  ansible.builtin.fail:
+    msg: "tawqi_server_port and tawqi_management_port must differ"
+  when: tawqi_server_port | int == tawqi_management_port | int
+
+- name: Find ports used by other installations on this host
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      for f in /opt/tawqi-*/tawqi.env; do
+        [ -e "$f" ] || continue;
+        [ "$f" = "/opt/tawqi-{{ tawqi_code }}/tawqi.env" ] && continue;
+        grep -E '^TAWQI_(SERVER|MANAGEMENT)_PORT=' "$f" | sed "s|^|$f: |";
+      done
+    executable: /bin/bash
+  register: validate_other_ports
+  changed_when: false
+
+- name: Fail when a port is already used by another installation
+  ansible.builtin.fail:
+    msg: "Port {{ item }} is already used: {{ validate_other_ports.stdout_lines | select('search', '=' ~ item ~ '$') | join(', ') }}"
+  loop:
+    - "{{ tawqi_server_port }}"
+    - "{{ tawqi_management_port }}"
+  when: validate_other_ports.stdout_lines | select('search', '=' ~ item ~ '$') | list | length > 0

@@ -1,0 +1,81 @@
+---
+# Host-level backup: one run dumps every registered installation (instances.d),
+# archives its storage, then takes one Vault Raft snapshot (docs/deployment.md).
+
+- name: Install backup tools
+  ansible.builtin.apt:
+    name: "{{ ['gnupg', 'rclone'] if backup_remote_enabled else ['gnupg'] }}"
+    state: present
+
+- name: Create backup directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+  loop:
+    - "{{ tawqi_backup_root }}"
+    - "{{ tawqi_backup_conf_dir }}"
+    - "{{ tawqi_backup_conf_dir }}/instances.d"
+
+- name: Install backup configuration
+  ansible.builtin.template:
+    src: backup.conf.j2
+    dest: "{{ tawqi_backup_conf_dir }}/backup.conf"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install remote upload credentials
+  ansible.builtin.copy:
+    dest: "{{ tawqi_backup_conf_dir }}/{{ item.name }}"
+    content: "{{ item.content }}"
+    owner: root
+    group: root
+    mode: "0600"
+  loop:
+    - { name: rclone.conf, content: "{{ backup_remote_rclone_config }}" }
+    - { name: encryption-passphrase, content: "{{ backup_encryption_passphrase }}" }
+  loop_control:
+    label: "{{ item.name }}"
+  no_log: true
+  when: backup_remote_enabled
+
+- name: Remove remote upload credentials when remote upload is disabled
+  ansible.builtin.file:
+    path: "{{ tawqi_backup_conf_dir }}/{{ item }}"
+    state: absent
+  loop:
+    - rclone.conf
+    - encryption-passphrase
+  when: not backup_remote_enabled
+
+- name: Install backup script
+  ansible.builtin.template:
+    src: tawqi-backup.sh.j2
+    dest: /usr/local/sbin/tawqi-backup
+    owner: root
+    group: root
+    mode: "0750"
+
+- name: Install backup units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - tawqi-backup.service
+    - tawqi-backup.timer
+  notify: Reload systemd
+
+- name: Apply unit changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable backup timer
+  ansible.builtin.systemd:
+    name: tawqi-backup.timer
+    state: started
+    enabled: true

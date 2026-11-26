@@ -1,0 +1,43 @@
+---
+# Host-level settings. `validate_scope`: harden | site.
+
+- name: Validate hardening settings
+  ansible.builtin.include_tasks: require-vars.yml
+  vars:
+    required_vars:
+      - ssh_permit_root_login
+      - chrony_sources
+      - journald_system_max_use
+
+- name: Validate ssh_permit_root_login
+  ansible.builtin.fail:
+    msg: "ssh_permit_root_login must be 'no' or 'prohibit-password', got '{{ ssh_permit_root_login }}'"
+  when: ssh_permit_root_login not in ['no', 'prohibit-password']
+
+- name: Validate full-stack settings
+  ansible.builtin.include_tasks: require-vars.yml
+  vars:
+    required_vars:
+      - postgresql_shared_buffers
+      - postgresql_effective_cache_size
+      - vault_version
+      - vault_node_id
+      - backup_on_calendar
+      - backup_retention_days
+      - backup_remote_enabled
+  when: validate_scope == 'site'
+
+- name: Validate backup_remote_enabled is a boolean
+  ansible.builtin.fail:
+    msg: "backup_remote_enabled must be true or false"
+  when: validate_scope == 'site' and backup_remote_enabled is not boolean
+
+- name: Validate remote backup settings
+  ansible.builtin.include_tasks: require-vars.yml
+  vars:
+    required_vars:
+      - backup_remote_target
+      - backup_remote_retention_days
+      - backup_remote_rclone_config
+      - backup_encryption_passphrase
+  when: validate_scope == 'site' and backup_remote_enabled

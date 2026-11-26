@@ -1,0 +1,84 @@
+---
+# One Tawqi installation: system user, directories, environment file, systemd unit.
+# The jar is uploaded by deploy.yml; this role does not start a service without one.
+
+- name: Install Java runtime
+  ansible.builtin.apt:
+    name: "{{ java_package }}"
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Verify the Java binary path
+  ansible.builtin.stat:
+    path: "{{ java_bin }}"
+  register: tawqi_java
+
+- name: Fail when the Java binary is not where the unit expects it
+  ansible.builtin.fail:
+    msg: "{{ java_bin }} not found after installing {{ java_package }}; update java_bin in vars/layout.yml."
+  when: not tawqi_java.stat.exists
+
+- name: Create system user {{ tawqi_user }}
+  ansible.builtin.user:
+    name: "{{ tawqi_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    home: "{{ tawqi_app_dir }}"
+    create_home: false
+
+- name: Create application directory
+  ansible.builtin.file:
+    path: "{{ tawqi_app_dir }}"
+    state: directory
+    owner: root
+    group: "{{ tawqi_user }}"
+    mode: "0750"
+
+- name: Create storage root
+  ansible.builtin.file:
+    path: "{{ tawqi_storage_root }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Create document storage {{ tawqi_storage_path }}
+  ansible.builtin.file:
+    path: "{{ tawqi_storage_path }}"
+    state: directory
+    owner: "{{ tawqi_user }}"
+    group: "{{ tawqi_user }}"
+    mode: "0700"
+
+- name: Install environment file
+  ansible.builtin.template:
+    src: tawqi.env.j2
+    dest: "{{ tawqi_env_file }}"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true
+  notify: Restart Tawqi instance
+
+- name: Install systemd unit
+  ansible.builtin.template:
+    src: tawqi.service.j2
+    dest: "/etc/systemd/system/{{ tawqi_service }}.service"
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart Tawqi instance
+
+- name: Check for an uploaded release
+  ansible.builtin.stat:
+    path: "{{ tawqi_jar }}"
+  register: tawqi_jar_stat
+
+- name: Enable the service (started by deploy.yml once a jar is uploaded)
+  ansible.builtin.systemd:
+    name: "{{ tawqi_service }}"
+    enabled: true
+    daemon_reload: true

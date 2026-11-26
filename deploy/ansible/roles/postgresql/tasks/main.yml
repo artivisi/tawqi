@@ -1,0 +1,48 @@
+---
+# PostgreSQL server from the PGDG repository, listening on localhost only.
+# Databases and roles per installation: tasks_from: instance.
+
+- name: Add PGDG repository
+  ansible.builtin.deb822_repository:
+    name: pgdg
+    types: [deb]
+    uris: https://apt.postgresql.org/pub/repos/apt
+    suites: ["{{ ansible_facts['distribution_release'] }}-pgdg"]
+    components: [main]
+    signed_by: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    state: present
+
+- name: Install PostgreSQL {{ postgresql_version }}
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgresql_version }}"
+      - python3-psycopg2
+    state: present
+    update_cache: true
+
+- name: Install Tawqi server settings
+  ansible.builtin.template:
+    src: tawqi.conf.j2
+    dest: "/etc/postgresql/{{ postgresql_version }}/main/conf.d/tawqi.conf"
+    owner: postgres
+    group: postgres
+    mode: "0644"
+  notify: Restart PostgreSQL
+
+- name: Install pg_hba.conf (peer for postgres, scram-sha-256 for everyone else, loopback only)
+  ansible.builtin.template:
+    src: pg_hba.conf.j2
+    dest: "/etc/postgresql/{{ postgresql_version }}/main/pg_hba.conf"
+    owner: postgres
+    group: postgres
+    mode: "0640"
+  notify: Restart PostgreSQL
+
+- name: Enable PostgreSQL
+  ansible.builtin.systemd:
+    name: postgresql
+    state: started
+    enabled: true
+
+- name: Apply configuration changes
+  ansible.builtin.meta: flush_handlers

@@ -1,0 +1,256 @@
+---
+# Host hardening. Safe to run alone on a small host (harden.yml); installs no
+# application component.
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name:
+      - acl
+      - ca-certificates
+      - chrony
+      - curl
+      - fail2ban
+      - gnupg
+      - python3-debian
+      - python3-systemd
+      - ufw
+      - unattended-upgrades
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+# --- SSH --------------------------------------------------------------------
+
+- name: Read authorized_keys of the deploy user
+  ansible.builtin.stat:
+    path: "~{{ ansible_user }}/.ssh/authorized_keys"
+  register: common_deploy_authorized_keys
+
+- name: Refuse to disable password login while the deploy user has no authorized key
+  ansible.builtin.fail:
+    msg: >-
+      ~{{ ansible_user }}/.ssh/authorized_keys is missing or empty on {{ inventory_hostname }}.
+      Disabling PasswordAuthentication would lock the deploy user out.
+  when: not common_deploy_authorized_keys.stat.exists or common_deploy_authorized_keys.stat.size == 0
+
+- name: Refuse PermitRootLogin no while Ansible connects as root
+  ansible.builtin.fail:
+    msg: "ansible_user is root and ssh_permit_root_login is 'no'; connect as a sudo user instead."
+  when: ansible_user == 'root' and ssh_permit_root_login == 'no'
+
+- name: Install sshd hardening drop-in (validated before it is written)
+  # 00- sorts before cloud-init's 50-cloud-init.conf; sshd keeps the first value it reads.
+  ansible.builtin.template:
+    src: sshd-hardening.conf.j2
+    dest: /etc/ssh/sshd_config.d/00-tawqi-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+    validate: /usr/sbin/sshd -t -f %s
+  notify: Reload sshd
+
+- name: Validate the complete sshd configuration
+  ansible.builtin.command: /usr/sbin/sshd -t
+  changed_when: false
+
+# --- Firewall ---------------------------------------------------------------
+
+- name: Allow SSH, HTTP, HTTPS
+  community.general.ufw:
+    rule: allow
+    port: "{{ item }}"
+    proto: tcp
+  loop: ["22", "80", "443"]
+
+- name: Allow outgoing by default
+  community.general.ufw:
+    direction: outgoing
+    policy: allow
+
+- name: Deny incoming by default and enable ufw
+  community.general.ufw:
+    state: enabled
+    direction: incoming
+    policy: deny
+
+- name: Configure fail2ban sshd jail
+  ansible.builtin.copy:
+    dest: /etc/fail2ban/jail.d/sshd.local
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [sshd]
+      enabled = true
+      backend = systemd
+      maxretry = 5
+      findtime = 10m
+      bantime = 1h
+  notify: Restart fail2ban
+
+- name: Enable fail2ban
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: started
+    enabled: true
+
+# --- Unattended upgrades ----------------------------------------------------
+
+- name: Enable periodic apt update and unattended-upgrade
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      APT::Periodic::Update-Package-Lists "1";
+      APT::Periodic::Unattended-Upgrade "1";
+
+- name: Restrict unattended-upgrades to the security pocket, no automatic reboot
+  # PGDG and HashiCorp repositories are deliberately excluded: PostgreSQL major
+  # upgrades and Vault upgrades are operator actions.
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/52tawqi-unattended-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      #clear Unattended-Upgrade::Allowed-Origins;
+      #clear Unattended-Upgrade::Origins-Pattern;
+      Unattended-Upgrade::Allowed-Origins {
+          "${distro_id}:${distro_codename}-security";
+          "${distro_id}ESMApps:${distro_codename}-apps-security";
+          "${distro_id}ESM:${distro_codename}-infra-security";
+      };
+      Unattended-Upgrade::Automatic-Reboot "false";
+      Unattended-Upgrade::Remove-Unused-Dependencies "true";
+
+# --- Kernel -----------------------------------------------------------------
+
+- name: Install sysctl hardening
+  ansible.builtin.template:
+    src: sysctl-hardening.conf.j2
+    dest: /etc/sysctl.d/90-tawqi-hardening.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Apply sysctl
+
+- name: Pin iptable_nat at boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/iptable_nat.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: "iptable_nat\n"
+
+- name: Blacklist esp4, esp6, rxrpc (CVE-2026-43284, CVE-2026-43500)
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/dirtyfrag.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      blacklist esp4
+      blacklist esp6
+      blacklist rxrpc
+      install esp4 /bin/false
+      install esp6 /bin/false
+      install rxrpc /bin/false
+
+- name: Disable algif_aead (USN-8226)
+  ansible.builtin.copy:
+    dest: /etc/modprobe.d/disable-algif_aead.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      blacklist algif_aead
+      install algif_aead /bin/false
+
+- name: List loaded modules that are now blacklisted
+  ansible.builtin.shell:
+    cmd: set -o pipefail && lsmod | awk 'NR>1 {print $1}' | grep -Ex 'esp4|esp6|rxrpc|algif_aead' || true
+    executable: /bin/bash
+  register: common_loaded_blacklisted
+  changed_when: false
+
+- name: Unload blacklisted modules
+  # Fails if a module is in use; the blacklist then takes effect at the next reboot.
+  ansible.builtin.command: "modprobe -r {{ item }}"
+  loop: "{{ common_loaded_blacklisted.stdout_lines }}"
+  changed_when: true
+
+- name: Load iptable_nat
+  community.general.modprobe:
+    name: iptable_nat
+    state: present
+
+# --- Time -------------------------------------------------------------------
+
+- name: Install chrony configuration
+  ansible.builtin.template:
+    src: chrony.conf.j2
+    dest: /etc/chrony/chrony.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Restart chrony
+
+- name: Enable chrony
+  ansible.builtin.systemd:
+    name: chrony
+    state: started
+    enabled: true
+
+- name: Install clock offset check
+  ansible.builtin.template:
+    src: clock-offset-check.sh.j2
+    dest: /usr/local/sbin/tawqi-clock-offset-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install clock offset check units
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - tawqi-clock-offset-check.service
+    - tawqi-clock-offset-check.timer
+  notify: Reload systemd
+
+- name: Flush handlers before enabling the timer
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable clock offset check timer
+  ansible.builtin.systemd:
+    name: tawqi-clock-offset-check.timer
+    state: started
+    enabled: true
+
+# --- Journald ---------------------------------------------------------------
+
+- name: Create journald drop-in directory
+  ansible.builtin.file:
+    path: /etc/systemd/journald.conf.d
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Limit journald size
+  ansible.builtin.copy:
+    dest: /etc/systemd/journald.conf.d/90-tawqi.conf
+    owner: root
+    group: root
+    mode: "0644"
+    content: |
+      [Journal]
+      Storage=persistent
+      Compress=yes
+      SystemMaxUse={{ journald_system_max_use }}
+  notify: Restart journald

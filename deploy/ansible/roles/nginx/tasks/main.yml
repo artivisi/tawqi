@@ -1,0 +1,84 @@
+---
+# nginx base: packages, shared snippets, catch-all server that rejects unknown hosts.
+# Server blocks per installation: tasks_from: instance.
+
+- name: Install nginx and certbot
+  ansible.builtin.apt:
+    name:
+      - nginx
+      - certbot
+    state: present
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Create ACME webroot
+  ansible.builtin.file:
+    path: "{{ acme_webroot }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install shared snippets
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/nginx/snippets/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - tawqi-proxy.conf
+    - tawqi-tls.conf
+  notify: Reload nginx
+
+- name: Install http-level settings
+  ansible.builtin.template:
+    src: tawqi-http.conf.j2
+    dest: /etc/nginx/conf.d/tawqi-http.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Remove the distribution default site
+  ansible.builtin.file:
+    path: /etc/nginx/sites-enabled/default
+    state: absent
+  notify: Reload nginx
+
+- name: Install catch-all server for unknown hosts
+  ansible.builtin.template:
+    src: default-reject.conf.j2
+    dest: /etc/nginx/sites-enabled/00-default-reject.conf
+    owner: root
+    group: root
+    mode: "0644"
+  notify: Reload nginx
+
+- name: Create certbot deploy hook directory
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Reload nginx after certbot renewals
+  ansible.builtin.copy:
+    dest: /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
+    owner: root
+    group: root
+    mode: "0755"
+    content: |
+      #!/bin/sh
+      exec systemctl reload nginx
+
+- name: Test nginx configuration
+  ansible.builtin.command: nginx -t
+  changed_when: false
+
+- name: Enable nginx
+  ansible.builtin.systemd:
+    name: nginx
+    state: started
+    enabled: true

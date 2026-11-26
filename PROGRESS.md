@@ -166,6 +166,14 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 
 | Item | Status | Notes |
 |------|--------|-------|
+| `deploy/ansible/` roles: common (hardening), postgresql, vault, tawqi, nginx, backup | DONE | Syntax-checked and ansible-lint clean; not yet applied to a host |
+| Private `tawqi-deploy` repo, client `tazkia` (univ, stmik) | DONE | Local only; secrets and `vault_version` to fill |
+| VPS 139.190.108.170 | BLOCKED | 1 vCPU / 1.9 GB: resize to ≥ 2 vCPU / 4 GB before `site.yml`; hardening can run now |
+| App: SMTP settings, first-admin mechanism | NOT STARTED | Needed by deployment; not in application-prod.yml |
+
+
+| Item | Status | Notes |
+|------|--------|-------|
 | `Dockerfile` | DONE | Multi-stage, Temurin 25 JRE Alpine, layered, health check on management port |
 | `README.md` | DONE | |
 | `LICENSE` | NOT STARTED | Apache-2.0 |

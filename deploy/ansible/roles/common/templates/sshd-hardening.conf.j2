@@ -1,0 +1,9 @@
+# Managed by Ansible (tawqi deploy/ansible/roles/common).
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+PermitRootLogin {{ ssh_permit_root_login }}
+X11Forwarding no
+MaxAuthTries 4
+LoginGraceTime 30

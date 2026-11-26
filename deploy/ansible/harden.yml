@@ -1,0 +1,19 @@
+---
+# Host hardening only. Installs no application component; fits the host before resize.
+#   ./deploy.sh <client> harden.yml
+
+- name: Harden Tawqi host
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+
+  pre_tasks:
+    - name: Validate host settings
+      ansible.builtin.import_tasks: tasks/validate-host.yml
+      vars:
+        validate_scope: harden
+      tags: [always]
+
+  roles:
+    - common

@@ -1,0 +1,70 @@
+#!/bin/bash
+# Managed by Ansible (tawqi deploy/ansible/roles/backup).
+#
+# One backup set per run under $BACKUP_ROOT/<UTC timestamp>/:
+#   <code>.dump          pg_dump -Fc of each registered installation
+#   <code>-storage.tar.gz  its signed-PDF storage, archived after the dump, so every
+#                        document row in the dump has its file in the archive
+#   vault.snap           one Raft snapshot, taken last, so every Transit key and
+#                        certificate referenced by the dumps is in it
+#   SHA256SUMS
+#
+# Vault credentials: AppRole role-id and secret-id in $CONF_DIR/vault-role-id and
+# $CONF_DIR/vault-secret-id (mode 0600, written by the operator; README.md, "Backup").
+set -euo pipefail
+. /etc/tawqi-backup/backup.conf
+
+fail() {
+    logger -p daemon.err -t tawqi-backup "$*"
+    echo "$*" >&2
+    exit 1
+}
+trap 'fail "backup failed at line $LINENO"' ERR
+
+shopt -s nullglob
+instances=("$CONF_DIR"/instances.d/*.conf)
+[ -n "${instances[*]}" ] || fail "no installation registered in $CONF_DIR/instances.d"
+for f in vault-role-id vault-secret-id; do
+    [ -s "$CONF_DIR/$f" ] || fail "missing $CONF_DIR/$f"
+done
+
+ts=$(date -u +%Y%m%dT%H%M%SZ)
+dest="$BACKUP_ROOT/$ts"
+mkdir -m 0700 "$dest"
+
+# Log in first: a missing or expired credential fails before any dump.
+export VAULT_ADDR
+VAULT_TOKEN=$(printf '{"role_id":"%s","secret_id":"%s"}' \
+    "$(cat "$CONF_DIR/vault-role-id")" "$(cat "$CONF_DIR/vault-secret-id")" \
+    | vault write -field=token auth/approle/login -)
+export VAULT_TOKEN
+
+for conf in "${instances[@]}"; do
+    (
+        # shellcheck disable=SC1090
+        . "$conf"
+        runuser -u postgres -- pg_dump -Fc -d "$DB_NAME" > "$dest/$CODE.dump"
+        tar -C "$(dirname "$STORAGE_PATH")" -czf "$dest/$CODE-storage.tar.gz" "$(basename "$STORAGE_PATH")"
+    )
+done
+
+vault operator raft snapshot save "$dest/vault.snap"
+vault token revoke -self > /dev/null
+unset VAULT_TOKEN
+
+(cd "$dest" && sha256sum -- * > SHA256SUMS)
+
+if [ "$REMOTE_ENABLED" = "true" ]; then
+    archive="$BACKUP_ROOT/tawqi-$ts.tar.gpg"
+    tar -C "$BACKUP_ROOT" -cf - "$ts" \
+        | gpg --batch --yes --pinentry-mode loopback --symmetric --cipher-algo AES256 \
+            --passphrase-file "$CONF_DIR/encryption-passphrase" -o "$archive"
+    rclone --config "$CONF_DIR/rclone.conf" copy "$archive" "$REMOTE_TARGET"
+    rm -f "$archive"
+    rclone --config "$CONF_DIR/rclone.conf" delete --min-age "${REMOTE_RETENTION_DAYS}d" "$REMOTE_TARGET"
+fi
+
+find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$RETENTION_DAYS" -exec rm -rf {} +
+
+logger -p daemon.info -t tawqi-backup "backup $ts complete"
+echo "$dest"

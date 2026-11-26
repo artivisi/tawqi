@@ -1,0 +1,11 @@
+---
+- name: Register the installation with the host backup
+  ansible.builtin.copy:
+    dest: "{{ tawqi_backup_conf_dir }}/instances.d/{{ tawqi_code }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+    content: |
+      CODE={{ tawqi_code }}
+      DB_NAME={{ tawqi_db_name }}
+      STORAGE_PATH={{ tawqi_storage_path }}

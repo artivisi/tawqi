@@ -1,0 +1,23 @@
+---
+# Fails naming each variable in `required_vars` that is undefined, empty, or still
+# the CHANGE_ME sentinel. Values are never printed.
+
+- name: Fail when a required variable is undefined
+  ansible.builtin.fail:
+    msg: "Required variable '{{ item }}' is not defined"
+  when: query('ansible.builtin.varnames', '^' ~ item ~ '$') | length == 0
+  loop: "{{ required_vars }}"
+  loop_control:
+    label: "{{ item }}"
+
+- name: Fail when a required variable is empty or still CHANGE_ME
+  ansible.builtin.fail:
+    msg: "Required variable '{{ item }}' is empty or still CHANGE_ME"
+  vars:
+    required_value: "{{ lookup('ansible.builtin.vars', item) }}"
+  when: >-
+    'CHANGE_ME' in (required_value | string)
+    or (required_value is not number and required_value is not boolean and required_value | length == 0)
+  loop: "{{ required_vars }}"
+  loop_control:
+    label: "{{ item }}"

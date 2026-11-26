@@ -1,0 +1,121 @@
+---
+# Upload a release jar to one installation and restart it. The previous jar is kept
+# as tawqi.jar.previous and restored when the new one does not become live.
+#   ./deploy.sh <client> <instance> deploy.yml -e tawqi_jar_path=/path/to/tawqi-<version>.jar
+
+- name: Deploy Tawqi release
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+    - vars/instance.yml
+
+  pre_tasks:
+    - name: Validate deploy settings
+      ansible.builtin.include_tasks: tasks/require-vars.yml
+      vars:
+        required_vars:
+          - tawqi_code
+          - tawqi_management_port
+          - tawqi_jar_path
+      tags: [always]
+
+    - name: Check the local jar
+      ansible.builtin.stat:
+        path: "{{ tawqi_jar_path }}"
+      delegate_to: localhost
+      become: false
+      register: deploy_local_jar
+
+    - name: Fail when the local jar is missing
+      ansible.builtin.fail:
+        msg: "tawqi_jar_path '{{ tawqi_jar_path }}' does not exist"
+      when: not deploy_local_jar.stat.exists
+
+    - name: Check that instance.yml has been applied
+      ansible.builtin.stat:
+        path: "{{ tawqi_env_file }}"
+      register: deploy_env_file
+
+    - name: Fail when instance.yml has not been applied
+      ansible.builtin.fail:
+        msg: "{{ tawqi_env_file }} not found; run instance.yml for {{ tawqi_code }} first."
+      when: not deploy_env_file.stat.exists
+
+  tasks:
+    - name: Check for a running release
+      ansible.builtin.stat:
+        path: "{{ tawqi_jar }}"
+      register: deploy_current_jar
+
+    - name: Keep the running jar for rollback
+      ansible.builtin.copy:
+        src: "{{ tawqi_jar }}"
+        dest: "{{ tawqi_jar }}.previous"
+        remote_src: true
+        owner: root
+        group: "{{ tawqi_user }}"
+        mode: "0640"
+      when: deploy_current_jar.stat.exists
+
+    - name: Replace the release and start it
+      block:
+        - name: Upload jar
+          ansible.builtin.copy:
+            src: "{{ tawqi_jar_path }}"
+            dest: "{{ tawqi_jar }}"
+            owner: root
+            group: "{{ tawqi_user }}"
+            mode: "0640"
+
+        - name: Restart {{ tawqi_service }}
+          ansible.builtin.systemd:
+            name: "{{ tawqi_service }}"
+            state: restarted
+            daemon_reload: true
+
+        - name: Wait for liveness
+          ansible.builtin.uri:
+            url: "http://127.0.0.1:{{ tawqi_management_port }}/actuator/health/liveness"
+            status_code: 200
+          register: deploy_liveness
+          until: deploy_liveness.status == 200
+          retries: 36
+          delay: 5
+      rescue:
+        - name: Fail when there is no previous release to restore
+          ansible.builtin.fail:
+            msg: "First release of {{ tawqi_code }} did not become live; see journalctl -u {{ tawqi_service }}"
+          when: not deploy_current_jar.stat.exists
+
+        - name: Restore the previous jar
+          ansible.builtin.copy:
+            src: "{{ tawqi_jar }}.previous"
+            dest: "{{ tawqi_jar }}"
+            remote_src: true
+            owner: root
+            group: "{{ tawqi_user }}"
+            mode: "0640"
+
+        - name: Restart the previous release
+          ansible.builtin.systemd:
+            name: "{{ tawqi_service }}"
+            state: restarted
+
+        - name: Fail the deploy
+          ansible.builtin.fail:
+            msg: "New release did not become live; previous jar restored. See journalctl -u {{ tawqi_service }}"
+
+    - name: Check readiness (database and Vault)
+      ansible.builtin.uri:
+        url: "http://127.0.0.1:{{ tawqi_management_port }}/actuator/health/readiness"
+        status_code: [200, 503]
+        return_content: true
+      register: deploy_readiness
+
+    - name: Fail when the installation is not ready
+      ansible.builtin.fail:
+        msg: >-
+          {{ tawqi_service }} is live but not ready: {{ deploy_readiness.content }}.
+          A sealed Vault is the usual cause (vault status); unseal it, no redeploy needed.
+      when: deploy_readiness.status != 200

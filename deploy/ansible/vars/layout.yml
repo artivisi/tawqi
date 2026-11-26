@@ -1,0 +1,30 @@
+---
+# Fixed layout shared by every Tawqi host. These are not installation settings:
+# they follow docs/deployment.md and docker/vault/institution.sh, and changing one
+# means changing the scripts or the application at the same time.
+
+postgresql_version: 17
+java_package: openjdk-25-jre-headless
+java_bin: /usr/lib/jvm/java-25-openjdk-amd64/bin/java
+
+vault_addr: http://127.0.0.1:8200
+vault_cluster_addr: http://127.0.0.1:8201
+vault_data_dir: /var/lib/vault
+vault_config_dir: /etc/vault.d
+vault_audit_dir: /var/log/vault
+
+# institution.sh creates transit-<code> with key webhook-secrets and signer keys signer-*.
+tawqi_transit_key_prefix: signer-
+tawqi_webhook_secret_key: webhook-secrets
+
+tawqi_storage_root: /var/lib/tawqi
+tawqi_backup_root: /var/backups/tawqi
+tawqi_backup_conf_dir: /etc/tawqi-backup
+acme_webroot: /var/www/letsencrypt
+
+# Minimum size for site.yml (PostgreSQL + Vault + two JVMs). harden.yml has no minimum.
+site_min_vcpus: 2
+site_min_memtotal_mb: 3600
+
+# Clock offset (seconds) above which the chrony check logs an error (docs/deployment.md).
+chrony_max_offset_seconds: 1
