@@ -29,11 +29,14 @@ Requires Java 25 and Docker (tests start PostgreSQL, Vault, ZAP and an HTTPS web
 A seed pack (`src/main/resources/demo/<pack>/seed.yml`) loads document types, personal and institutional signers with real Transit keys and certificates, API clients, and letters in every status into an **empty** installation, through the same services as the API:
 
 ```bash
+docker compose -f docker/docker-compose.yml up -d
+# Once per Vault start (dev Vault is in memory): CA chain, Transit, policy and AppRole for code `dev`
+docker compose -f docker/docker-compose.yml exec vault sh /vault/scripts/dev-init.sh dev "STMIK Tazkia (dev)" verify.localhost
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo \
   -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"
 ```
 
-API keys and webhook secrets are written once to the credentials file (refused if it exists). `DemoSeedTest` keeps the pack loadable.
+API keys and webhook secrets are written once to the credentials file (refused if it exists). The seed needs an empty database: `docker compose -f docker/docker-compose.yml down -v` resets it. Requests are routed by Host: `sign.localhost:8080` for the API, `verify.localhost:8080` for the verify pages. `DemoSeedTest` keeps the pack loadable.
 
 ## Quality and security checks
 

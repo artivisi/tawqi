@@ -27,7 +27,7 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | Maven wrapper | DONE | v3.9.9 |
 | `.gitignore` | DONE | |
 | `docker/docker-compose.yml` | DONE | PG 17 + Vault OSS |
-| `docker/vault/vault-dev.hcl` | DONE | |
+| `docker/vault/vault-dev.hcl` | REMOVED | Dev mode needs no config file; mounting one under /vault/config bound 8200 twice |
 | `docker/vault/root-ca.sh`, `institution.sh`, `dev-init.sh` | DONE | Offline root; per-institution issuing CA, Transit, policy, AppRole |
 | `TawqiApplication.java` | DONE | |
 | `SecurityConfig.java` | DONE | Permit-all stub for dev |

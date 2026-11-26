@@ -23,7 +23,8 @@ services:
     cap_add:
       - IPC_LOCK
     volumes:
-      - ./vault:/vault/config
+      # Bootstrap scripts; nothing under /vault/config, so dev mode keeps its single listener.
+      - ./vault:/vault/scripts:ro
 
 volumes:
   pgdata:
