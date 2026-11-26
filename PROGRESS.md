@@ -77,7 +77,7 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | `VerificationService.java` | DONE | Every signature: CMS validity, issued by installation CA, last covers whole file. Certificate revocation status not checked yet |
 | `BatchService.java` | NOT STARTED | Bulk signing, @Async + virtual threads |
 | `TemplateService.java` | NOT STARTED | PDF template + data merge |
-| `WebhookService.java` | NOT STARTED | Callback dispatch, 3 retries, 10s timeout |
+| `WebhookService.java` | DONE | Delivery row in the status-change transaction, dispatch after commit, HMAC, 3 retries, FAILED recorded; pending resent at startup |
 
 ### REST API Controllers — PARTIAL
 
@@ -144,6 +144,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
 | `api/DocumentApiTest.java` | DONE | Contract, auth, scope, idempotency, sign-now, revoke, host routing |
 | `api/TemplateApiTest.java` | NOT STARTED | Template CRUD |
+| `api/WebhookTest.java` | DONE | HTTPS receiver: HMAC, payloads, retries, FAILED |
 
 ### Deployment — NOT STARTED
 
@@ -190,7 +191,7 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | Offline root CA: generate outside production Vault, import intermediates only | DONE | `root-ca.sh` against the offline Vault |
 | API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | DONE | Placement per signer; deviations listed in the guide |
 | `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | DONE | |
-| HMAC-signed webhooks, per-application secret; failed deliveries on admin page | NOT STARTED | |
+| HMAC-signed webhooks, per-application secret; failed deliveries on admin page | PARTIAL | Delivery done; admin page pending |
 | API key scope: document types, signers or institutional key | DONE | `api_clients`; key stored as SHA-256; webhook secret encrypted by Transit. Admin page pending |
 
 ## Next Implementation Phase

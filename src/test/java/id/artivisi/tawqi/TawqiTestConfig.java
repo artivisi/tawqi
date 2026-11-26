@@ -1,5 +1,6 @@
 package id.artivisi.tawqi;
 
+import id.artivisi.tawqi.support.WebhookReceiver;
 import java.io.IOException;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
@@ -24,6 +25,9 @@ public class TawqiTestConfig {
     public static final VaultContainer<?> VAULT;
 
     static {
+        // Before the application context: Tawqi's webhook client trusts the receiver's certificate.
+        WebhookReceiver.start();
+
         VAULT = new VaultContainer<>("hashicorp/vault:1.17.6")
                 .withVaultToken(VAULT_ROOT_TOKEN)
                 .withEnv("VAULT_ADDR", "http://127.0.0.1:8200")

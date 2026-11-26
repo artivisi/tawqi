@@ -114,9 +114,17 @@ An application sees only the documents it submitted; any other ID returns `404`.
 
 ## Webhooks
 
-- Sent on `SIGNED`, `REJECTED`, `REVOKED`. Body: document ID, `externalReference`, status, timestamp, and the rejection reason when rejected.
-- Signed with HMAC-SHA256 over the raw body in `X-Tawqi-Signature`, using a per-application secret issued with the API key. Reject unsigned or mismatched calls.
-- Tawqi retries 3 times with a 10-second timeout, then marks the delivery failed and shows it on the admin page. The application must also reconcile by polling `GET /documents/{id}` for documents left `PENDING` longer than expected.
+- Sent to the document's `callbackUrl` on `SIGNED`, `REJECTED`, `REVOKED`, for documents submitted with `POST /documents`. `sign-now` documents have no callback.
+- `POST`, `Content-Type: application/json`, body:
+
+  ```json
+  { "documentId": "…", "externalReference": "silincah:surat:8f2c…", "documentCode": "STMIK-2026-00123",
+    "status": "REJECTED", "timestamp": "2026-11-26T03:12:45.120Z", "reason": "Tanggal salah" }
+  ```
+
+  `reason` is present for `REJECTED` and `REVOKED`.
+- Headers: `X-Tawqi-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the webhook secret>`, `X-Tawqi-Event` (the status), `X-Tawqi-Delivery` (delivery ID, the same on every retry: use it to drop duplicates). The webhook secret is issued once, with the API key. Reject unsigned or mismatched calls; compare in constant time.
+- Any `2xx` is success. Otherwise Tawqi retries 3 times, 30, 60 and 90 seconds apart, with a 10-second timeout per call and no redirects, then marks the delivery failed and shows it on the admin page. Retries send byte-identical bodies. The application must also reconcile by polling `GET /documents/{id}` for documents left `PENDING` longer than expected.
 - Handlers must be idempotent: the same event can arrive more than once.
 
 Tawqi does not publish to Kafka or any other message broker, including for applications that use Kafka elsewhere (SMILE, `aplikasi-spmb`). Webhooks plus polling cover status delivery; see `docs/deployment.md`.
@@ -154,7 +162,7 @@ This contract supersedes the endpoint table in CLAUDE.md where they differ: veri
 | `POST /documents`, `GET /documents/{id}`, `GET /documents/{id}/signed.pdf`, `POST /documents/{id}/revoke` | Built |
 | `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with Vault on the same host |
 | `POST /batches`, `GET /batches/{id}` | Not built |
-| Webhooks | Not built; poll `GET /documents/{id}` meanwhile |
+| Webhooks | Built. Admin page listing failed deliveries not built; failures are logged at ERROR |
 | API key issuance | Service only; the admin page (`docs/manual/01-admin.md` §3.2) is not built |
 
 Refinements made during implementation, already reflected above:

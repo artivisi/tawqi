@@ -33,3 +33,4 @@ tawqi:
   webhook:
     timeout-seconds: 10
     retry-count: 3
+    retry-delay-seconds: 30

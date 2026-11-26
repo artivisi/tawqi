@@ -30,7 +30,8 @@ class RequiredConfigurationTest {
             "tawqi.vault.webhook-secret-key=webhook-secrets",
             "tawqi.signing.document-code-prefix=STMIK",
             "tawqi.webhook.timeout-seconds=10",
-            "tawqi.webhook.retry-count=3");
+            "tawqi.webhook.retry-count=3",
+            "tawqi.webhook.retry-delay-seconds=30");
 
     @Configuration
     @EnableConfigurationProperties(TawqiProperties.class)

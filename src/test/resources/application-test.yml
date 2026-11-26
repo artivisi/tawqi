@@ -15,3 +15,5 @@ tawqi:
     webhook-secret-key: webhook-secrets
   signing:
     document-code-prefix: TQ
+  webhook:
+    retry-delay-seconds: 1

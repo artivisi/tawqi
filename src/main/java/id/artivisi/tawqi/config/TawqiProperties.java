@@ -72,6 +72,10 @@ public record TawqiProperties(
     public record Signing(@NotBlank @Pattern(regexp = "[A-Z0-9]+") String documentCodePrefix) {
     }
 
-    public record Webhook(@NotNull @Positive Integer timeoutSeconds, @NotNull @Positive Integer retryCount) {
+    /** One attempt plus {@code retryCount} retries, {@code retryDelaySeconds} times the attempt number apart. */
+    public record Webhook(
+            @NotNull @Positive Integer timeoutSeconds,
+            @NotNull @Positive Integer retryCount,
+            @NotNull @Positive Integer retryDelaySeconds) {
     }
 }
