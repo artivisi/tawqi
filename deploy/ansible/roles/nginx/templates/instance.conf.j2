@@ -58,6 +58,7 @@ server {
     location / {
         proxy_pass http://{{ tawqi_service }};
         include /etc/nginx/snippets/tawqi-proxy.conf;
+        proxy_read_timeout 120s;
     }
 }
 
@@ -85,6 +86,7 @@ server {
     location / {
         proxy_pass http://{{ tawqi_service }};
         include /etc/nginx/snippets/tawqi-proxy.conf;
+        proxy_read_timeout 120s;
     }
 }
 {% endif %}
