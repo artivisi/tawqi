@@ -14,10 +14,20 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+  mvc:
+    problemdetails:
+      enabled: true
   servlet:
     multipart:
       max-file-size: 20MB
       max-request-size: 25MB
+
+server:
+  # Client IP and host from the TLS reverse proxy (X-Forwarded-*), trusted only from internal addresses.
+  forward-headers-strategy: native
 
 tawqi:
   webhook:

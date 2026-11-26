@@ -77,6 +77,11 @@ public class Document extends BaseAuditableEntity {
     @Column(name = "callback_url")
     private String callbackUrl;
 
+    /** Application that submitted the document; null for portal uploads. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "api_client_id", updatable = false)
+    private ApiClient apiClient;
+
     @Column(name = "requested_by_user")
     private String requestedByUser;
 
@@ -242,6 +247,14 @@ public class Document extends BaseAuditableEntity {
 
     public void setCallbackUrl(String callbackUrl) {
         this.callbackUrl = callbackUrl;
+    }
+
+    public ApiClient getApiClient() {
+        return apiClient;
+    }
+
+    public void setApiClient(ApiClient apiClient) {
+        this.apiClient = apiClient;
     }
 
     public String getRequestedByUser() {

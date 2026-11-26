@@ -1,6 +1,7 @@
 package id.artivisi.tawqi.service;
 
 import id.artivisi.tawqi.config.TawqiProperties;
+import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.DocumentType;
@@ -100,8 +101,11 @@ public class SigningService {
 
     // ---------------------------------------------------------------- submit (pattern A)
 
+    /**
+     * @param apiClient submitting application, or null for a portal upload
+     */
     @Transactional
-    public Submission submit(Commands.Submit cmd, String actor, String ipAddress) {
+    public Submission submit(Commands.Submit cmd, ApiClient apiClient, String actor, String ipAddress) {
         String hash = cmd.submissionHash();
         var existing = existingSubmission(cmd.externalReference(), hash);
         if (existing != null) {
@@ -134,6 +138,7 @@ public class SigningService {
                 cmd.issueDate(), cmd.originalFilename(), cmd.pdf(), actor);
         doc.setStatus(DocumentStatus.PENDING);
         doc.setCallbackUrl(cmd.callbackUrl());
+        doc.setApiClient(apiClient);
         documentRepository.save(doc);
 
         SigningWorkflow workflow = newWorkflow(doc, cmd.workflow(), actor);
@@ -231,7 +236,8 @@ public class SigningService {
     // ---------------------------------------------------------------- sign-now (pattern B)
 
     @Transactional
-    public Submission signNow(Commands.SignNow cmd, String actor, String ipAddress) {
+    public Submission signNow(Commands.SignNow cmd, ApiClient apiClient, String ipAddress) {
+        String actor = apiClient.getName();
         String hash = cmd.submissionHash();
         var existing = existingSubmission(cmd.externalReference(), hash);
         if (existing != null) {
@@ -256,6 +262,7 @@ public class SigningService {
         Document doc = newDocument(cmd.externalReference(), hash, type, cmd.title(), cmd.subject(),
                 cmd.issueDate(), cmd.originalFilename(), cmd.pdf(), actor);
         doc.setRequestedBy(cmd.requestedBy().user(), cmd.requestedBy().unit());
+        doc.setApiClient(apiClient);
 
         Instant now = Instant.now();
         // Sign before the document row is written: a Vault failure leaves no document record.

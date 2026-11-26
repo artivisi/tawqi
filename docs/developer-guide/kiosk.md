@@ -10,9 +10,10 @@ STMIK Tazkia's kiosk (`github.com/idtazkia/kiosk-app`) prints academic documents
    - `institutionalKey`: e.g. `stmik-layanan-akademik-mandiri`
    - `documentType`: one of the types in that key's allow-list
    - `subject`: student name and NIM
-   - `requestedBy`: the student's NIM, plus the kiosk unit ID
+   - `requestedBy`: `{ "user": "<NIM>", "unit": "<kiosk unit ID>" }`
+   - `signaturePlacement`: the box reserved in the PDF layout for the signature and QR code
    - `externalReference`: `kiosk:<unit>:<session>:<n>`
-4. Tawqi returns the signed PDF. The Kiosk API sends it to the kiosk's printer.
+4. Tawqi returns `201` with the signed PDF as the body and the document ID, code and verification URL in `X-Tawqi-Document-Id`, `X-Tawqi-Document-Code`, `X-Tawqi-Verification-Url`. The Kiosk API records the document ID and sends the PDF to the kiosk's printer. A retry with the same `externalReference` returns `200` with the same PDF.
 
 ## Rules
 
@@ -24,4 +25,4 @@ STMIK Tazkia's kiosk (`github.com/idtazkia/kiosk-app`) prints academic documents
 
 ## Open
 
-- Timeout for `sign-now`, measured once the endpoint exists, to stay within the "about one minute" target from login to printed document.
+- Timeout for `sign-now`. Measured: 16 ms median, 25 ms max for a 2-page PDF with Vault on the same host; production adds the network round-trips to Vault. Set by the Kiosk API within the "about one minute" target from login to printed document.

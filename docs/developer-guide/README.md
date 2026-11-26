@@ -1,6 +1,6 @@
 # Developer Guide (draft)
 
-For developers of applications that send documents to Tawqi for signing. The REST API is not built yet; this guide is the integration contract the API is built to. Officials' and admins' procedures are in the user manual, `docs/manual/`.
+For developers of applications that send documents to Tawqi for signing. This guide is the integration contract; "Implementation status" at the end lists what is built and where the implementation refines it. Officials' and admins' procedures are in the user manual, `docs/manual/`.
 
 | Integration | Institution(s) | Pattern | Guide |
 |---|---|---|---|
@@ -57,9 +57,11 @@ The application signs with an institutional key at request time, with no officia
   "title": "Surat Pengantar Magang — PT Contoh",
   "subject": { "name": "Aisyah", "identifier": "2021110001", "identifierLabel": "NIM" },
   "issueDate": "2026-11-26",
-  "signers": [ { "username": "kaprodi.si" } ],
+  "signers": [
+    { "username": "kaprodi.si",
+      "signaturePlacement": { "page": -1, "x": 380, "y": 90, "width": 160, "height": 70 } }
+  ],
   "workflow": "SINGLE",
-  "signaturePlacement": { "page": -1, "x": 380, "y": 90, "width": 160, "height": 70 },
   "callbackUrl": "https://silincah.stmik.tazkia.ac.id/api/tawqi/callback"
 }
 ```
@@ -70,12 +72,15 @@ The application signs with an institutional key at request time, with no officia
 | `documentType` | Yes | Must be a type the API key is allowed for |
 | `subject` | Yes | Shown on the public verify page so a verifier can match the paper. Use the person the document is about |
 | `issueDate` | Yes | Shown on the verify page |
-| `signers` | Yes | One or more Tawqi usernames; order matters for `SEQUENTIAL` |
-| `workflow` | Yes | `SINGLE` or `SEQUENTIAL` |
-| `signaturePlacement` | Yes | Box for the visible signature and QR code, in PDF points from the bottom-left; `page: -1` is the last page. The application reserves this space in its layout |
+| `subject.identifier`, `subject.identifierLabel` | Together or not at all | E.g. `"2021110001"` / `"NIM"`. Omit both for a unit subject such as an announcement |
+| `signers` | Yes | Tawqi usernames, each with its own `signaturePlacement`; order matters for `SEQUENTIAL` |
+| `signers[].signaturePlacement` | Yes | Box for that signer's visible signature, in PDF points from the bottom-left; `page` is 1-based, or negative from the end (`-1` = last page). The box must fit the page. The verification QR code is drawn in the first signer's box only; later signers' boxes carry name, position, institution and document code. The application reserves each box in its layout |
+| `workflow` | Yes | `SINGLE` (exactly one signer) or `SEQUENTIAL` (two or more) |
 | `callbackUrl` | Yes | Webhook target, must be HTTPS |
 
-No field has a default. A missing or invalid field returns `400` naming the field.
+No field has a default. A missing or invalid field returns `400` naming the field; an unknown field is also `400`. The `metadata` part must be sent with `Content-Type: application/json`, the `file` part as an unencrypted PDF.
+
+Response: `201` with the document (shape as `GET /documents/{id}`) and `Location`. A resubmission with the same `externalReference` and identical content returns `200` with the existing document.
 
 ### Batch submit — `POST /batches`
 
@@ -83,15 +88,29 @@ Same metadata per document, many documents in one call, signed by the official i
 
 ### Sign now (institutional) — `POST /documents/sign-now`
 
-Same metadata minus `signers`, `workflow`, `callbackUrl`, plus `institutionalKey` and `requestedBy` (the end user, e.g. the student's NIM, recorded in the audit log). Response: `201` with the signed PDF and the document ID. Any failure returns an error; Tawqi never returns an unsigned PDF.
+Same metadata minus `signers`, `workflow`, `callbackUrl`, plus:
+
+```json
+{
+  "institutionalKey": "stmik-layanan-akademik-mandiri",
+  "requestedBy": { "user": "2021110001", "unit": "kiosk-01" },
+  "signaturePlacement": { "page": -1, "x": 380, "y": 90, "width": 160, "height": 70 }
+}
+```
+
+`requestedBy.user` (required) is the end user, e.g. the student's NIM; `requestedBy.unit` (optional) is the terminal, e.g. the kiosk unit. Both go to the audit log.
+
+Response: `201`, body `application/pdf` (the signed PDF), with headers `X-Tawqi-Document-Id`, `X-Tawqi-Document-Code`, `X-Tawqi-Verification-Url` and `Location: /api/v1/documents/{id}`. A repeat with the same `externalReference` and identical content returns `200` with the same signed PDF. Any failure returns an error; Tawqi never returns an unsigned PDF.
 
 ### Other calls
 
 | Call | Purpose |
 |---|---|
-| `GET /documents/{id}` | Status, signers, verification token. Use to poll if a webhook was missed |
+| `GET /documents/{id}` | `id`, `documentCode`, `externalReference`, `documentType`, `title`, `status`, `verificationToken`, `verificationUrl`, `signers[]` (`username`, `name`, `role`, `order`, `status`, `signedAt`, `rejectionReason`), `createdAt`, `signedAt`, `revokedAt`, `revocationReason`. Use to poll if a webhook was missed |
 | `GET /documents/{id}/signed.pdf` | Signed PDF, after status `SIGNED` |
-| `POST /documents/{id}/revoke` | Revoke with a reason when the application cancels or reissues the document. The verify page then shows it as revoked |
+| `POST /documents/{id}/revoke` | Body `{"reason": "..."}`. Revoke a `SIGNED` document when the application cancels or reissues it. The verify page then shows it as revoked; `signed.pdf` stays available |
+
+An application sees only the documents it submitted; any other ID returns `404`.
 
 ## Webhooks
 
@@ -108,9 +127,12 @@ Errors use RFC 7807 Problem Details. The application shows the error to its user
 
 | Status | Meaning |
 |---|---|
-| `400` | Invalid or missing field; `detail` names it |
-| `401` / `403` | Missing key, or action outside the key's scope |
-| `409` | `externalReference` exists with different content |
+| `400` | Invalid, missing or unknown field; `detail` describes it and the `field` property names it, e.g. `signers[0].signaturePlacement` |
+| `401` | Missing, unknown or revoked API key |
+| `403` | Document type or signer outside the key's scope, signer not allowed the document type, signer without an active certificate or outside the term of office |
+| `404` | Unknown document, or one submitted by another application |
+| `409` | `externalReference` exists with different content or belongs to another application; action not valid in the document's status (e.g. `signed.pdf` before `SIGNED`, revoking a document that is not `SIGNED`) |
+| `421` | Request to a host name that is neither the installation's sign nor verify host |
 | `503` | Vault or storage unavailable; nothing was signed |
 
 ## Verification
@@ -124,3 +146,21 @@ Each installation has a staging instance with its own Vault and test certificate
 ## Differences from the API table in CLAUDE.md
 
 This contract supersedes the endpoint table in CLAUDE.md where they differ: verification fields, `externalReference`, `callbackUrl` and `signaturePlacement` on submission; `sign-now`, `revoke`, and `signed.pdf` endpoints; HMAC-signed webhooks. Tracked in `PROGRESS.md`.
+
+## Implementation status
+
+| Endpoint / feature | Status |
+|---|---|
+| `POST /documents`, `GET /documents/{id}`, `GET /documents/{id}/signed.pdf`, `POST /documents/{id}/revoke` | Built |
+| `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with Vault on the same host |
+| `POST /batches`, `GET /batches/{id}` | Not built |
+| Webhooks | Not built; poll `GET /documents/{id}` meanwhile |
+| API key issuance | Service only; the admin page (`docs/manual/01-admin.md` §3.2) is not built |
+
+Refinements made during implementation, already reflected above:
+
+- `signaturePlacement` moved from the top level into each `signers[]` entry of `POST /documents` (and `POST /batches`), so each signer of a `SEQUENTIAL` document gets its own box. `sign-now` keeps it at the top level.
+- `requestedBy` on `sign-now` is an object, `{ "user", "unit" }`.
+- `SINGLE` takes exactly one signer and `SEQUENTIAL` two or more.
+- Unknown JSON fields are rejected with `400`.
+- Resubmissions return `200`, first submissions `201`.

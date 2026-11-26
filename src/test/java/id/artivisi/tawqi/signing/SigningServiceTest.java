@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import id.artivisi.tawqi.TawqiTestConfig;
+import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.AuditEntry;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
@@ -13,6 +14,7 @@ import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.AuditEntryRepository;
+import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.Exceptions.ConflictException;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
@@ -52,6 +54,8 @@ class SigningServiceTest {
     private AuditEntryRepository auditEntryRepository;
     @Autowired
     private Fixtures fixtures;
+    @Autowired
+    private ApiClientService apiClientService;
 
     private String letterType;
     private String memoType;
@@ -71,7 +75,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(letterType, WorkflowType.SEQUENTIAL, List.of(
                 new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
                 new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT)));
-        Document doc = signingService.submit(cmd, "silincah", "10.0.0.1").document();
+        Document doc = signingService.submit(cmd, null, "silincah", "10.0.0.1").document();
         assertThat(doc.getStatus()).isEqualTo(DocumentStatus.PENDING);
         assertThat(doc.getDocumentCode()).matches("TQ-\\d{4}-\\d{5}");
         assertThat(doc.getVerificationToken()).matches("[A-Za-z0-9_-]{22}");
@@ -117,7 +121,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(memoType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)));
 
-        assertThatThrownBy(() -> signingService.submit(cmd, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "silincah", "10.0.0.1"))
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("not allowed to sign document type MEMO");
     }
@@ -128,7 +132,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kiosk.getUsername(), BOX_RIGHT)));
 
-        assertThatThrownBy(() -> signingService.submit(cmd, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "silincah", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("institutional signer");
     }
@@ -139,7 +143,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), offPage)));
 
-        assertThatThrownBy(() -> signingService.submit(cmd, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "silincah", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("does not fit page");
     }
@@ -148,8 +152,8 @@ class SigningServiceTest {
     void resubmissionIsIdempotentAndChangedContentConflicts() {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)));
-        SigningService.Submission first = signingService.submit(cmd, "silincah", "10.0.0.1");
-        SigningService.Submission again = signingService.submit(cmd, "silincah", "10.0.0.1");
+        SigningService.Submission first = signingService.submit(cmd, null, "silincah", "10.0.0.1");
+        SigningService.Submission again = signingService.submit(cmd, null, "silincah", "10.0.0.1");
 
         assertThat(first.created()).isTrue();
         assertThat(again.created()).isFalse();
@@ -158,7 +162,7 @@ class SigningServiceTest {
         Commands.Submit changed = new Commands.Submit(cmd.externalReference(), cmd.documentType(), "Another title",
                 cmd.subject(), cmd.issueDate(), cmd.signers(), cmd.workflow(), cmd.callbackUrl(),
                 cmd.originalFilename(), cmd.pdf());
-        assertThatThrownBy(() -> signingService.submit(changed, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(changed, null, "silincah", "10.0.0.1"))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -167,7 +171,8 @@ class SigningServiceTest {
         Signer kiosk = fixtures.activeInstitutionalSigner("Layanan Akademik Mandiri", "Bagian Akademik", Set.of(letterType));
         Commands.SignNow cmd = signNow(kiosk.getUsername(), letterType);
 
-        Document doc = signingService.signNow(cmd, "kiosk-api", "10.0.0.9").document();
+        ApiClient client = kioskClient(kiosk);
+        Document doc = signingService.signNow(cmd, client, "10.0.0.9").document();
 
         assertThat(doc.getStatus()).isEqualTo(DocumentStatus.SIGNED);
         VerificationResult result = verificationService.verifyPdf(signingService.signedPdf(doc));
@@ -178,14 +183,14 @@ class SigningServiceTest {
         List<AuditEntry> audit = auditEntryRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("Document", doc.getId());
         assertThat(audit).singleElement().satisfies(e -> {
             assertThat(e.getAction()).isEqualTo("SIGNED_UNATTENDED");
-            assertThat(e.getActor()).isEqualTo("kiosk-api");
+            assertThat(e.getActor()).isEqualTo(client.getName());
             assertThat(e.getIpAddress()).isEqualTo("10.0.0.9");
             assertThat(e.getDetails()).containsEntry("requestedByUser", "2021110001")
                     .containsEntry("requestedByUnit", "kiosk-01")
                     .containsKeys("originalSha256", "signedSha256");
         });
 
-        SigningService.Submission repeat = signingService.signNow(cmd, "kiosk-api", "10.0.0.9");
+        SigningService.Submission repeat = signingService.signNow(cmd, client, "10.0.0.9");
         assertThat(repeat.created()).isFalse();
         assertThat(repeat.document().getId()).isEqualTo(doc.getId());
     }
@@ -194,13 +199,13 @@ class SigningServiceTest {
     void signNowRefusesDocumentTypeOutsideAllowList() {
         Signer kiosk = fixtures.activeInstitutionalSigner("Layanan Akademik Mandiri", "Bagian Akademik", Set.of(letterType));
 
-        assertThatThrownBy(() -> signingService.signNow(signNow(kiosk.getUsername(), memoType), "kiosk-api", "10.0.0.9"))
+        assertThatThrownBy(() -> signingService.signNow(signNow(kiosk.getUsername(), memoType), kioskClient(kiosk), "10.0.0.9"))
                 .isInstanceOf(NotPermittedException.class);
     }
 
     @Test
     void signNowRefusesPersonalSigner() {
-        assertThatThrownBy(() -> signingService.signNow(signNow(kaprodi.getUsername(), letterType), "kiosk-api", "10.0.0.9"))
+        assertThatThrownBy(() -> signingService.signNow(signNow(kaprodi.getUsername(), letterType), kioskClient(kaprodi), "10.0.0.9"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("not an institutional signer");
     }
@@ -208,7 +213,7 @@ class SigningServiceTest {
     @Test
     void rejectAndRevoke() {
         Document pending = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), "silincah", "10.0.0.1").document();
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "silincah", "10.0.0.1").document();
         Document rejected = signingService.reject(pending.getId(), kaprodi.getUsername(), "Nama perusahaan salah", "10.0.0.2");
         assertThat(rejected.getStatus()).isEqualTo(DocumentStatus.REJECTED);
         assertThatThrownBy(() -> signingService.revoke(pending.getId(), "x", "silincah", "10.0.0.1"))
@@ -222,9 +227,14 @@ class SigningServiceTest {
         assertThat(signingService.signedPdf(revoked)).isNotEmpty();
     }
 
+    private ApiClient kioskClient(Signer institutional) {
+        return apiClientService.create("kiosk-api-" + UUID.randomUUID().toString().substring(0, 8),
+                Set.of(letterType), Set.of(institutional.getUsername()), "test").client();
+    }
+
     private Document signedSingle() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), "silincah", "10.0.0.1").document();
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "silincah", "10.0.0.1").document();
         return signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2");
     }
 

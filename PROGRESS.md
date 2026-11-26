@@ -79,23 +79,20 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | `TemplateService.java` | NOT STARTED | PDF template + data merge |
 | `WebhookService.java` | NOT STARTED | Callback dispatch, 3 retries, 10s timeout |
 
-### REST API Controllers — NOT STARTED
+### REST API Controllers — PARTIAL
 
-| Endpoint | Method | Controller | Auth | Status |
-|----------|--------|------------|------|--------|
-| `/api/v1/documents` | POST | DocumentController | API key | NOT STARTED |
-| `/api/v1/sign/{docId}` | POST | SigningController | Signer | NOT STARTED |
-| `/api/v1/reject/{docId}` | POST | SigningController | Signer | NOT STARTED |
-| `/api/v1/pending/{signerId}` | GET | DocumentController | Signer | NOT STARTED |
-| `/api/v1/batch/template-sign` | POST | BatchController | Signer | NOT STARTED |
-| `/api/v1/batch/sign` | POST | BatchController | Signer | NOT STARTED |
-| `/api/v1/batch/{batchId}/status` | GET | BatchController | API key | NOT STARTED |
-| `/api/v1/batch/{batchId}/progress` | SSE | BatchController | API key | NOT STARTED |
-| `/api/v1/batch/{batchId}/download` | GET | BatchController | API key | NOT STARTED |
-| `/api/v1/verify` | POST | VerificationController | Public | NOT STARTED |
-| `/api/v1/verify/{docId}` | GET | VerificationController | Public | NOT STARTED |
-| `/api/v1/templates` | POST | TemplateController | Admin | NOT STARTED |
-| `/api/v1/templates` | GET | TemplateController | API key | NOT STARTED |
+Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
+
+| Endpoint | Auth | Status |
+|----------|------|--------|
+| `POST /api/v1/documents` | API key | DONE |
+| `GET /api/v1/documents/{id}` | API key | DONE |
+| `GET /api/v1/documents/{id}/signed.pdf` | API key | DONE |
+| `POST /api/v1/documents/{id}/revoke` | API key | DONE |
+| `POST /api/v1/documents/sign-now` | API key | DONE |
+| `POST /api/v1/batches`, `GET /api/v1/batches/{id}` | API key | NOT STARTED |
+| `POST /api/v1/verify`, `GET /api/v1/verify/{token}` | Public, verify host | NOT STARTED |
+| Sign / reject | Portal (session + TOTP), not API | Service done; portal NOT STARTED |
 
 ### Web Controllers (Thymeleaf) — NOT STARTED
 
@@ -145,7 +142,7 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | `verification/PdfVerificationTest.java` | NOT STARTED | Upload signed PDF → validate |
 | `verification/QrVerificationTest.java` | NOT STARTED | QR URL → verification result |
 | `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
-| `api/DocumentApiTest.java` | NOT STARTED | REST API contract tests |
+| `api/DocumentApiTest.java` | DONE | Contract, auth, scope, idempotency, sign-now, revoke, host routing |
 | `api/TemplateApiTest.java` | NOT STARTED | Template CRUD |
 
 ### Deployment — NOT STARTED
@@ -181,20 +178,20 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 |------|--------|-------|
 | Random verification token for QR + public verify | PARTIAL | Token stored and encoded in QR; public endpoint/page not built |
 | Verify page shows document content + original PDF | NOT STARTED | |
-| Document revocation (`REVOKED`, reason, timestamp, API, audit) | PARTIAL | Schema, service, audit, event done; API pending |
-| Institutional signer + unattended signing API | PARTIAL | Service with allow-list and audit done; API pending |
+| Document revocation (`REVOKED`, reason, timestamp, API, audit) | PARTIAL | Done except the verify page display and admin page |
+| Institutional signer + unattended signing API | DONE | Admin page for creating institutional signers pending |
 | TOTP second factor on sign action | NOT STARTED | |
 | Signer onboarding: identity-check record, consent statement, term of office | NOT STARTED | Procedure in `docs/manual/01-admin.md` |
 | Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | DONE | Type immutable via trigger |
 | Required config, no defaults (`TawqiProperties`, `application.yml`) | DONE | Validated record; startup fails naming the property |
 | Institution identity in config (name, code, certificate O=) | DONE | Certificates via `sign-verbatim` with Tawqi-built subject |
-| Host-based routing: verify host serves only public verification | NOT STARTED | |
+| Host-based routing: verify host serves only public verification | DONE | `HostRoutingFilter`; unknown host 421 + log |
 | `init-pki.sh` per institution (issuing CA, Transit path, policy, AppRole) | DONE | `institution.sh`; isolation tested |
 | Offline root CA: generate outside production Vault, import intermediates only | DONE | `root-ca.sh` against the offline Vault |
-| API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | NOT STARTED | Supersedes CLAUDE.md endpoint table |
-| `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | NOT STARTED | |
+| API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | DONE | Placement per signer; deviations listed in the guide |
+| `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | DONE | |
 | HMAC-signed webhooks, per-application secret; failed deliveries on admin page | NOT STARTED | |
-| API key scope: document types, signers or institutional key | NOT STARTED | |
+| API key scope: document types, signers or institutional key | DONE | `api_clients`; key stored as SHA-256; webhook secret encrypted by Transit. Admin page pending |
 
 ## Next Implementation Phase
 

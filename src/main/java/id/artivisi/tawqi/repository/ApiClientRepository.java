@@ -1,0 +1,11 @@
+package id.artivisi.tawqi.repository;
+
+import id.artivisi.tawqi.domain.ApiClient;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface ApiClientRepository extends JpaRepository<ApiClient, UUID> {
+
+    Optional<ApiClient> findByKeyHash(String keyHash);
+}
