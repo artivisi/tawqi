@@ -1,0 +1,199 @@
+package id.artivisi.tawqi.demo;
+
+import id.artivisi.tawqi.config.TawqiProperties;
+import id.artivisi.tawqi.domain.ApiClient;
+import id.artivisi.tawqi.domain.Document;
+import id.artivisi.tawqi.domain.DocumentType;
+import id.artivisi.tawqi.domain.SignaturePlacement;
+import id.artivisi.tawqi.domain.Signer;
+import id.artivisi.tawqi.domain.SignerType;
+import id.artivisi.tawqi.repository.DocumentTypeRepository;
+import id.artivisi.tawqi.service.ApiClientService;
+import id.artivisi.tawqi.service.Commands;
+import id.artivisi.tawqi.service.SignerService;
+import id.artivisi.tawqi.service.SigningService;
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.boot.ApplicationArguments;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.context.properties.bind.Binder;
+import org.springframework.boot.env.YamlPropertySourceLoader;
+import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.PropertySource;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
+import org.springframework.stereotype.Component;
+
+/**
+ * Loads a demo seed pack into an empty installation (profile {@code demo}). Everything goes
+ * through the same services as the API and portal, so keys, certificates and signatures are real.
+ * Refuses a database that already has document types. API keys and webhook secrets are written
+ * once to {@code tawqi.demo.credentials-file} and never logged.
+ *
+ * <pre>./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo \
+ *   -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"</pre>
+ */
+@Component
+@Profile("demo")
+@EnableConfigurationProperties(DemoProperties.class)
+public class DemoSeeder implements ApplicationRunner {
+
+    private static final Logger log = LoggerFactory.getLogger(DemoSeeder.class);
+    private static final String ACTOR = "demo-seed";
+    private static final String IP = "127.0.0.1";
+
+    private final DemoProperties demo;
+    private final TawqiProperties properties;
+    private final DocumentTypeRepository documentTypeRepository;
+    private final SignerService signerService;
+    private final ApiClientService apiClientService;
+    private final SigningService signingService;
+
+    public DemoSeeder(DemoProperties demo, TawqiProperties properties, DocumentTypeRepository documentTypeRepository,
+                      SignerService signerService, ApiClientService apiClientService,
+                      SigningService signingService) {
+        this.demo = demo;
+        this.properties = properties;
+        this.documentTypeRepository = documentTypeRepository;
+        this.signerService = signerService;
+        this.apiClientService = apiClientService;
+        this.signingService = signingService;
+    }
+
+    @Override
+    public void run(ApplicationArguments args) {
+        if (documentTypeRepository.count() > 0) {
+            throw new IllegalStateException("Demo seed refused: the database already has document types. "
+                    + "Seed only an empty installation.");
+        }
+        DemoSeed seed = load(demo.pack());
+        Path credentials = Path.of(demo.credentialsFile());
+        if (Files.exists(credentials)) {
+            throw new IllegalStateException("Demo seed refused: credentials file exists: " + credentials);
+        }
+
+        for (DemoSeed.DocumentTypeSeed t : seed.documentTypes()) {
+            documentTypeRepository.save(new DocumentType(t.code(), t.name(), ACTOR));
+        }
+        for (DemoSeed.SignerSeed s : seed.signers()) {
+            Signer signer = signerService.create(toSigner(s), new HashSet<>(s.documentTypes()), ACTOR);
+            signerService.issueCertificate(signer, ACTOR);
+        }
+        Map<String, ApiClient> clients = new HashMap<>();
+        List<String> credentialLines = new ArrayList<>();
+        for (DemoSeed.ApiClientSeed c : seed.apiClients()) {
+            var issued = apiClientService.create(c.name(), new HashSet<>(c.documentTypes()),
+                    new HashSet<>(c.signers()), ACTOR);
+            clients.put(c.name(), issued.client());
+            credentialLines.add(c.name() + ".api-key=" + issued.apiKey());
+            credentialLines.add(c.name() + ".webhook-secret=" + issued.webhookSecret());
+        }
+        for (DemoSeed.DocumentSeed d : seed.documents()) {
+            ApiClient client = clients.get(d.client());
+            if (client == null) {
+                throw new IllegalStateException("Document " + d.externalReference() + " names unknown client " + d.client());
+            }
+            Document doc = d.institutionalKey() != null ? signNow(d, client) : submitAndDrive(d, client);
+            log.info("Demo document {} {} {}", doc.getDocumentCode(), doc.getStatus(), d.externalReference());
+        }
+        writeCredentials(credentials, credentialLines);
+        log.info("Demo seed '{}' loaded: {} document types, {} signers, {} API clients, {} documents. "
+                        + "Credentials written to {}", demo.pack(), seed.documentTypes().size(), seed.signers().size(),
+                seed.apiClients().size(), seed.documents().size(), credentials.toAbsolutePath());
+    }
+
+    private Document signNow(DemoSeed.DocumentSeed d, ApiClient client) {
+        byte[] pdf = DemoLetterRenderer.render(properties.institution().name(), d);
+        var cmd = new Commands.SignNow(d.externalReference(), d.documentType(), d.title(), subject(d),
+                d.issueDate(), d.institutionalKey(),
+                new Commands.RequestedBy(d.requestedBy().user(), d.requestedBy().unit()),
+                DemoLetterRenderer.BOX_1, d.externalReference() + ".pdf", pdf);
+        Document doc = signingService.signNow(cmd, client, IP).document();
+        if (d.outcome() == DemoSeed.Outcome.REVOKED) {
+            return signingService.revoke(doc.getId(), d.reason(), client.getName(), IP);
+        }
+        return doc;
+    }
+
+    private Document submitAndDrive(DemoSeed.DocumentSeed d, ApiClient client) {
+        List<SignaturePlacement> boxes = List.of(DemoLetterRenderer.BOX_1, DemoLetterRenderer.BOX_2);
+        if (d.signers().size() > boxes.size()) {
+            throw new IllegalStateException(d.externalReference() + ": demo letters reserve " + boxes.size() + " boxes");
+        }
+        List<Commands.SignerAssignment> assignments = new ArrayList<>();
+        for (int i = 0; i < d.signers().size(); i++) {
+            assignments.add(new Commands.SignerAssignment(d.signers().get(i), boxes.get(i)));
+        }
+        byte[] pdf = DemoLetterRenderer.render(properties.institution().name(), d);
+        // No callback URL: demo documents would only produce failed webhook deliveries.
+        var cmd = new Commands.Submit(d.externalReference(), d.documentType(), d.title(), subject(d), d.issueDate(),
+                assignments, d.workflow(), null, d.externalReference() + ".pdf", pdf);
+        Document doc = signingService.submit(cmd, client, client.getName(), IP).document();
+
+        return switch (d.outcome()) {
+            case PENDING -> doc;
+            case PARTIALLY_SIGNED -> signingService.sign(doc.getId(), d.signers().getFirst(), IP);
+            case SIGNED -> signAll(doc, d);
+            case REJECTED -> signingService.reject(doc.getId(), d.signers().getFirst(), d.reason(), IP);
+            case REVOKED -> signingService.revoke(signAll(doc, d).getId(), d.reason(), client.getName(), IP);
+        };
+    }
+
+    private Document signAll(Document doc, DemoSeed.DocumentSeed d) {
+        Document current = doc;
+        for (String signer : d.signers()) {
+            current = signingService.sign(doc.getId(), signer, IP);
+        }
+        return current;
+    }
+
+    private static Commands.Subject subject(DemoSeed.DocumentSeed d) {
+        return new Commands.Subject(d.subject().name(), d.subject().identifier(), d.subject().identifierLabel());
+    }
+
+    private static Signer toSigner(DemoSeed.SignerSeed s) {
+        return s.type() == SignerType.PERSONAL
+                ? Signer.personal(s.username(), s.displayName(), s.email(), s.position(), s.appointmentSkNumber(),
+                        s.appointmentSkDate(), s.termStart(), s.termEnd(), ACTOR)
+                : Signer.institutional(s.username(), s.displayName(), s.unitName(), s.authorisingSkNumber(),
+                        s.authorisingSkDate(), s.accountablePosition(), ACTOR);
+    }
+
+    static DemoSeed load(String pack) {
+        ClassPathResource resource = new ClassPathResource("demo/" + pack + "/seed.yml");
+        if (!resource.exists()) {
+            throw new IllegalStateException("Demo seed pack not found: classpath:demo/" + pack + "/seed.yml");
+        }
+        try {
+            List<PropertySource<?>> sources = new YamlPropertySourceLoader().load("demo-seed", resource);
+            return new Binder(ConfigurationPropertySources.from(sources))
+                    .bind("seed", DemoSeed.class)
+                    .orElseThrow(() -> new IllegalStateException("Seed pack " + pack + " has no 'seed' root"));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to read seed pack " + pack, e);
+        }
+    }
+
+    private static void writeCredentials(Path file, List<String> lines) {
+        try {
+            if (file.getParent() != null) {
+                Files.createDirectories(file.getParent());
+            }
+            Files.write(file, lines, StandardCharsets.UTF_8, StandardOpenOption.CREATE_NEW);
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to write demo credentials to " + file, e);
+        }
+    }
+}

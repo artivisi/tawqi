@@ -24,6 +24,17 @@ Requires Java 25 and Docker (tests start PostgreSQL, Vault, ZAP and an HTTPS web
 ./mvnw verify          # tests, JaCoCo coverage, SpotBugs + FindSecBugs
 ```
 
+## Demo data
+
+A seed pack (`src/main/resources/demo/<pack>/seed.yml`) loads document types, personal and institutional signers with real Transit keys and certificates, API clients, and letters in every status into an **empty** installation, through the same services as the API:
+
+```bash
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo \
+  -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"
+```
+
+API keys and webhook secrets are written once to the credentials file (refused if it exists). `DemoSeedTest` keeps the pack loadable.
+
 ## Quality and security checks
 
 | Check | Where |
