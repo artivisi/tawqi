@@ -1,3 +1,4 @@
+# Local development installation. Bootstrap Vault with docker/vault/dev-init.sh.
 spring:
   datasource:
     url: jdbc:postgresql://localhost:5432/tawqi
@@ -15,5 +16,19 @@ logging:
     org.springframework.vault: DEBUG
 
 tawqi:
+  institution:
+    name: STMIK Tazkia (dev)
+    code: dev
+  hosts:
+    sign: sign.localhost
+    verify: verify.localhost
+    verify-base-url: http://verify.localhost:8080/d/
   storage:
     path: ./data/documents
+  vault:
+    pki-mount: pki-dev
+    transit-mount: transit-dev
+    transit-key-prefix: signer-
+    webhook-secret-key: webhook-secrets
+  signing:
+    document-code-prefix: DEV

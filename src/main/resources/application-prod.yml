@@ -1,3 +1,5 @@
+# Production installation. Every value comes from the environment; an unset
+# variable fails startup with "Could not resolve placeholder".
 spring:
   datasource:
     url: ${DB_URL}
@@ -12,5 +14,19 @@ spring:
         secret-id: ${VAULT_SECRET_ID}
 
 tawqi:
+  institution:
+    name: ${TAWQI_INSTITUTION_NAME}
+    code: ${TAWQI_INSTITUTION_CODE}
+  hosts:
+    sign: ${TAWQI_SIGN_HOST}
+    verify: ${TAWQI_VERIFY_HOST}
+    verify-base-url: ${TAWQI_VERIFY_BASE_URL}
   storage:
-    path: /var/lib/tawqi/documents
+    path: ${TAWQI_STORAGE_PATH}
+  vault:
+    pki-mount: ${TAWQI_VAULT_PKI_MOUNT}
+    transit-mount: ${TAWQI_VAULT_TRANSIT_MOUNT}
+    transit-key-prefix: ${TAWQI_VAULT_TRANSIT_KEY_PREFIX}
+    webhook-secret-key: ${TAWQI_VAULT_WEBHOOK_SECRET_KEY}
+  signing:
+    document-code-prefix: ${TAWQI_DOCUMENT_CODE_PREFIX}

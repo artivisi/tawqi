@@ -1,3 +1,7 @@
+# Settings shared by every installation. Installation-specific settings
+# (tawqi.institution, tawqi.hosts, tawqi.storage, tawqi.vault, tawqi.signing,
+# datasource, Vault connection) have no value here and must be provided per
+# installation; startup fails naming any that is missing (docs/deployment.md).
 spring:
   application:
     name: tawqi
@@ -10,18 +14,12 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      max-file-size: 20MB
+      max-request-size: 25MB
 
 tawqi:
-  storage:
-    type: local
-  vault:
-    pki-mount: pki-campus
-    transit-mount: transit
-    transit-key-prefix: signer-
-  signing:
-    batch-pool-size: 4
-    qr-base-url: https://verify.example.ac.id/doc/
-    document-id-prefix: TQ
   webhook:
     timeout-seconds: 10
     retry-count: 3

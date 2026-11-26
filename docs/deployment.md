@@ -49,7 +49,7 @@ Not used:
 
 - Integrated Raft storage; Raft snapshots in the backup set.
 - Shamir unseal, 3 of 5 key shares held by named staff, with a written unseal procedure. After any restart Vault is sealed and signing fails until it is unsealed; this is intended, and the sealed state raises an alert.
-- **Offline root CA.** The root CA is generated outside the production Vault (an offline machine or an offline Vault), signs each institution's intermediate, and is then stored offline. Only the intermediates are imported into the production Vault. Current gap: `init-pki.sh` generates the root inside Vault with `generate/internal`, so the root key can never be taken offline.
+- **Offline root CA.** The root CA is generated outside the production Vault (an offline machine or an offline Vault), signs each institution's intermediate, and is then stored offline. Only the intermediates are imported into the production Vault (`docker/vault/root-ca.sh`, run against the offline Vault).
 
 ## Hostnames
 
@@ -74,27 +74,33 @@ Every installation-specific value is required. The application refuses to start,
 
 | Property | Example (STMIK) |
 |---|---|
-| Institution name | `STMIK Tazkia` |
-| Institution code | `stmik` |
-| Sign hostname | `sign.stmik.tazkia.ac.id` |
-| Verify hostname and QR base URL | `https://verify.stmik.tazkia.ac.id/d/` |
-| Document code prefix | `STMIK` |
-| PKI issuing mount | `pki-stmik` |
-| Transit mount and key prefix | `transit-stmik`, `signer-` |
-| Storage path | `/var/lib/tawqi/stmik` |
+| `tawqi.institution.name` (O= in certificates) | `STMIK Tazkia` |
+| `tawqi.institution.code` | `stmik` |
+| `tawqi.hosts.sign` | `sign.stmik.tazkia.ac.id` |
+| `tawqi.hosts.verify` | `verify.stmik.tazkia.ac.id` |
+| `tawqi.hosts.verify-base-url` (QR prefix, must be on the verify host) | `https://verify.stmik.tazkia.ac.id/d/` |
+| `tawqi.signing.document-code-prefix` | `STMIK` |
+| `tawqi.vault.pki-mount` | `pki-stmik` |
+| `tawqi.vault.transit-mount`, `transit-key-prefix` | `transit-stmik`, `signer-` |
+| `tawqi.vault.webhook-secret-key` | `webhook-secrets` |
+| `tawqi.storage.path` | `/var/lib/tawqi/stmik` |
 | Database URL and credentials | `tawqi_stmik` |
 | Vault AppRole | `tawqi-stmik` |
 
-Current gap: `TawqiProperties` and `application.yml` carry defaults for `storage.path`, `storage.type`, `vault.pki-mount`, `vault.transit-mount`, `vault.transit-key-prefix`, and `signing.qr-base-url` (`https://verify.example.ac.id/doc/`). Remove them.
+`application-prod.yml` reads each from an environment variable (`TAWQI_INSTITUTION_NAME`, `TAWQI_SIGN_HOST`, …) with no fallback. `tawqi.webhook.timeout-seconds` and `retry-count` are the same for every installation and are set in `application.yml`.
 
 ## Vault bootstrap
 
-`docker/vault/init-pki.sh` currently creates one root CA, one intermediate (`pki-campus`), and one Transit key. Split it:
+Scripts in `docker/vault/`:
 
-1. Once per Vault cluster: the root CA. Keep it offline after it signs the intermediates.
-2. Once per institution, with the institution code as an argument: issuing CA mount signed by the root, signer role with O = institution name, Transit mount, a policy limited to that institution's mounts, and an AppRole bound to that policy.
+1. Once per cluster, on the **offline** Vault: `root-ca.sh init "<root CN>"`. The root key never enters the production cluster.
+2. Per institution, on the production cluster: `institution.sh csr <code> "<name>" <file.csr>`.
+3. On the offline Vault: `root-ca.sh sign <file.csr> <file.pem>`.
+4. On the production cluster: `institution.sh import <code> "<name>" <file.pem> <verify-host>`. Creates the issuing CA `pki-<code>` (O = institution name, CRL distribution point `https://<verify-host>/crl`), the `signer-cert` role, Transit mount `transit-<code>` with key `webhook-secrets`, policy `tawqi-<code>` limited to those two mounts, and AppRole `tawqi-<code>`.
 
-The AppRole of one installation must not be able to read or use the other's mounts.
+Signer certificates are issued through `sign-verbatim`: Tawqi builds the CSR with the subject from `docs/signer-types.md` (CN, title, OU, O) and the Transit key's public key; the role fixes TTL and key usage (digitalSignature, nonRepudiation).
+
+`dev-init.sh <code> "<name>" <verify-host>` runs all four steps against one Vault, for development and the test suite only. The tests authenticate with the resulting AppRole and check that it cannot use another institution's mounts.
 
 ## Onboarding
 

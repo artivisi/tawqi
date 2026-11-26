@@ -61,13 +61,11 @@ class SigningFlowTest {
         signer = signerRepository.save(signer);
 
         // 2. Create transit key in Vault
-        String keyName = "test-" + System.currentTimeMillis();
-        vaultPkiService.createTransitKey(keyName);
-        String fullKeyName = "signer-" + keyName;
+        String fullKeyName = vaultPkiService.createTransitKey("test-" + System.currentTimeMillis());
 
         // 3. Issue certificate via Vault PKI using the Transit key's public key
         CertificateInfo certInfo = vaultPkiService.issueCertificateForTransitKey(
-                signer.getUsername() + ".tawqi.local", fullKeyName);
+                new org.bouncycastle.asn1.x500.X500Name("CN=Test Signer,O=Institut Uji"), fullKeyName);
 
         // 4. Save SignerCertificate with PEM
         SignerCertificate signerCert = new SignerCertificate();

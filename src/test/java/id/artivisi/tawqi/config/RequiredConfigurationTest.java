@@ -1,0 +1,102 @@
+package id.artivisi.tawqi.config;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import java.util.ArrayList;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.boot.validation.autoconfigure.ValidationAutoConfiguration;
+import org.springframework.boot.autoconfigure.AutoConfigurations;
+import org.springframework.context.annotation.Configuration;
+
+/**
+ * Binding of {@link TawqiProperties} only; no infrastructure involved.
+ * docs/deployment.md: every installation-specific property is required.
+ */
+class RequiredConfigurationTest {
+
+    private static final List<String> COMPLETE = List.of(
+            "tawqi.institution.name=STMIK Tazkia",
+            "tawqi.institution.code=stmik",
+            "tawqi.hosts.sign=sign.stmik.tazkia.ac.id",
+            "tawqi.hosts.verify=verify.stmik.tazkia.ac.id",
+            "tawqi.hosts.verify-base-url=https://verify.stmik.tazkia.ac.id/d/",
+            "tawqi.storage.path=/var/lib/tawqi/stmik",
+            "tawqi.vault.pki-mount=pki-stmik",
+            "tawqi.vault.transit-mount=transit-stmik",
+            "tawqi.vault.transit-key-prefix=signer-",
+            "tawqi.vault.webhook-secret-key=webhook-secrets",
+            "tawqi.signing.document-code-prefix=STMIK",
+            "tawqi.webhook.timeout-seconds=10",
+            "tawqi.webhook.retry-count=3");
+
+    @Configuration
+    @EnableConfigurationProperties(TawqiProperties.class)
+    static class PropertiesOnly {
+    }
+
+    private final ApplicationContextRunner runner = new ApplicationContextRunner()
+            .withConfiguration(AutoConfigurations.of(ValidationAutoConfiguration.class))
+            .withUserConfiguration(PropertiesOnly.class);
+
+    @Test
+    void completeConfigurationBinds() {
+        runner.withPropertyValues(COMPLETE.toArray(String[]::new)).run(ctx -> {
+            assertThat(ctx).hasNotFailed();
+            assertThat(ctx.getBean(TawqiProperties.class).institution().name()).isEqualTo("STMIK Tazkia");
+        });
+    }
+
+    @Test
+    void everyPropertyIsRequired() {
+        for (String entry : COMPLETE) {
+            String key = entry.substring(0, entry.indexOf('='));
+            List<String> without = new ArrayList<>(COMPLETE);
+            without.remove(entry);
+            runner.withPropertyValues(without.toArray(String[]::new)).run(ctx -> {
+                assertThat(ctx).as("startup without " + key).hasFailed();
+                // Names the leaf property, or its group when the whole group is absent.
+                String parent = key.split("\\.")[1];
+                assertThat(rootMessage(ctx.getStartupFailure())).as(key)
+                        .containsAnyOf("field '" + parent + "." + lastSegment(key) + "'", "field '" + parent + "'");
+            });
+        }
+    }
+
+    @Test
+    void verifyBaseUrlMustPointToVerifyHost() {
+        List<String> props = new ArrayList<>(COMPLETE);
+        props.replaceAll(p -> p.startsWith("tawqi.hosts.verify-base-url=")
+                ? "tawqi.hosts.verify-base-url=https://verify.example.ac.id/d/" : p);
+        runner.withPropertyValues(props.toArray(String[]::new)).run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(rootMessage(ctx.getStartupFailure())).contains("must point to tawqi.hosts.verify");
+        });
+    }
+
+    private static String lastSegment(String key) {
+        // Binding errors report the Java property name: verify-base-url -> verifyBaseUrl
+        String seg = key.substring(key.lastIndexOf('.') + 1);
+        StringBuilder out = new StringBuilder();
+        boolean upper = false;
+        for (char c : seg.toCharArray()) {
+            if (c == '-') {
+                upper = true;
+            } else {
+                out.append(upper ? Character.toUpperCase(c) : c);
+                upper = false;
+            }
+        }
+        return out.toString();
+    }
+
+    private static String rootMessage(Throwable t) {
+        StringBuilder sb = new StringBuilder();
+        for (Throwable c = t; c != null; c = c.getCause()) {
+            sb.append(c.getMessage()).append('\n');
+        }
+        return sb.toString();
+    }
+}

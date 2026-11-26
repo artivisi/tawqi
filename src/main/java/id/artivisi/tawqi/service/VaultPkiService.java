@@ -29,6 +29,9 @@ public class VaultPkiService {
 
     private static final Logger log = LoggerFactory.getLogger(VaultPkiService.class);
 
+    private static final String PKI_ROLE = "signer-cert";
+    private static final String CERTIFICATE_TTL = "8760h";
+
     private final VaultTemplate vaultTemplate;
     private final TawqiProperties properties;
 
@@ -37,76 +40,54 @@ public class VaultPkiService {
         this.properties = properties;
     }
 
-    public CertificateInfo issueCertificate(String commonName) {
-        String path = properties.getVault().getPkiMount() + "/issue/signer-cert";
-        VaultResponse response = vaultTemplate.write(path, Map.of(
-                "common_name", commonName,
-                "ttl", "8760h"));
-
-        if (response == null || response.getData() == null) {
-            throw new IllegalStateException("Vault returned empty response for certificate issuance");
-        }
-
-        Map<String, Object> data = response.getData();
-        String certificatePem = (String) data.get("certificate");
-        String serialNumber = (String) data.get("serial_number");
-        String issuingCa = (String) data.get("issuing_ca");
-
-        Object expirationObj = data.get("expiration");
-        Instant expiresAt = null;
-        if (expirationObj instanceof Number num) {
-            expiresAt = Instant.ofEpochSecond(num.longValue());
-        }
-
-        return new CertificateInfo(certificatePem, serialNumber, issuingCa, expiresAt);
-    }
-
-    public CertificateInfo issueCertificateForTransitKey(String commonName, String transitKeyName) {
+    /**
+     * Issues a certificate for the public key of a Transit key. The CSR is built here and
+     * signed by Transit, then submitted to sign-verbatim so the subject is exactly
+     * {@code subject} (CN, title, OU, O); the PKI role fixes TTL and key usage.
+     */
+    public CertificateInfo issueCertificateForTransitKey(X500Name subject, String transitKeyName) {
         PublicKey publicKey = getTransitPublicKey(transitKeyName);
 
-        // Build CSR using the Transit key's public key, signed via Transit
         ContentSigner csrSigner = new VaultTransitContentSigner(this, transitKeyName);
         PKCS10CertificationRequestBuilder csrBuilder =
-                new JcaPKCS10CertificationRequestBuilder(new X500Name("CN=" + commonName), publicKey);
+                new JcaPKCS10CertificationRequestBuilder(subject, publicKey);
         PKCS10CertificationRequest csr = csrBuilder.build(csrSigner);
 
-        String csrPem = toPem(csr);
-
-        // Submit CSR to PKI for signing
-        String path = properties.getVault().getPkiMount() + "/sign/signer-cert";
+        String path = properties.vault().pkiMount() + "/sign-verbatim/" + PKI_ROLE;
         VaultResponse response = vaultTemplate.write(path, Map.of(
-                "csr", csrPem,
-                "common_name", commonName,
-                "ttl", "8760h"));
+                "csr", toPem(csr),
+                "ttl", CERTIFICATE_TTL,
+                "key_usage", List.of("DigitalSignature", "ContentCommitment"),
+                "ext_key_usage", List.of()));
 
         if (response == null || response.getData() == null) {
-            throw new IllegalStateException("Vault returned empty response for CSR signing");
+            throw new IllegalStateException("Vault returned empty response for CSR signing at " + path);
         }
 
         Map<String, Object> data = response.getData();
-        String certificatePem = (String) data.get("certificate");
-        String serialNumber = (String) data.get("serial_number");
-        String issuingCa = (String) data.get("issuing_ca");
-
-        Object expirationObj = data.get("expiration");
-        Instant expiresAt = null;
-        if (expirationObj instanceof Number num) {
-            expiresAt = Instant.ofEpochSecond(num.longValue());
+        Object expiration = data.get("expiration");
+        if (!(expiration instanceof Number num)) {
+            throw new IllegalStateException("Vault response has no expiration for certificate at " + path);
         }
-
-        return new CertificateInfo(certificatePem, serialNumber, issuingCa, expiresAt);
+        return new CertificateInfo(
+                (String) data.get("certificate"),
+                (String) data.get("serial_number"),
+                (String) data.get("issuing_ca"),
+                Instant.ofEpochSecond(num.longValue()));
     }
 
-    public void createTransitKey(String keyName) {
-        String fullKeyName = properties.getVault().getTransitKeyPrefix() + keyName;
-        String path = properties.getVault().getTransitMount() + "/keys/" + fullKeyName;
+    /** Creates a non-exportable RSA Transit key and returns its full name (prefix + suffix). */
+    public String createTransitKey(String keySuffix) {
+        String fullKeyName = properties.vault().transitKeyPrefix() + keySuffix;
+        String path = properties.vault().transitMount() + "/keys/" + fullKeyName;
         vaultTemplate.write(path, Map.of("type", "rsa-2048"));
         log.info("Created transit key: {}", fullKeyName);
+        return fullKeyName;
     }
 
     @SuppressWarnings("unchecked")
     public PublicKey getTransitPublicKey(String transitKeyName) {
-        String path = properties.getVault().getTransitMount() + "/keys/" + transitKeyName;
+        String path = properties.vault().transitMount() + "/keys/" + transitKeyName;
         VaultResponse response = vaultTemplate.read(path);
 
         if (response == null || response.getData() == null) {
@@ -124,7 +105,7 @@ public class VaultPkiService {
     }
 
     public byte[] signHash(String transitKeyName, byte[] sha256Hash) {
-        String path = properties.getVault().getTransitMount() + "/sign/" + transitKeyName;
+        String path = properties.vault().transitMount() + "/sign/" + transitKeyName;
         String base64Hash = Base64.getEncoder().encodeToString(sha256Hash);
 
         VaultResponse response = vaultTemplate.write(path, Map.of(
@@ -144,13 +125,13 @@ public class VaultPkiService {
     }
 
     public void revokeCertificate(String serialNumber) {
-        String path = properties.getVault().getPkiMount() + "/revoke";
+        String path = properties.vault().pkiMount() + "/revoke";
         vaultTemplate.write(path, Map.of("serial_number", serialNumber));
         log.info("Revoked certificate: {}", serialNumber);
     }
 
     public String getCaCertificatePem() {
-        String path = properties.getVault().getPkiMount() + "/ca/pem";
+        String path = properties.vault().pkiMount() + "/ca/pem";
         VaultResponse response = vaultTemplate.read(path);
         if (response == null || response.getData() == null) {
             throw new IllegalStateException("Vault returned empty response for CA certificate");

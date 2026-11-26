@@ -1,9 +1,17 @@
-spring:
-  flyway:
-    enabled: true
-
 tawqi:
+  institution:
+    name: Institut Uji
+    code: test
+  hosts:
+    sign: sign.test.local
+    verify: verify.test.local
+    verify-base-url: https://verify.test.local/d/
   storage:
     path: ${java.io.tmpdir}/tawqi-test-documents
+  vault:
+    pki-mount: pki-test
+    transit-mount: transit-test
+    transit-key-prefix: signer-
+    webhook-secret-key: webhook-secrets
   signing:
-    qr-base-url: https://verify.test.local/doc/
+    document-code-prefix: TQ

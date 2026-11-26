@@ -1,146 +1,77 @@
 package id.artivisi.tawqi.config;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Positive;
+import java.net.URI;
 import org.springframework.boot.context.properties.ConfigurationProperties;
+import org.springframework.validation.annotation.Validated;
 
+/**
+ * Installation configuration. Every property is required; there are no defaults
+ * (docs/deployment.md, "Configuration"). A missing or invalid value fails startup
+ * with the property name in the binding error.
+ */
+@Validated
 @ConfigurationProperties(prefix = "tawqi")
-public class TawqiProperties {
+public record TawqiProperties(
+        @Valid @NotNull Institution institution,
+        @Valid @NotNull Hosts hosts,
+        @Valid @NotNull Storage storage,
+        @Valid @NotNull Vault vault,
+        @Valid @NotNull Signing signing,
+        @Valid @NotNull Webhook webhook) {
 
-    private Storage storage = new Storage();
-    private Vault vault = new Vault();
-    private Signing signing = new Signing();
-    private Webhook webhook = new Webhook();
-
-    public Storage getStorage() {
-        return storage;
+    /** Legal body this installation signs for. {@code name} becomes O= in every certificate. */
+    public record Institution(
+            @NotBlank String name,
+            @NotBlank @Pattern(regexp = "[a-z0-9-]+") String code) {
     }
 
-    public void setStorage(Storage storage) {
-        this.storage = storage;
-    }
+    /**
+     * Host-based routing (docs/deployment.md, "Hostnames"). Hostnames without port.
+     * {@code verifyBaseUrl} is the prefix printed in QR codes; the verification token is appended.
+     */
+    public record Hosts(
+            @NotBlank String sign,
+            @NotBlank String verify,
+            @NotBlank @Pattern(regexp = "https?://.+/") String verifyBaseUrl) {
 
-    public Vault getVault() {
-        return vault;
-    }
-
-    public void setVault(Vault vault) {
-        this.vault = vault;
-    }
-
-    public Signing getSigning() {
-        return signing;
-    }
-
-    public void setSigning(Signing signing) {
-        this.signing = signing;
-    }
-
-    public Webhook getWebhook() {
-        return webhook;
-    }
-
-    public void setWebhook(Webhook webhook) {
-        this.webhook = webhook;
-    }
-
-    public static class Storage {
-        private String path = "/var/lib/tawqi/documents";
-        private String type = "local";
-
-        public String getPath() {
-            return path;
+        @AssertTrue(message = "must point to tawqi.hosts.verify")
+        public boolean isVerifyBaseUrlOnVerifyHost() {
+            if (verify == null || verifyBaseUrl == null) {
+                return true; // reported by @NotBlank
+            }
+            try {
+                return verify.equalsIgnoreCase(URI.create(verifyBaseUrl).getHost());
+            } catch (IllegalArgumentException e) {
+                return false;
+            }
         }
 
-        public void setPath(String path) {
-            this.path = path;
-        }
-
-        public String getType() {
-            return type;
-        }
-
-        public void setType(String type) {
-            this.type = type;
+        @AssertTrue(message = "sign and verify hostnames must differ")
+        public boolean isSignAndVerifyDistinct() {
+            return sign == null || verify == null || !sign.equalsIgnoreCase(verify);
         }
     }
 
-    public static class Vault {
-        private String pkiMount = "pki-campus";
-        private String transitMount = "transit";
-        private String transitKeyPrefix = "signer-";
-
-        public String getPkiMount() {
-            return pkiMount;
-        }
-
-        public void setPkiMount(String pkiMount) {
-            this.pkiMount = pkiMount;
-        }
-
-        public String getTransitMount() {
-            return transitMount;
-        }
-
-        public void setTransitMount(String transitMount) {
-            this.transitMount = transitMount;
-        }
-
-        public String getTransitKeyPrefix() {
-            return transitKeyPrefix;
-        }
-
-        public void setTransitKeyPrefix(String transitKeyPrefix) {
-            this.transitKeyPrefix = transitKeyPrefix;
-        }
+    public record Storage(@NotBlank String path) {
     }
 
-    public static class Signing {
-        private int batchPoolSize = 4;
-        private String qrBaseUrl;
-        private String documentIdPrefix = "TQ";
-
-        public int getBatchPoolSize() {
-            return batchPoolSize;
-        }
-
-        public void setBatchPoolSize(int batchPoolSize) {
-            this.batchPoolSize = batchPoolSize;
-        }
-
-        public String getQrBaseUrl() {
-            return qrBaseUrl;
-        }
-
-        public void setQrBaseUrl(String qrBaseUrl) {
-            this.qrBaseUrl = qrBaseUrl;
-        }
-
-        public String getDocumentIdPrefix() {
-            return documentIdPrefix;
-        }
-
-        public void setDocumentIdPrefix(String documentIdPrefix) {
-            this.documentIdPrefix = documentIdPrefix;
-        }
+    /** Vault mounts of this installation. Created by docker/vault/institution.sh. */
+    public record Vault(
+            @NotBlank String pkiMount,
+            @NotBlank String transitMount,
+            @NotBlank String transitKeyPrefix,
+            @NotBlank String webhookSecretKey) {
     }
 
-    public static class Webhook {
-        private int timeoutSeconds = 10;
-        private int retryCount = 3;
+    public record Signing(@NotBlank @Pattern(regexp = "[A-Z0-9]+") String documentCodePrefix) {
+    }
 
-        public int getTimeoutSeconds() {
-            return timeoutSeconds;
-        }
-
-        public void setTimeoutSeconds(int timeoutSeconds) {
-            this.timeoutSeconds = timeoutSeconds;
-        }
-
-        public int getRetryCount() {
-            return retryCount;
-        }
-
-        public void setRetryCount(int retryCount) {
-            this.retryCount = retryCount;
-        }
+    public record Webhook(@NotNull @Positive Integer timeoutSeconds, @NotNull @Positive Integer retryCount) {
     }
 }

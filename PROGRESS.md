@@ -28,14 +28,14 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | `.gitignore` | DONE | |
 | `docker/docker-compose.yml` | DONE | PG 17 + Vault OSS |
 | `docker/vault/vault-dev.hcl` | DONE | |
-| `docker/vault/init-pki.sh` | DONE | Root CA, intermediate CA, Transit key, KV v2 |
+| `docker/vault/root-ca.sh`, `institution.sh`, `dev-init.sh` | DONE | Offline root; per-institution issuing CA, Transit, policy, AppRole |
 | `TawqiApplication.java` | DONE | |
 | `SecurityConfig.java` | DONE | Permit-all stub for dev |
-| `application.yml` | DONE | Virtual threads, JPA validate, tawqi.* properties |
+| `application.yml` | DONE | Shared settings only; installation settings required per profile |
 | `application-dev.yml` | DONE | Localhost PG/Vault, debug logging |
 | `application-prod.yml` | DONE | Env var placeholders, APPROLE auth |
 | `V001__initial_schema.sql` | DONE | 8 tables, indexes, constraints, audit columns, sequence |
-| Test infrastructure | DONE | TawqiTestConfig (Testcontainers PG), context-load test |
+| Test infrastructure | DONE | TawqiTestConfig: PG + Vault bootstrapped by `dev-init.sh`, app runs under the institution AppRole |
 
 ### Configuration Classes — DONE
 
@@ -133,7 +133,8 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | Item | Status | Notes |
 |------|--------|-------|
 | `TawqiApplicationTests.java` | DONE | Context-load test |
-| `TawqiTestConfig.java` | DONE | Testcontainers PG (Vault container not yet configured) |
+| `TawqiTestConfig.java` | DONE | PG + Vault via `docker/vault` scripts, AppRole auth |
+| `config/RequiredConfigurationTest.java` | DONE | Every installation property required |
 | `signing/SigningFlowTest.java` | DONE | Submit → sign → verify round trip |
 | `signing/BatchSigningTest.java` | NOT STARTED | Template + CSV → bulk sign → ZIP |
 | `signing/RejectFlowTest.java` | NOT STARTED | Submit → reject → resubmit |
@@ -181,11 +182,11 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | TOTP second factor on sign action | NOT STARTED | |
 | Signer onboarding: identity-check record, consent statement, term of office | NOT STARTED | Procedure in `docs/manual/01-admin.md` |
 | Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | NOT STARTED | `docs/signer-types.md`; needs migration on `signers` |
-| Required config, no defaults (`TawqiProperties`, `application.yml`) | NOT STARTED | Defaults on Vault mounts, storage path, `qr-base-url` |
-| Institution identity in config (name, code, certificate O=) | NOT STARTED | |
+| Required config, no defaults (`TawqiProperties`, `application.yml`) | DONE | Validated record; startup fails naming the property |
+| Institution identity in config (name, code, certificate O=) | DONE | Certificates via `sign-verbatim` with Tawqi-built subject |
 | Host-based routing: verify host serves only public verification | NOT STARTED | |
-| `init-pki.sh` per institution (issuing CA, Transit path, policy, AppRole) | NOT STARTED | |
-| Offline root CA: generate outside production Vault, import intermediates only | NOT STARTED | `init-pki.sh` uses `pki-root/root/generate/internal` |
+| `init-pki.sh` per institution (issuing CA, Transit path, policy, AppRole) | DONE | `institution.sh`; isolation tested |
+| Offline root CA: generate outside production Vault, import intermediates only | DONE | `root-ca.sh` against the offline Vault |
 | API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | NOT STARTED | Supersedes CLAUDE.md endpoint table |
 | `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | NOT STARTED | |
 | HMAC-signed webhooks, per-application secret; failed deliveries on admin page | NOT STARTED | |

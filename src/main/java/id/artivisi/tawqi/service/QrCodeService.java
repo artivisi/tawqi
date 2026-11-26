@@ -33,7 +33,7 @@ public class QrCodeService {
     }
 
     public BufferedImage generateQrCodeImage(String documentCode, int width, int height) {
-        String url = properties.getSigning().getQrBaseUrl() + documentCode;
+        String url = properties.hosts().verifyBaseUrl() + documentCode;
         try {
             BitMatrix matrix = new MultiFormatWriter().encode(url, BarcodeFormat.QR_CODE, width, height);
             return MatrixToImageWriter.toBufferedImage(matrix);

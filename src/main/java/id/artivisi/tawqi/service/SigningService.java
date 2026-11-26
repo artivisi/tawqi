@@ -63,7 +63,7 @@ public class SigningService {
     public String generateDocumentCode() {
         long seq = documentRepository.getNextDocumentCodeSequence();
         int year = LocalDate.now().getYear();
-        return String.format("%s-%d-%05d", properties.getSigning().getDocumentIdPrefix(), year, seq);
+        return String.format("%s-%d-%05d", properties.signing().documentCodePrefix(), year, seq);
     }
 
     @Transactional
@@ -232,7 +232,7 @@ public class SigningService {
 
     private String storeOriginalPdf(String documentCode, byte[] pdfBytes) {
         LocalDate now = LocalDate.now();
-        Path dir = Path.of(properties.getStorage().getPath(),
+        Path dir = Path.of(properties.storage().path(),
                 String.valueOf(now.getYear()),
                 String.format("%02d", now.getMonthValue()),
                 documentCode);
@@ -248,7 +248,7 @@ public class SigningService {
 
     private String storeSignedPdf(String documentCode, byte[] signedPdf) {
         LocalDate now = LocalDate.now();
-        Path dir = Path.of(properties.getStorage().getPath(),
+        Path dir = Path.of(properties.storage().path(),
                 String.valueOf(now.getYear()),
                 String.format("%02d", now.getMonthValue()),
                 documentCode);
