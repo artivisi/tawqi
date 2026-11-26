@@ -7,10 +7,10 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | # | Phase | Status |
 |---|-------|--------|
 | 1 | Maven project scaffold | DONE |
-| 2 | Docker compose (PG + Vault) | DONE |
+| 2 | Docker compose (PG + OpenBao) | DONE |
 | 3 | Spring Boot application + config | DONE |
 | 4 | Database schema (Flyway V001) | DONE |
-| 5 | Vault config (init-pki.sh) | DONE |
+| 5 | OpenBao config (init-pki.sh) | DONE |
 | 6 | PDF signing service | DONE |
 | 7 | REST API | NOT STARTED |
 | 8 | Thymeleaf pages | NOT STARTED |
@@ -26,23 +26,23 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | `pom.xml` | DONE | Boot 4.0.2, Cloud 2025.1.0, all deps |
 | Maven wrapper | DONE | v3.9.9 |
 | `.gitignore` | DONE | |
-| `docker/docker-compose.yml` | DONE | PG 17 + Vault OSS |
+| `docker/docker-compose.yml` | DONE | PG 17 + OpenBao OSS |
 | `docker/vault/vault-dev.hcl` | REMOVED | Dev mode needs no config file; mounting one under /vault/config bound 8200 twice |
-| `docker/vault/root-ca.sh`, `institution.sh`, `dev-init.sh` | DONE | Offline root; per-institution issuing CA, Transit, policy, AppRole |
+| `docker/openbao/root-ca.sh`, `institution.sh`, `dev-init.sh` | DONE | Offline root; per-institution issuing CA, Transit, policy, AppRole |
 | `TawqiApplication.java` | DONE | |
 | `SecurityConfig.java` | DONE | Permit-all stub for dev |
 | `application.yml` | DONE | Shared settings only; installation settings required per profile |
-| `application-dev.yml` | DONE | Localhost PG/Vault, debug logging |
+| `application-dev.yml` | DONE | Localhost PG/OpenBao, debug logging |
 | `application-prod.yml` | DONE | Env var placeholders, APPROLE auth |
 | `V001__initial_schema.sql` | DONE | 8 tables, indexes, constraints, audit columns, sequence |
 | `V003__signer_types_and_document_verification.sql` | DONE | document_types, signer type + check constraints, allow-list, verification fields, REVOKED, per-signer placement |
-| Test infrastructure | DONE | TawqiTestConfig: PG + Vault bootstrapped by `dev-init.sh`, app runs under the institution AppRole |
+| Test infrastructure | DONE | TawqiTestConfig: PG + OpenBao bootstrapped by `dev-init.sh`, app runs under the institution AppRole |
 
 ### Configuration Classes — DONE
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `VaultConfig.java` | DONE | Vault auto-config, lease renewal, PKI/Transit client |
+| OpenBao client | DONE | Spring Cloud Vault auto-config (AppRole, lease renewal); no config class |
 | `WebMvcConfig.java` | DONE | Virtual thread executor for @Async |
 
 ### Domain Entities — DONE
@@ -55,7 +55,7 @@ Tracks planned features from CLAUDE.md against current implementation state.
 | `SigningWorkflow.java` | DONE | SINGLE or SEQUENTIAL |
 | `Signer.java` | DONE | PERSONAL / INSTITUTIONAL with per-type fields, document-type allow-list |
 | `DocumentType.java` | DONE | Code + display name; unit of authorisation |
-| `SignerCertificate.java` | DONE | Link to Vault Transit key |
+| `SignerCertificate.java` | DONE | Link to OpenBao Transit key |
 | `Template.java` | DONE | PDF template with JSONB field mapping |
 | `Batch.java` | DONE | Bulk signing job with counters |
 | `AuditEntry.java` | DONE | Immutable append-only log |
@@ -72,7 +72,7 @@ One Spring Data JPA repository per entity (8 total): DocumentRepository, SignerR
 | `SignerService.java` | DONE | Create signers, issue Transit key + certificate with per-type subject |
 | `StorageService.java` | DONE | Relative paths under `tawqi.storage.path`, no overwrite |
 | `PdfSignerService.java` | DONE | PAdES-B-B incremental signature at the requested placement; QR in first signer's box only; issuing CA in CMS |
-| `VaultPkiService.java` | DONE | Vault PKI: issue certs, Transit signing, CRL |
+| `OpenBaoPkiService.java` | DONE | OpenBao PKI: issue certs, Transit signing, CRL |
 | `QrCodeService.java` | DONE | ZXing QR generation + embedding |
 | `VerificationService.java` | DONE | Every signature: CMS validity, issued by installation CA, last covers whole file. Certificate revocation status not checked yet |
 | `BatchService.java` | NOT STARTED | Bulk signing, @Async + virtual threads |
@@ -134,7 +134,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | Item | Status | Notes |
 |------|--------|-------|
 | `TawqiApplicationTests.java` | DONE | Context-load test |
-| `TawqiTestConfig.java` | DONE | PG + Vault via `docker/vault` scripts, AppRole auth |
+| `TawqiTestConfig.java` | DONE | PG + OpenBao via `docker/openbao` scripts, AppRole auth |
 | `config/RequiredConfigurationTest.java` | DONE | Every installation property required |
 | `signing/SigningServiceTest.java` | DONE | Sequential signing + QR decode, tamper detection, allow-list, idempotency, sign-now + audit, reject, revoke |
 | `signing/BatchSigningTest.java` | NOT STARTED | Template + CSV → bulk sign → ZIP |
@@ -142,7 +142,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `verification/PdfVerificationTest.java` | NOT STARTED | Upload signed PDF → validate |
 | `functional/VerifyFunctionalTest.java` | DONE | Manual 03-verifikasi step by step, screenshots |
 | `verification/VerifyPageTest.java` | DONE | Page per status, PDF, upload, CRL/CA, routing, security headers |
-| `pki/VaultPkiTest.java` | DONE | Issue cert, revoke, CRL check |
+| `pki/OpenBaoPkiTest.java` | DONE | Issue cert, revoke, CRL check |
 | `api/DocumentApiTest.java` | DONE | Contract, auth, scope, idempotency, sign-now, revoke, host routing |
 | `api/TemplateApiTest.java` | NOT STARTED | Template CRUD |
 | `api/WebhookTest.java` | DONE | HTTPS receiver: HMAC, payloads, retries, FAILED |
@@ -155,7 +155,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `.github/workflows/docker-publish.yml`, `release.yml` | DONE | GHCR + Docker Hub with attestation; release requires `docs/releases/<tag>.md`, attaches jar + SBOM |
 | SpotBugs + FindSecBugs in `verify` | DONE | Exclusions justified in `spotbugs-exclude.xml` |
 | `.semgrep/tawqi-invariants.yml` | DONE | No config defaults, no exportable Transit keys, no public lookup by document code, no mocks |
-| `.gitleaks.toml` | DONE | NIK, NPWP, Tawqi API key, Vault tokens |
+| `.gitleaks.toml` | DONE | NIK, NPWP, Tawqi API key, OpenBao tokens |
 | SonarCloud, Codecov | CONFIG DONE | Needs registration on sonarcloud.io / codecov.io and repo secrets |
 | Playwright functional tests (`ui/PlaywrightTestBase`) | DONE | Real sign/verify hosts via Chromium host-resolver rules; debug artifacts on failure |
 | ZAP DAST (`security/VerifyHostDastTest`, `ApiDastTest`) | DONE | ZAP in Testcontainers through real host routing; fails on High/Medium; `.zap/rules.tsv`; reports in `target/security-reports/` |
@@ -166,8 +166,8 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `deploy/ansible/` roles: common (hardening), postgresql, vault, tawqi, nginx, backup | DONE | Syntax-checked and ansible-lint clean; not yet applied to a host |
-| Private `tawqi-deploy` repo, client `tazkia` (univ, stmik) | DONE | Local only; secrets and `vault_version` to fill |
+| `deploy/ansible/` roles: common (hardening), postgresql, openbao, tawqi, nginx, backup | DONE | Applied to the Tazkia host (STMIK installation) |
+| Private `tawqi-deploy` repo, client `tazkia` (univ, stmik) | DONE | Local only; secrets encrypted with Ansible Vault |
 | VPS 139.190.108.170 | BLOCKED | 1 vCPU / 1.9 GB: resize to ≥ 2 vCPU / 4 GB before `site.yml`; hardening can run now |
 | App: SMTP settings, first-admin mechanism | NOT STARTED | Needed by deployment; not in application-prod.yml |
 
@@ -212,7 +212,7 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | Institution identity in config (name, code, certificate O=) | DONE | Certificates via `sign-verbatim` with Tawqi-built subject |
 | Host-based routing: verify host serves only public verification | DONE | `HostRoutingFilter`; unknown host 421 + log |
 | `init-pki.sh` per institution (issuing CA, Transit path, policy, AppRole) | DONE | `institution.sh`; isolation tested |
-| Offline root CA: generate outside production Vault, import intermediates only | DONE | `root-ca.sh` against the offline Vault |
+| Offline root CA: generate outside production OpenBao, import intermediates only | DONE | `root-ca.sh` against the offline OpenBao |
 | API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | DONE | Placement per signer; deviations listed in the guide |
 | `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | DONE | |
 | HMAC-signed webhooks, per-application secret; failed deliveries on admin page | PARTIAL | Delivery done; admin page pending |

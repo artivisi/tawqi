@@ -36,7 +36,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
- * Service-level signing flows against real PostgreSQL and Vault. HTTP contract tests are in
+ * Service-level signing flows against real PostgreSQL and OpenBao. HTTP contract tests are in
  * the api package; these cover the rules that hold regardless of entry point.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)

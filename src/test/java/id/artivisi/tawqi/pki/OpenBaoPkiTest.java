@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import id.artivisi.tawqi.TawqiTestConfig;
 import id.artivisi.tawqi.service.CertificateInfo;
 import id.artivisi.tawqi.service.PdfSignerService;
-import id.artivisi.tawqi.service.VaultPkiService;
+import id.artivisi.tawqi.service.OpenBaoPkiService;
 import java.security.MessageDigest;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
@@ -25,38 +25,38 @@ import org.springframework.vault.core.VaultTemplate;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TawqiTestConfig.class)
 @ActiveProfiles("test")
-class VaultPkiTest {
+class OpenBaoPkiTest {
 
     @Autowired
-    private VaultPkiService vaultPkiService;
+    private OpenBaoPkiService openBaoPkiService;
 
     @Autowired
-    private VaultTemplate vaultTemplate;
+    private VaultTemplate openBaoTemplate;
 
     @Test
     void transitSignatureVerifiesWithTransitPublicKey() throws Exception {
-        String keyName = vaultPkiService.createTransitKey("pki-test-" + UUID.randomUUID());
+        String keyName = openBaoPkiService.createTransitKey("pki-test-" + UUID.randomUUID());
         byte[] data = "test data to sign".getBytes();
         byte[] hash = MessageDigest.getInstance("SHA-256").digest(data);
 
-        byte[] signature = vaultPkiService.signHash(keyName, hash);
+        byte[] signature = openBaoPkiService.signHash(keyName, hash);
 
         Signature verifier = Signature.getInstance("SHA256withRSA");
-        verifier.initVerify(vaultPkiService.getTransitPublicKey(keyName));
+        verifier.initVerify(openBaoPkiService.getTransitPublicKey(keyName));
         verifier.update(data);
         assertTrue(verifier.verify(signature));
     }
 
     @Test
     void certificateCarriesRequestedSubjectAndTransitPublicKey() {
-        String keyName = vaultPkiService.createTransitKey("pki-test-" + UUID.randomUUID());
+        String keyName = openBaoPkiService.createTransitKey("pki-test-" + UUID.randomUUID());
         X500Name subject = new X500Name("CN=Dr. Ahmad Fauzi\\, M.Kom.,T=Ketua Program Studi SI,O=Institut Uji");
 
-        CertificateInfo info = vaultPkiService.issueCertificateForTransitKey(subject, keyName);
+        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subject, keyName);
 
         X509Certificate cert = PdfSignerService.parseCertificatePem(info.certificatePem());
         assertEquals(subject, X500Name.getInstance(cert.getSubjectX500Principal().getEncoded()));
-        assertEquals(vaultPkiService.getTransitPublicKey(keyName), cert.getPublicKey());
+        assertEquals(openBaoPkiService.getTransitPublicKey(keyName), cert.getPublicKey());
         assertTrue(cert.getKeyUsage()[0], "digitalSignature");
         assertTrue(cert.getKeyUsage()[1], "nonRepudiation");
         X509Certificate issuer = PdfSignerService.parseCertificatePem(info.issuingCaPem());
@@ -67,10 +67,10 @@ class VaultPkiTest {
     void approleCannotUseAnotherInstitutionsMounts() {
         String other = TawqiTestConfig.OTHER_INSTITUTION_CODE;
         assertThrows(VaultException.class, () ->
-                vaultTemplate.write("transit-" + other + "/keys/signer-intruder", Map.of("type", "rsa-2048")));
+                openBaoTemplate.write("transit-" + other + "/keys/signer-intruder", Map.of("type", "rsa-2048")));
         assertThrows(VaultException.class, () ->
-                vaultTemplate.write("pki-" + other + "/revoke", Map.of("serial_number", "00")));
+                openBaoTemplate.write("pki-" + other + "/revoke", Map.of("serial_number", "00")));
         assertThrows(VaultException.class, () ->
-                vaultTemplate.write("transit-" + other + "/encrypt/webhook-secrets", Map.of("plaintext", "AA==")));
+                openBaoTemplate.write("transit-" + other + "/encrypt/webhook-secrets", Map.of("plaintext", "AA==")));
     }
 }

@@ -107,8 +107,8 @@
       APT::Periodic::Unattended-Upgrade "1";
 
 - name: Restrict unattended-upgrades to the security pocket, no automatic reboot
-  # PGDG and HashiCorp repositories are deliberately excluded: PostgreSQL major
-  # upgrades and Vault upgrades are operator actions.
+  # PGDG is deliberately excluded and OpenBao is a held .deb: PostgreSQL major
+  # upgrades and OpenBao upgrades are operator actions.
   ansible.builtin.copy:
     dest: /etc/apt/apt.conf.d/52tawqi-unattended-upgrades
     owner: root

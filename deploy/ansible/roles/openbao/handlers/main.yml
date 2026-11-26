@@ -3,8 +3,8 @@
   ansible.builtin.systemd:
     daemon_reload: true
 
-- name: Restart Vault
-  # A restart seals Vault: signing fails until the key holders unseal it.
+- name: Restart OpenBao
+  # A restart seals OpenBao: signing fails until the key holders unseal it.
   ansible.builtin.systemd:
-    name: vault
+    name: openbao
     state: restarted

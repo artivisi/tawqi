@@ -1,4 +1,4 @@
-# Local development installation. Bootstrap Vault with docker/vault/dev-init.sh.
+# Local development installation. Bootstrap OpenBao with docker/openbao/dev-init.sh (README, "Demo data").
 server:
   port: 8080
 
@@ -34,7 +34,7 @@ tawqi:
     verify-base-url: http://verify.localhost:8080/d/
   storage:
     path: ./data/documents
-  vault:
+  openbao:
     pki-mount: pki-dev
     transit-mount: transit-dev
     transit-key-prefix: signer-

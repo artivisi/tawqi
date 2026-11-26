@@ -26,10 +26,10 @@ keywords = ["tq_"]
 tags = ["credential"]
 
 [[rules]]
-id = "vault-unseal-or-root-token"
-description = "Vault token or unseal key assignment"
-regex = '''(?i)(vault[_-]?(token|unseal[_-]?key)|unseal[_-]?key|secret[_-]?id)['":\s=]+[A-Za-z0-9+/._-]{24,}'''
-keywords = ["vault", "unseal", "secret_id", "secret-id"]
+id = "openbao-unseal-or-root-token"
+description = "OpenBao token or unseal key assignment"
+regex = '''(?i)((open)?bao[_-]?(token|unseal[_-]?key)|unseal[_-]?key|secret[_-]?id)['":\s=]+[A-Za-z0-9+/._-]{24,}'''
+keywords = ["bao", "unseal", "secret_id", "secret-id"]
 tags = ["credential"]
 
 [allowlist]

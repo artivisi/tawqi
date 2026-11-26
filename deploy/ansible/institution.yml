@@ -1,0 +1,259 @@
+---
+# Create one institution's PKI and Transit mounts, policy and AppRole in OpenBao, with its
+# issuing CA signed by the offline root CA, and write the installation's secrets file.
+# Once per installation, after openbao-init.yml and before instance.yml.
+#   ./deploy.sh <client> <instance> institution.yml -e local_openssl=/opt/homebrew/opt/openssl@3/bin/openssl
+#
+# Root CA: <client_dir>/secrets/root-ca/ holds root.pem and issued.log (plain) and root.key and
+# passphrase (Ansible Vault; root.key is also AES-encrypted with the passphrase). They are
+# decrypted only into a private temporary directory on this machine for the signing and
+# removed afterwards; issued.log gains one line per issued CA.
+# Output: <client_dir>/secrets/<instance>/tawqi.yml (Ansible Vault) with tawqi_db_password,
+# tawqi_openbao_role_id, tawqi_openbao_secret_id, tawqi_openbao_secret_id_accessor.
+
+- name: Bootstrap one institution in OpenBao
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+    - vars/instance.yml
+  vars:
+    institution_root_ca_dir: "{{ client_dir }}/secrets/root-ca"
+    institution_secrets_file: "{{ client_dir }}/secrets/{{ tawqi_code }}/tawqi.yml"
+    institution_scripts_dir: "{{ playbook_dir }}/../../docker/openbao"
+    institution_root_token: "{{ (lookup('ansible.builtin.file', client_dir ~ '/secrets/openbao-init.json') | from_json).root_token }}"
+    institution_vault_cli: "{{ ansible_playbook_python | dirname }}/ansible-vault"
+
+  pre_tasks:
+    - name: Validate settings
+      ansible.builtin.include_tasks: tasks/require-vars.yml
+      vars:
+        required_vars:
+          - client_dir
+          - tawqi_code
+          - tawqi_institution_name
+          - tawqi_verify_host
+          - local_openssl
+
+    - name: Check the local files
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ institution_secrets_file }}"
+        - "{{ institution_root_ca_dir }}/root.pem"
+        - "{{ institution_root_ca_dir }}/root.key"
+        - "{{ institution_root_ca_dir }}/passphrase"
+        - "{{ institution_root_ca_dir }}/issued.log"
+      delegate_to: localhost
+      become: false
+      register: institution_local
+
+    - name: Fail when the installation already has a secrets file
+      ansible.builtin.fail:
+        msg: "{{ institution_secrets_file }} exists: {{ tawqi_code }} is already bootstrapped."
+      when: institution_local.results[0].stat.exists
+
+    - name: Fail when a root CA file is missing
+      ansible.builtin.fail:
+        msg: "{{ item.item }} not found"
+      loop: "{{ institution_local.results[1:] }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when: not item.stat.exists
+
+    - name: Read OpenBao seal status
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/sys/seal-status"
+      register: institution_seal
+
+    - name: Fail when OpenBao is sealed or uninitialised
+      ansible.builtin.fail:
+        msg: "OpenBao must be initialised and unsealed (openbao-init.yml, openbao-unseal.yml)"
+      when: institution_seal.json.sealed or not institution_seal.json.initialized
+
+  tasks:
+    - name: Bootstrap and collect credentials
+      block:
+        - name: Create a private working directory on the host
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: "tawqi-institution-{{ tawqi_code }}-"
+          register: institution_remote_tmp
+
+        - name: Create a private working directory locally
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: "tawqi-institution-{{ tawqi_code }}-"
+          delegate_to: localhost
+          become: false
+          register: institution_local_tmp
+
+        - name: Upload institution.sh
+          ansible.builtin.copy:
+            src: "{{ institution_scripts_dir }}/institution.sh"
+            dest: "{{ institution_remote_tmp.path }}/institution.sh"
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Create the PKI mount and the issuing CA key; write the CSR
+          ansible.builtin.command:
+            argv:
+              - sh
+              - "{{ institution_remote_tmp.path }}/institution.sh"
+              - csr
+              - "{{ tawqi_code }}"
+              - "{{ tawqi_institution_name }}"
+              - "{{ institution_remote_tmp.path }}/{{ tawqi_code }}.csr"
+          environment:
+            BAO_ADDR: "{{ openbao_addr }}"
+            BAO_TOKEN: "{{ institution_root_token }}"
+          changed_when: true
+
+        - name: Fetch the CSR
+          ansible.builtin.fetch:
+            src: "{{ institution_remote_tmp.path }}/{{ tawqi_code }}.csr"
+            dest: "{{ institution_local_tmp.path }}/{{ tawqi_code }}.csr"
+            flat: true
+
+        - name: Create the local root CA working directory
+          ansible.builtin.file:
+            path: "{{ institution_local_tmp.path }}/root"
+            state: directory
+            mode: "0700"
+          delegate_to: localhost
+          become: false
+
+        - name: Decrypt the root key and passphrase into the local working directory
+          ansible.builtin.command:
+            argv:
+              - "{{ institution_vault_cli }}"
+              - decrypt
+              - --output
+              - "{{ institution_local_tmp.path }}/root/{{ item }}"
+              - "{{ institution_root_ca_dir }}/{{ item }}"
+          loop: [root.key, passphrase]
+          delegate_to: localhost
+          become: false
+          changed_when: false
+          no_log: true
+
+        - name: Copy root.pem and issued.log into the local working directory
+          ansible.builtin.copy:
+            src: "{{ institution_root_ca_dir }}/{{ item }}"
+            dest: "{{ institution_local_tmp.path }}/root/{{ item }}"
+            mode: "0600"
+          loop: [root.pem, issued.log]
+          delegate_to: localhost
+          become: false
+
+        - name: Sign the issuing CA with the root CA
+          ansible.builtin.command:
+            argv:
+              - sh
+              - "{{ institution_scripts_dir }}/root-ca-openssl.sh"
+              - sign
+              - "{{ institution_local_tmp.path }}/root"
+              - "{{ institution_local_tmp.path }}/{{ tawqi_code }}.csr"
+              - "{{ institution_local_tmp.path }}/{{ tawqi_code }}-bundle.pem"
+          environment:
+            OPENSSL: "{{ local_openssl }}"
+          delegate_to: localhost
+          become: false
+          register: institution_signed
+          changed_when: true
+
+        - name: Record the issuance in issued.log
+          ansible.builtin.copy:
+            src: "{{ institution_local_tmp.path }}/root/issued.log"
+            dest: "{{ institution_root_ca_dir }}/issued.log"
+            mode: "0644"
+          delegate_to: localhost
+          become: false
+
+        - name: Upload the signed bundle
+          ansible.builtin.copy:
+            src: "{{ institution_local_tmp.path }}/{{ tawqi_code }}-bundle.pem"
+            dest: "{{ institution_remote_tmp.path }}/{{ tawqi_code }}-bundle.pem"
+            owner: root
+            group: root
+            mode: "0600"
+
+        - name: Import the issuing CA; create Transit, policy and AppRole
+          ansible.builtin.command:
+            argv:
+              - sh
+              - "{{ institution_remote_tmp.path }}/institution.sh"
+              - import
+              - "{{ tawqi_code }}"
+              - "{{ tawqi_institution_name }}"
+              - "{{ institution_remote_tmp.path }}/{{ tawqi_code }}-bundle.pem"
+              - "{{ tawqi_verify_host }}"
+          environment:
+            BAO_ADDR: "{{ openbao_addr }}"
+            BAO_TOKEN: "{{ institution_root_token }}"
+          changed_when: true
+
+        - name: Read the AppRole role id
+          ansible.builtin.uri:
+            url: "{{ openbao_addr }}/v1/auth/approle/role/tawqi-{{ tawqi_code }}/role-id"
+            headers: { X-Vault-Token: "{{ institution_root_token }}" }
+          register: institution_role
+          no_log: true
+
+        - name: Issue an AppRole secret id
+          ansible.builtin.uri:
+            url: "{{ openbao_addr }}/v1/auth/approle/role/tawqi-{{ tawqi_code }}/secret-id"
+            method: POST
+            headers: { X-Vault-Token: "{{ institution_root_token }}" }
+          register: institution_secret
+          no_log: true
+
+        - name: Create the secrets directory
+          ansible.builtin.file:
+            path: "{{ institution_secrets_file | dirname }}"
+            state: directory
+            mode: "0755"
+          delegate_to: localhost
+          become: false
+
+        - name: Store the installation secrets encrypted with Ansible Vault
+          ansible.builtin.command:
+            argv:
+              - "{{ institution_vault_cli }}"
+              - encrypt
+              - --output
+              - "{{ institution_secrets_file }}"
+              - /dev/stdin
+            stdin: |
+              ---
+              # {{ tawqi_institution_name }} ({{ tawqi_code }}): installation secrets, created {{ now(utc=true).strftime('%Y-%m-%d') }} by institution.yml.
+              tawqi_db_password: {{ lookup('ansible.builtin.password', '/dev/null', chars=['hexdigits'], length=48) | lower }}
+              tawqi_openbao_role_id: {{ institution_role.json.data.role_id }}
+              tawqi_openbao_secret_id: {{ institution_secret.json.data.secret_id }}
+              # Accessor of the secret id above: destroys it without knowing it.
+              tawqi_openbao_secret_id_accessor: {{ institution_secret.json.data.secret_id_accessor }}
+            creates: "{{ institution_secrets_file }}"
+          delegate_to: localhost
+          become: false
+          no_log: true
+      always:
+        - name: Remove the host working directory
+          ansible.builtin.file:
+            path: "{{ institution_remote_tmp.path }}"
+            state: absent
+          when: institution_remote_tmp.path is defined
+
+        - name: Remove the local working directory (root key and passphrase)
+          ansible.builtin.file:
+            path: "{{ institution_local_tmp.path }}"
+            state: absent
+          delegate_to: localhost
+          become: false
+          when: institution_local_tmp.path is defined
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: >-
+          {{ tawqi_institution_name }} bootstrapped: {{ institution_signed.stdout }}.
+          Secrets in {{ institution_secrets_file }}; commit it with issued.log, then run instance.yml.

@@ -5,12 +5,12 @@
 #   <code>.dump          pg_dump -Fc of each registered installation
 #   <code>-storage.tar.gz  its signed-PDF storage, archived after the dump, so every
 #                        document row in the dump has its file in the archive
-#   vault.snap           one Raft snapshot, taken last, so every Transit key and
+#   openbao.snap           one Raft snapshot, taken last, so every Transit key and
 #                        certificate referenced by the dumps is in it
 #   SHA256SUMS
 #
-# Vault credentials: AppRole role-id and secret-id in $CONF_DIR/vault-role-id and
-# $CONF_DIR/vault-secret-id (mode 0600, written by the operator; README.md, "Backup").
+# OpenBao credentials: AppRole role-id and secret-id in $CONF_DIR/openbao-role-id and
+# $CONF_DIR/openbao-secret-id (mode 0600, written by the operator; README.md, "Backup").
 set -euo pipefail
 . /etc/tawqi-backup/backup.conf
 
@@ -24,7 +24,7 @@ trap 'fail "backup failed at line $LINENO"' ERR
 shopt -s nullglob
 instances=("$CONF_DIR"/instances.d/*.conf)
 [ -n "${instances[*]}" ] || fail "no installation registered in $CONF_DIR/instances.d"
-for f in vault-role-id vault-secret-id; do
+for f in openbao-role-id openbao-secret-id; do
     [ -s "$CONF_DIR/$f" ] || fail "missing $CONF_DIR/$f"
 done
 
@@ -33,11 +33,11 @@ dest="$BACKUP_ROOT/$ts"
 mkdir -m 0700 "$dest"
 
 # Log in first: a missing or expired credential fails before any dump.
-export VAULT_ADDR
-VAULT_TOKEN=$(printf '{"role_id":"%s","secret_id":"%s"}' \
-    "$(cat "$CONF_DIR/vault-role-id")" "$(cat "$CONF_DIR/vault-secret-id")" \
-    | vault write -field=token auth/approle/login -)
-export VAULT_TOKEN
+export BAO_ADDR
+BAO_TOKEN=$(printf '{"role_id":"%s","secret_id":"%s"}' \
+    "$(cat "$CONF_DIR/openbao-role-id")" "$(cat "$CONF_DIR/openbao-secret-id")" \
+    | bao write -field=token auth/approle/login -)
+export BAO_TOKEN
 
 for conf in "${instances[@]}"; do
     (
@@ -48,9 +48,9 @@ for conf in "${instances[@]}"; do
     )
 done
 
-vault operator raft snapshot save "$dest/vault.snap"
-vault token revoke -self > /dev/null
-unset VAULT_TOKEN
+bao operator raft snapshot save "$dest/openbao.snap"
+bao token revoke -self > /dev/null
+unset BAO_TOKEN
 
 (cd "$dest" && sha256sum -- * > SHA256SUMS)
 

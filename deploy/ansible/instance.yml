@@ -1,6 +1,6 @@
 ---
 # One installation: database and role, Tawqi user/dirs/env/unit, nginx server blocks,
-# backup registration. Requires site.yml and the Vault AppRole of the installation.
+# backup registration. Requires site.yml and the OpenBao AppRole of the installation.
 #   ./deploy.sh <client> <instance> instance.yml
 
 - name: Set up Tawqi installation
@@ -17,12 +17,12 @@
 
     - name: Check that site.yml has been applied
       ansible.builtin.stat:
-        path: "{{ vault_config_dir }}/vault.hcl"
+        path: "{{ openbao_config_dir }}/openbao.hcl"
       register: instance_site_applied
 
     - name: Fail when site.yml has not been applied
       ansible.builtin.fail:
-        msg: "{{ vault_config_dir }}/vault.hcl not found; run site.yml first."
+        msg: "{{ openbao_config_dir }}/openbao.hcl not found; run site.yml first."
       when: not instance_site_applied.stat.exists
 
   tasks:

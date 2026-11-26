@@ -22,7 +22,7 @@ public record TawqiProperties(
         @Valid @NotNull Institution institution,
         @Valid @NotNull Hosts hosts,
         @Valid @NotNull Storage storage,
-        @Valid @NotNull Vault vault,
+        @Valid @NotNull OpenBao openbao,
         @Valid @NotNull Signing signing,
         @Valid @NotNull Webhook webhook) {
 
@@ -66,8 +66,8 @@ public record TawqiProperties(
     public record Storage(@NotBlank String path) {
     }
 
-    /** Vault mounts of this installation. Created by docker/vault/institution.sh. */
-    public record Vault(
+    /** OpenBao mounts of this installation. Created by docker/openbao/institution.sh. */
+    public record OpenBao(
             @NotBlank String pkiMount,
             @NotBlank String transitMount,
             @NotBlank String transitKeyPrefix,

@@ -1,0 +1,145 @@
+---
+# Initialise OpenBao on a new host (after site.yml), once.
+#   ./deploy.sh <client> openbao-init.yml
+#
+# The init output (5 unseal key shares, threshold 3, and the root token) is never written on
+# the host: it is encrypted with Ansible Vault into <client_dir>/secrets/openbao-init.json.
+# Then: unseal, enable the file audit device, and create the backup AppRole whose
+# credentials go to /etc/tawqi-backup (0600) for tawqi-backup.
+
+- name: Initialise OpenBao
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+  vars:
+    openbao_init_file: "{{ client_dir }}/secrets/openbao-init.json"
+
+  pre_tasks:
+    - name: Validate settings
+      ansible.builtin.include_tasks: tasks/require-vars.yml
+      vars:
+        required_vars:
+          - client_dir
+
+    - name: Check for an existing init file
+      ansible.builtin.stat:
+        path: "{{ openbao_init_file }}"
+      delegate_to: localhost
+      become: false
+      register: openbao_init_local
+
+    - name: Fail when the init file exists
+      ansible.builtin.fail:
+        msg: "{{ openbao_init_file }} exists: this host's OpenBao is already initialised."
+      when: openbao_init_local.stat.exists
+
+    - name: Read OpenBao status
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/sys/init"
+      register: openbao_init_status
+
+    - name: Fail when OpenBao is already initialised
+      ansible.builtin.fail:
+        msg: "OpenBao on {{ inventory_hostname }} is initialised but {{ openbao_init_file }} does not exist."
+      when: openbao_init_status.json.initialized
+
+  tasks:
+    - name: Initialise (5 shares, threshold 3)
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/sys/init"
+        method: POST
+        body_format: json
+        body: { secret_shares: 5, secret_threshold: 3 }
+      register: openbao_init
+      no_log: true
+
+    - name: Store the init output encrypted with Ansible Vault
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python | dirname }}/ansible-vault"
+          - encrypt
+          - --output
+          - "{{ openbao_init_file }}"
+          - /dev/stdin
+        stdin: "{{ openbao_init.json | to_nice_json }}"
+        creates: "{{ openbao_init_file }}"
+      delegate_to: localhost
+      become: false
+      no_log: true
+
+    - name: Unseal
+      ansible.builtin.include_tasks: tasks/openbao-unseal.yml
+
+    - name: Enable the file audit device
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/sys/audit/file"
+        method: PUT
+        headers: { X-Vault-Token: "{{ openbao_init.json.root_token }}" }
+        body_format: json
+        body: { type: file, options: { file_path: "{{ openbao_audit_dir }}/audit.log" } }
+        status_code: 204
+      no_log: true
+
+    - name: Enable AppRole auth
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/sys/auth/approle"
+        method: POST
+        headers: { X-Vault-Token: "{{ openbao_init.json.root_token }}" }
+        body_format: json
+        body: { type: approle }
+        status_code: 204
+      no_log: true
+
+    - name: Create the backup policy (Raft snapshot only)
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/sys/policies/acl/tawqi-backup"
+        method: PUT
+        headers: { X-Vault-Token: "{{ openbao_init.json.root_token }}" }
+        body_format: json
+        body: { policy: 'path "sys/storage/raft/snapshot" { capabilities = ["read"] }' }
+        status_code: 204
+      no_log: true
+
+    - name: Create the backup AppRole
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/auth/approle/role/tawqi-backup"
+        method: POST
+        headers: { X-Vault-Token: "{{ openbao_init.json.root_token }}" }
+        body_format: json
+        body: { token_policies: [tawqi-backup], token_ttl: 15m, token_max_ttl: 30m }
+        status_code: 204
+      no_log: true
+
+    - name: Read the backup role id
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/auth/approle/role/tawqi-backup/role-id"
+        headers: { X-Vault-Token: "{{ openbao_init.json.root_token }}" }
+      register: openbao_backup_role
+      no_log: true
+
+    - name: Issue a backup secret id
+      ansible.builtin.uri:
+        url: "{{ openbao_addr }}/v1/auth/approle/role/tawqi-backup/secret-id"
+        method: POST
+        headers: { X-Vault-Token: "{{ openbao_init.json.root_token }}" }
+      register: openbao_backup_secret
+      no_log: true
+
+    - name: Write the backup credentials
+      ansible.builtin.copy:
+        dest: "{{ tawqi_backup_conf_dir }}/{{ item.name }}"
+        content: "{{ item.value }}"
+        owner: root
+        group: root
+        mode: "0600"
+      loop:
+        - { name: openbao-role-id, value: "{{ openbao_backup_role.json.data.role_id }}" }
+        - { name: openbao-secret-id, value: "{{ openbao_backup_secret.json.data.secret_id }}" }
+      no_log: true
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: >-
+          OpenBao initialised and unsealed; init output in {{ openbao_init_file }} (Ansible Vault).
+          Next: institution.yml per installation.

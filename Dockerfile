@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 #
-# Tawqi: one container per institution. PostgreSQL, Vault and the TLS proxy are external.
+# Tawqi: one container per institution. PostgreSQL, OpenBao and the TLS proxy are external.
 # Required environment: see src/main/resources/application-prod.yml (startup fails naming
 # any variable that is missing).
 

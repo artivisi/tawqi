@@ -267,7 +267,7 @@ public class SigningService {
         doc.setApiClient(apiClient);
 
         Instant now = Instant.now();
-        // Sign before the document row is written: a Vault failure leaves no document record.
+        // Sign before the document row is written: a OpenBao failure leaves no document record.
         byte[] signed = signPdf(cmd.pdf(), signer, doc, cmd.placement(), true, now);
         doc.setSigned(storageService.store(doc.getDocumentCode(), "signed-1.pdf", signed), Commands.sha256Hex(signed));
         doc.setStatus(DocumentStatus.SIGNED);

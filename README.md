@@ -5,11 +5,11 @@
 [![Quality Gate Status](https://sonarcloud.io/api/project_badges/measure?project=artivisi_tawqi&metric=alert_status)](https://sonarcloud.io/summary/new_code?id=artivisi_tawqi)
 [![Security Rating](https://sonarcloud.io/api/project_badges/measure?project=artivisi_tawqi&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=artivisi_tawqi)
 
-Self-hosted document signing for institutions: PAdES signatures with keys held in HashiCorp Vault, a public verification page per institution, and a REST API for client applications.
+Self-hosted document signing for institutions: PAdES signatures with keys held in OpenBao, a public verification page per institution, and a REST API for client applications.
 
 | Document | Content |
 |---|---|
-| [docs/deployment.md](docs/deployment.md) | Installation model, hostnames, configuration, Vault bootstrap |
+| [docs/deployment.md](docs/deployment.md) | Installation model, hostnames, configuration, OpenBao bootstrap |
 | [docs/signer-types.md](docs/signer-types.md) | Personal and institutional signers |
 | [docs/legal-and-usage.md](docs/legal-and-usage.md) | UU ITE Art. 11 mapping and product requirements |
 | [docs/developer-guide/](docs/developer-guide/README.md) | REST API contract and client integrations |
@@ -18,7 +18,7 @@ Self-hosted document signing for institutions: PAdES signatures with keys held i
 
 ## Build and test
 
-Requires Java 25 and Docker (tests start PostgreSQL, Vault, ZAP and an HTTPS webhook receiver).
+Requires Java 25 and Docker (tests start PostgreSQL, OpenBao, ZAP and an HTTPS webhook receiver).
 
 ```bash
 ./mvnw verify          # tests, JaCoCo coverage, SpotBugs + FindSecBugs
@@ -30,8 +30,8 @@ A seed pack (`src/main/resources/demo/<pack>/seed.yml`) loads document types, pe
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
-# Once per Vault start (dev Vault is in memory): CA chain, Transit, policy and AppRole for code `dev`
-docker compose -f docker/docker-compose.yml exec vault sh /vault/scripts/dev-init.sh dev "STMIK Tazkia (dev)" verify.localhost
+# Once per OpenBao start (dev mode is in memory): CA chain, Transit, policy and AppRole for code `dev`
+docker compose -f docker/docker-compose.yml exec openbao sh /openbao/scripts/dev-init.sh dev "STMIK Tazkia (dev)" verify.localhost
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo \
   -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"
 ```

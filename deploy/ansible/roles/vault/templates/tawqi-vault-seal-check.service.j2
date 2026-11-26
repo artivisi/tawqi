@@ -1,7 +1,0 @@
-[Unit]
-Description=Check that Vault is unsealed
-After=vault.service
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/tawqi-vault-seal-check

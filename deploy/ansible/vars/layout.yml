@@ -1,17 +1,18 @@
 ---
 # Fixed layout shared by every Tawqi host. These are not installation settings:
-# they follow docs/deployment.md and docker/vault/institution.sh, and changing one
+# they follow docs/deployment.md and docker/openbao/institution.sh, and changing one
 # means changing the scripts or the application at the same time.
 
 postgresql_version: 17
 java_package: openjdk-25-jre-headless
 java_bin: /usr/lib/jvm/java-25-openjdk-amd64/bin/java
 
-vault_addr: http://127.0.0.1:8200
-vault_cluster_addr: http://127.0.0.1:8201
-vault_data_dir: /var/lib/vault
-vault_config_dir: /etc/vault.d
-vault_audit_dir: /var/log/vault
+openbao_addr: http://127.0.0.1:8200
+openbao_cluster_addr: http://127.0.0.1:8201
+openbao_data_dir: /var/lib/openbao
+openbao_config_dir: /etc/openbao
+openbao_audit_dir: /var/log/openbao
+openbao_download_dir: /var/cache/tawqi-openbao
 
 # institution.sh creates transit-<code> with key webhook-secrets and signer keys signer-*.
 tawqi_transit_key_prefix: signer-
@@ -22,7 +23,7 @@ tawqi_backup_root: /var/backups/tawqi
 tawqi_backup_conf_dir: /etc/tawqi-backup
 acme_webroot: /var/www/letsencrypt
 
-# Host sizing (harden.yml has no minimum). PostgreSQL + Vault + nginx + OS take the base;
+# Host sizing (harden.yml has no minimum). PostgreSQL + OpenBao + nginx + OS take the base;
 # each installation adds one JVM (heap + metaspace + native). site.yml needs room for one
 # installation; instance.yml refuses an installation that does not fit beside the existing
 # ones. A "2 GB" VPS reports ~1960 MB MemTotal: one installation fits, two need ~4 GB.

@@ -6,7 +6,7 @@
 #
 # Input (plain, committed): <client_dir>/provision/<instance>/<app>.yml, a `provision` root
 #   with document-types (new ones only; may be empty) and api-clients (exactly one, named <app>).
-# Output (Ansible Vault, committed): <client_dir>/secrets/<instance>/apps/<app>.vault.yml with
+# Output (Ansible Vault, committed): <client_dir>/secrets/<instance>/apps/<app>.yml with
 #   tawqi_base_url, tawqi_api_key, tawqi_webhook_secret. Refuses to run when it exists.
 # The run is one transaction on the server (ProvisionRunner); the key and secret exist in
 # plain text only in a root-owned temporary directory that is removed afterwards.
@@ -19,7 +19,7 @@
     - vars/instance.yml
   vars:
     provision_data_file: "{{ client_dir }}/provision/{{ tawqi_code }}/{{ provision_app }}.yml"
-    provision_output_file: "{{ client_dir }}/secrets/{{ tawqi_code }}/apps/{{ provision_app }}.vault.yml"
+    provision_output_file: "{{ client_dir }}/secrets/{{ tawqi_code }}/apps/{{ provision_app }}.yml"
 
   pre_tasks:
     - name: Validate provision settings

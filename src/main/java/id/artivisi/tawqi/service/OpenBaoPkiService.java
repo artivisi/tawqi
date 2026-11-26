@@ -22,18 +22,18 @@ import org.springframework.vault.core.VaultTemplate;
 import org.springframework.vault.support.VaultResponse;
 
 @Service
-public class VaultPkiService {
+public class OpenBaoPkiService {
 
-    private static final Logger log = LoggerFactory.getLogger(VaultPkiService.class);
+    private static final Logger log = LoggerFactory.getLogger(OpenBaoPkiService.class);
 
     private static final String PKI_ROLE = "signer-cert";
     private static final String CERTIFICATE_TTL = "8760h";
 
-    private final VaultTemplate vaultTemplate;
+    private final VaultTemplate openBaoTemplate;
     private final TawqiProperties properties;
 
-    public VaultPkiService(VaultTemplate vaultTemplate, TawqiProperties properties) {
-        this.vaultTemplate = vaultTemplate;
+    public OpenBaoPkiService(VaultTemplate openBaoTemplate, TawqiProperties properties) {
+        this.openBaoTemplate = openBaoTemplate;
         this.properties = properties;
     }
 
@@ -45,25 +45,28 @@ public class VaultPkiService {
     public CertificateInfo issueCertificateForTransitKey(X500Name subject, String transitKeyName) {
         PublicKey publicKey = getTransitPublicKey(transitKeyName);
 
-        ContentSigner csrSigner = new VaultTransitContentSigner(this, transitKeyName);
+        ContentSigner csrSigner = new OpenBaoTransitContentSigner(this, transitKeyName);
         PKCS10CertificationRequestBuilder csrBuilder =
                 new JcaPKCS10CertificationRequestBuilder(subject, publicKey);
         PKCS10CertificationRequest csr = csrBuilder.build(csrSigner);
 
-        String path = properties.vault().pkiMount() + "/sign-verbatim/" + PKI_ROLE;
-        VaultResponse response = vaultTemplate.write(path, Map.of(
+        String path = properties.openbao().pkiMount() + "/sign-verbatim/" + PKI_ROLE;
+        // The CN is a person or unit name, not a hostname: keep it out of the DNS SANs
+        // (OpenBao rejects a CN that does not convert to a DNS name unless excluded).
+        VaultResponse response = openBaoTemplate.write(path, Map.of(
                 "csr", toPem(csr),
                 "ttl", CERTIFICATE_TTL,
                 "key_usage", List.of("DigitalSignature", "ContentCommitment"),
-                "ext_key_usage", List.of()));
+                "ext_key_usage", List.of(),
+                "exclude_cn_from_sans", true));
 
         Map<String, Object> data = response == null ? null : response.getData();
         if (data == null) {
-            throw new IllegalStateException("Vault returned empty response for CSR signing at " + path);
+            throw new IllegalStateException("OpenBao returned empty response for CSR signing at " + path);
         }
         Object expiration = data.get("expiration");
         if (!(expiration instanceof Number num)) {
-            throw new IllegalStateException("Vault response has no expiration for certificate at " + path);
+            throw new IllegalStateException("OpenBao response has no expiration for certificate at " + path);
         }
         return new CertificateInfo(
                 (String) data.get("certificate"),
@@ -74,21 +77,21 @@ public class VaultPkiService {
 
     /** Creates a non-exportable RSA Transit key and returns its full name (prefix + suffix). */
     public String createTransitKey(String keySuffix) {
-        String fullKeyName = properties.vault().transitKeyPrefix() + keySuffix;
-        String path = properties.vault().transitMount() + "/keys/" + fullKeyName;
-        vaultTemplate.write(path, Map.of("type", "rsa-2048"));
+        String fullKeyName = properties.openbao().transitKeyPrefix() + keySuffix;
+        String path = properties.openbao().transitMount() + "/keys/" + fullKeyName;
+        openBaoTemplate.write(path, Map.of("type", "rsa-2048"));
         log.info("Created transit key: {}", fullKeyName);
         return fullKeyName;
     }
 
     @SuppressWarnings("unchecked")
     public PublicKey getTransitPublicKey(String transitKeyName) {
-        String path = properties.vault().transitMount() + "/keys/" + transitKeyName;
-        VaultResponse response = vaultTemplate.read(path);
+        String path = properties.openbao().transitMount() + "/keys/" + transitKeyName;
+        VaultResponse response = openBaoTemplate.read(path);
 
         Map<String, Object> data = response == null ? null : response.getData();
         if (data == null) {
-            throw new IllegalStateException("Vault returned empty response for transit key: " + transitKeyName);
+            throw new IllegalStateException("OpenBao returned empty response for transit key: " + transitKeyName);
         }
         Map<String, Object> keys = (Map<String, Object>) data.get("keys");
         // Get the latest version's public key
@@ -100,10 +103,10 @@ public class VaultPkiService {
     }
 
     public byte[] signHash(String transitKeyName, byte[] sha256Hash) {
-        String path = properties.vault().transitMount() + "/sign/" + transitKeyName;
+        String path = properties.openbao().transitMount() + "/sign/" + transitKeyName;
         String base64Hash = Base64.getEncoder().encodeToString(sha256Hash);
 
-        VaultResponse response = vaultTemplate.write(path, Map.of(
+        VaultResponse response = openBaoTemplate.write(path, Map.of(
                 "input", base64Hash,
                 "prehashed", true,
                 "hash_algorithm", "sha2-256",
@@ -111,16 +114,16 @@ public class VaultPkiService {
 
         Map<String, Object> data = response == null ? null : response.getData();
         if (data == null || !(data.get("signature") instanceof String signature)) {
-            throw new IllegalStateException("Vault returned no signature from " + path);
+            throw new IllegalStateException("OpenBao returned no signature from " + path);
         }
-        // Vault returns signatures in format "vault:v1:<base64>"
+        // Transit signature format: "vault:v<key version>:<base64>" (prefix inherited by OpenBao)
         String base64Sig = signature.substring(signature.lastIndexOf(':') + 1);
         return Base64.getDecoder().decode(base64Sig);
     }
 
     public void revokeCertificate(String serialNumber) {
-        String path = properties.vault().pkiMount() + "/revoke";
-        vaultTemplate.write(path, Map.of("serial_number", serialNumber));
+        String path = properties.openbao().pkiMount() + "/revoke";
+        openBaoTemplate.write(path, Map.of("serial_number", serialNumber));
         log.info("Revoked certificate: {}", serialNumber);
     }
 
@@ -135,11 +138,11 @@ public class VaultPkiService {
     }
 
     private String readCertField(String suffix) {
-        String path = properties.vault().pkiMount() + suffix;
-        VaultResponse response = vaultTemplate.read(path);
+        String path = properties.openbao().pkiMount() + suffix;
+        VaultResponse response = openBaoTemplate.read(path);
         Map<String, Object> data = response == null ? null : response.getData();
         if (data == null || !(data.get("certificate") instanceof String certificate)) {
-            throw new IllegalStateException("Vault returned no certificate from " + path);
+            throw new IllegalStateException("OpenBao returned no certificate from " + path);
         }
         return certificate;
     }

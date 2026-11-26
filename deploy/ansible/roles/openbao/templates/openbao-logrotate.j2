@@ -1,0 +1,12 @@
+{{ openbao_audit_dir }}/*.log {
+    daily
+    rotate 90
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 openbao openbao
+    postrotate
+        systemctl kill --signal=HUP openbao.service
+    endscript
+}

@@ -15,11 +15,11 @@ Tawqi is a single Spring Boot application that serves three logical components:
 
 All three are packaged in one deployable JAR. There is no separate frontend build.
 
-External dependency: **HashiCorp Vault OSS** for PKI engine, secrets management, and certificate lifecycle.
+External dependency: **OpenBao** (MPL-2.0) for PKI engine, secrets management, and certificate lifecycle. The client library is Spring Cloud Vault (same HTTP API); everything Tawqi owns is named after OpenBao.
 
 ```
-┌─────────────────┐     REST API      ┌──────────────────────────────────────┐     Vault API    ┌────────────────┐
-│  Campus Apps     │ ──────────────►   │          Tawqi (Spring Boot)         │ ──────────────►  │ HashiCorp Vault│
+┌─────────────────┐     REST API      ┌──────────────────────────────────────┐   OpenBao API   ┌────────────────┐
+│  Campus Apps     │ ──────────────►   │          Tawqi (Spring Boot)         │ ──────────────►  │ OpenBao        │
 │  (SMILE, Finance,│  ◄── Webhook ──   │                                      │                  │ PKI + Transit  │
 │   HRIS, etc.)    │                   │  Service │ Portal │ Verify            │                  │ KV + Database  │
 └─────────────────┘                   └──────────┬───────────────────────────┘                  └────────────────┘
@@ -42,9 +42,9 @@ External dependency: **HashiCorp Vault OSS** for PKI engine, secrets management,
 | Frontend Interactivity | HTMX 2.x + Alpine.js (CSP build) | No npm, no build step. Vendored JS files in `src/main/resources/static/vendor/` |
 | Database | PostgreSQL 17 | Metadata, workflow state, audit logs |
 | Migrations | Flyway | SQL-based, in `src/main/resources/db/migration/` |
-| Vault Client | Spring Cloud Vault | Auto-config, lease renewal |
+| OpenBao Client | Spring Cloud Vault | Auto-config, lease renewal |
 | Build | Maven | Single module, `pom.xml` |
-| Testing | JUnit 5 + Testcontainers + Spring Boot Test | Full-stack functional tests against real PostgreSQL + Vault containers |
+| Testing | JUnit 5 + Testcontainers + Spring Boot Test | Full-stack functional tests against real PostgreSQL + OpenBao containers |
 | Container | Docker | Multi-stage build, Eclipse Temurin base |
 
 ## Project Structure
@@ -59,17 +59,18 @@ tawqi/
 │   └── wrapper/
 ├── docker/
 │   ├── Dockerfile
-│   ├── docker-compose.yml              # Tawqi + PostgreSQL + Vault (dev)
-│   └── vault/
-│       ├── vault-dev.hcl               # Dev server config
-│       └── init-pki.sh                 # Script to bootstrap PKI engine
+│   ├── docker-compose.yml              # Tawqi + PostgreSQL + OpenBao (dev)
+│   └── openbao/
+│       ├── dev-init.sh                 # Dev/test: root + one institution
+│       ├── institution.sh              # Per-institution PKI, Transit, policy, AppRole
+│       ├── root-ca.sh                  # Offline root on an OpenBao
+│       └── root-ca-openssl.sh          # Offline root with openssl
 ├── src/
 │   ├── main/
 │   │   ├── java/id/artivisi/tawqi/
 │   │   │   ├── TawqiApplication.java
 │   │   │   ├── config/
 │   │   │   │   ├── SecurityConfig.java
-│   │   │   │   ├── VaultConfig.java
 │   │   │   │   └── WebMvcConfig.java
 │   │   │   ├── domain/
 │   │   │   │   ├── Document.java
@@ -85,7 +86,7 @@ tawqi/
 │   │   │   ├── service/
 │   │   │   │   ├── SigningService.java      # Core signing orchestration
 │   │   │   │   ├── PdfSignerService.java    # PDFBox signing logic
-│   │   │   │   ├── VaultPkiService.java     # Vault PKI interactions
+│   │   │   │   ├── OpenBaoPkiService.java     # OpenBao PKI interactions
 │   │   │   │   ├── QrCodeService.java       # ZXing QR generation
 │   │   │   │   ├── VerificationService.java # Signature verification
 │   │   │   │   ├── BatchService.java        # Bulk signing with worker pool
@@ -106,7 +107,7 @@ tawqi/
 │   │   │   ├── application-dev.yml
 │   │   │   ├── application-prod.yml
 │   │   │   ├── db/migration/
-│   │   │   │   └── V001__initial_schema.sql
+│   │   │   │   └── V2026.11.26.1__schema.sql   # calendar versions: V<yyyy.mm.dd.n>__<name>.sql
 │   │   │   ├── templates/                   # Thymeleaf templates
 │   │   │   │   ├── layout/
 │   │   │   │   │   └── default.html         # Base layout with nav
@@ -137,7 +138,7 @@ tawqi/
 │   └── test/
 │       └── java/id/artivisi/tawqi/
 │           ├── TawqiApplicationTests.java
-│           ├── TawqiTestConfig.java          # Shared Testcontainers config (PostgreSQL + Vault)
+│           ├── TawqiTestConfig.java          # Shared Testcontainers config (PostgreSQL + OpenBao)
 │           ├── signing/
 │           │   ├── SigningFlowTest.java       # Submit → sign → verify round trip
 │           │   ├── BatchSigningTest.java      # Template + CSV → bulk sign → download ZIP
@@ -146,7 +147,7 @@ tawqi/
 │           │   ├── PdfVerificationTest.java   # Upload signed PDF → validate signature
 │           │   └── QrVerificationTest.java    # QR code URL → verification result
 │           ├── pki/
-│           │   └── VaultPkiTest.java          # Issue cert, revoke, check CRL
+│           │   └── OpenBaoPkiTest.java          # Issue cert, revoke, check CRL
 │           └── api/
 │               ├── DocumentApiTest.java       # REST API contract tests
 │               └── TemplateApiTest.java
@@ -164,7 +165,7 @@ tawqi/
 
 1. Document submitted via API or Portal upload → stored as `DRAFT`
 2. Signer assigned (single or sequential) → status becomes `PENDING`
-3. Signer authenticates with passphrase → Service retrieves signing key from Vault
+3. Signer authenticates with passphrase → Service retrieves signing key from OpenBao
 4. PDFBox embeds PKCS#7 signature with byte-range dictionary into PDF
 5. QR code generated and embedded as visible signature annotation
 6. Signed PDF stored → status becomes `SIGNED`
@@ -180,12 +181,12 @@ tawqi/
 - Unattended signing by institutional signers, restricted to an allow-list of template types per signer
 - TOTP second factor on the personal sign action
 
-### Vault PKI Integration
+### OpenBao PKI Integration
 
 - Root CA mounted at `pki-root/` — offline, issues only the intermediate
 - Intermediate CA at `pki-campus/` — issues signer certificates
-- Signer private keys stored in Vault Transit engine (Vault never exports raw keys)
-- Signing operation: Service sends hash to Vault, Vault signs with Transit, Service embeds signature in PDF
+- Signer private keys stored in OpenBao Transit engine (OpenBao never exports raw keys)
+- Signing operation: Service sends hash to OpenBao, OpenBao signs with Transit, Service embeds signature in PDF
 - CRL published at a public endpoint served through Tawqi Verify
 
 ### Authentication Model
@@ -195,7 +196,7 @@ tawqi/
 | API consumers (campus apps) | API key in `X-API-Key` header |
 | Signers | SSO (campus credentials) + passphrase per signing action |
 | Document creators | SSO (campus credentials) |
-| PKI admins | Vault token + MFA |
+| PKI admins | OpenBao token + MFA |
 | Verifiers (public) | None required |
 
 SSO integration is pluggable — start with simple form login backed by Spring Security, with clear interface for future Keycloak/LDAP integration.
@@ -246,11 +247,11 @@ SSO integration is pluggable — start with simple form login backed by Spring S
 
 **Philosophy: functional tests first, no mocks.**
 
-All tests run against real infrastructure via Testcontainers (PostgreSQL + Vault) and `@SpringBootTest`. No mock objects — if a test needs a database or Vault, it gets a real one. Unit tests are avoided unless the logic is purely computational with no dependencies (e.g., a date formatter or ID generator).
+All tests run against real infrastructure via Testcontainers (PostgreSQL + OpenBao) and `@SpringBootTest`. No mock objects — if a test needs a database or OpenBao, it gets a real one. Unit tests are avoided unless the logic is purely computational with no dependencies (e.g., a date formatter or ID generator).
 
 - **Functional tests (primary):** Test complete user-visible workflows end-to-end through the Spring Boot stack. Example: submit a PDF via REST API → signer signs it → download signed PDF → verify signature programmatically → confirm QR code resolves. These tests use `TestRestTemplate` or `WebTestClient` hitting the actual running application.
-- **Integration tests (fallback):** For components that are hard to exercise through the API alone (e.g., Vault PKI certificate issuance, CRL generation, Transit key operations). These inject the service bean directly but still run against real Testcontainers — no mocking.
-- **Shared Testcontainers config:** A single `TawqiTestConfig` class defines `@ServiceConnection` containers for PostgreSQL and Vault, reused across all test classes via `@Import`. Containers are started once per test suite using `@Testcontainers` with singleton pattern.
+- **Integration tests (fallback):** For components that are hard to exercise through the API alone (e.g., OpenBao PKI certificate issuance, CRL generation, Transit key operations). These inject the service bean directly but still run against real Testcontainers — no mocking.
+- **Shared Testcontainers config:** A single `TawqiTestConfig` class defines `@ServiceConnection` containers for PostgreSQL and OpenBao, reused across all test classes via `@Import`. Containers are started once per test suite using `@Testcontainers` with singleton pattern.
 - **No `@MockBean`, no Mockito, no MockMvc.** All HTTP tests go through a real embedded server (`webEnvironment = RANDOM_PORT`).
 - No minimum coverage target, but all signing, verification, and PKI logic must have functional tests.
 
@@ -259,7 +260,7 @@ All tests run against real infrastructure via Testcontainers (PostgreSQL + Vault
 ### Prerequisites
 
 - Java 25 (Eclipse Temurin recommended)
-- Docker and Docker Compose (for PostgreSQL + Vault dev instances)
+- Docker and Docker Compose (for PostgreSQL + OpenBao dev instances)
 - Maven 3.9+ (wrapper included)
 
 ### Quick Start
@@ -268,8 +269,8 @@ All tests run against real infrastructure via Testcontainers (PostgreSQL + Vault
 # Start dependencies
 docker compose -f docker/docker-compose.yml up -d
 
-# Initialize Vault PKI (first time only)
-docker compose -f docker/docker-compose.yml exec vault sh /vault/config/init-pki.sh
+# Initialize OpenBao PKI (once per OpenBao start; dev mode is in memory)
+docker compose -f docker/docker-compose.yml exec openbao sh /openbao/scripts/dev-init.sh dev "STMIK Tazkia (dev)" verify.localhost
 
 # Run the application
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
@@ -281,7 +282,7 @@ docker compose -f docker/docker-compose.yml exec vault sh /vault/config/init-pki
 ### Dev Profile (`application-dev.yml`)
 
 - PostgreSQL at `localhost:5432/tawqi`
-- Vault at `http://localhost:8200` with dev root token
+- OpenBao at `http://localhost:8200` with dev root token
 - File storage at `./data/documents`
 - Debug logging for `id.artivisi.tawqi` and `org.springframework.vault`
 
@@ -290,7 +291,7 @@ docker compose -f docker/docker-compose.yml exec vault sh /vault/config/init-pki
 The dev compose file runs:
 
 1. **PostgreSQL 17** — port 5432, database `tawqi`, user `tawqi`
-2. **Vault OSS** (dev mode) — port 8200, root token `dev-root-token`
+2. **OpenBao** (dev mode) — port 8200, root token `dev-root-token`
    - PKI engine pre-configured with root + intermediate CA
    - Transit engine enabled for signing operations
    - KV v2 for application secrets
@@ -320,14 +321,14 @@ The dev compose file runs:
 When setting up the project from scratch, follow this order:
 
 1. **Maven project scaffold** — `pom.xml` with all dependencies, Spring Boot parent
-2. **Docker compose** — PostgreSQL + Vault dev environment
+2. **Docker compose** — PostgreSQL + OpenBao dev environment
 3. **Spring Boot application** — main class, configuration, profiles
 4. **Database schema** — Flyway V001 with core tables (documents, signers, signing_requests, audit_entries)
-5. **Vault config** — dev init script for PKI + Transit engines
+5. **OpenBao config** — dev init script for PKI + Transit engines
 6. **PDF signing service** — PDFBox-based signing and verification (the core value)
 7. **REST API** — document submission and signing endpoints
 8. **Thymeleaf pages** — portal layout, signer dashboard, verification page
-9. **Functional tests** — sign-then-verify round trip with Testcontainers (real PostgreSQL + Vault)
+9. **Functional tests** — sign-then-verify round trip with Testcontainers (real PostgreSQL + OpenBao)
 10. **Dockerfile** — multi-stage production build
 
 ## Configuration Properties
@@ -337,9 +338,9 @@ tawqi:
   storage:
     path: /var/lib/tawqi/documents    # Local file storage root
     type: local                        # local | s3
-  vault:
-    pki-mount: pki-campus              # Vault PKI engine mount path
-    transit-mount: transit             # Vault Transit engine mount path
+  openbao:
+    pki-mount: pki-campus              # OpenBao PKI engine mount path
+    transit-mount: transit             # OpenBao Transit engine mount path
     transit-key-prefix: signer-        # Key name prefix in Transit
   signing:
     batch-pool-size: 4                 # Parallel signing threads for batch
@@ -360,4 +361,4 @@ tawqi:
 - Do NOT create mocks. No `@MockBean`, no Mockito. All tests run against real services via Testcontainers.
 - Do NOT write unit tests unless the logic is purely computational with zero dependencies. Default to `@SpringBootTest(webEnvironment = RANDOM_PORT)` functional tests.
 - Prefer `application.yml` over `application.properties`.
-- The Vault dev init script should create a complete PKI chain (root CA → intermediate CA) and a test signer key in Transit.
+- The OpenBao dev init script should create a complete PKI chain (root CA → intermediate CA) and a test signer key in Transit.

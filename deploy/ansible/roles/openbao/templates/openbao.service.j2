@@ -1,16 +1,16 @@
-# Managed by Ansible (tawqi deploy/ansible/roles/vault).
+# Managed by Ansible (tawqi deploy/ansible/roles/openbao).
 [Unit]
-Description=HashiCorp Vault
-Documentation=https://developer.hashicorp.com/vault/docs
+Description=OpenBao
+Documentation=https://openbao.org/docs/
 Requires=network-online.target
 After=network-online.target
-ConditionFileNotEmpty={{ vault_config_dir }}/vault.hcl
+ConditionFileNotEmpty={{ openbao_config_dir }}/openbao.hcl
 
 [Service]
 Type=notify
-User=vault
-Group=vault
-ExecStart=/usr/bin/vault server -config={{ vault_config_dir }}/vault.hcl
+User=openbao
+Group=openbao
+ExecStart=/usr/bin/bao server -config={{ openbao_config_dir }}/openbao.hcl
 ExecReload=/bin/kill --signal HUP $MAINPID
 KillMode=process
 KillSignal=SIGINT
@@ -22,7 +22,7 @@ LimitCORE=0
 
 ProtectSystem=strict
 ProtectHome=true
-ReadWritePaths={{ vault_data_dir }} {{ vault_audit_dir }}
+ReadWritePaths={{ openbao_data_dir }} {{ openbao_audit_dir }}
 PrivateTmp=true
 PrivateDevices=true
 NoNewPrivileges=true
@@ -37,6 +37,7 @@ RestrictNamespaces=true
 RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
 SystemCallArchitectures=native
 UMask=0077
+MemorySwapMax=0
 
 [Install]
 WantedBy=multi-user.target

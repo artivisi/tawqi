@@ -32,13 +32,13 @@ public class VerificationService {
 
     private final DocumentRepository documentRepository;
     private final StorageService storageService;
-    private final VaultPkiService vaultPkiService;
+    private final OpenBaoPkiService openBaoPkiService;
 
     public VerificationService(DocumentRepository documentRepository, StorageService storageService,
-                               VaultPkiService vaultPkiService) {
+                               OpenBaoPkiService openBaoPkiService) {
         this.documentRepository = documentRepository;
         this.storageService = storageService;
-        this.vaultPkiService = vaultPkiService;
+        this.openBaoPkiService = openBaoPkiService;
     }
 
     /** Public lookup by the random verification token; never by the sequential document code. */
@@ -52,7 +52,7 @@ public class VerificationService {
     }
 
     public VerificationResult verifyPdf(byte[] pdf) {
-        X509Certificate issuingCa = PdfSignerService.parseCertificatePem(vaultPkiService.getCaCertificatePem());
+        X509Certificate issuingCa = PdfSignerService.parseCertificatePem(openBaoPkiService.getCaCertificatePem());
         try (PDDocument document = Loader.loadPDF(pdf)) {
             List<PDSignature> signatures = document.getSignatureDictionaries();
             if (signatures.isEmpty()) {

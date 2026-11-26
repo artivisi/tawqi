@@ -23,7 +23,7 @@ import org.springframework.vault.core.VaultTransitOperations;
 /**
  * API keys for client applications (docs/manual/01-admin.md §3.2). The key and the webhook
  * secret are returned once at creation. Only the key's SHA-256 is stored; the webhook secret
- * is stored encrypted by Vault Transit because Tawqi needs it to sign webhook calls.
+ * is stored encrypted by OpenBao Transit because Tawqi needs it to sign webhook calls.
  */
 @Service
 public class ApiClientService {
@@ -39,14 +39,14 @@ public class ApiClientService {
     private final String webhookSecretKey;
 
     public ApiClientService(ApiClientRepository apiClientRepository, DocumentTypeRepository documentTypeRepository,
-                            SignerRepository signerRepository, VaultTemplate vaultTemplate,
+                            SignerRepository signerRepository, VaultTemplate openBaoTemplate,
                             AuditService auditService, TawqiProperties properties) {
         this.apiClientRepository = apiClientRepository;
         this.documentTypeRepository = documentTypeRepository;
         this.signerRepository = signerRepository;
-        this.transit = vaultTemplate.opsForTransit(properties.vault().transitMount());
+        this.transit = openBaoTemplate.opsForTransit(properties.openbao().transitMount());
         this.auditService = auditService;
-        this.webhookSecretKey = properties.vault().webhookSecretKey();
+        this.webhookSecretKey = properties.openbao().webhookSecretKey();
     }
 
     /** Plaintext credentials, available only in the creation response. */

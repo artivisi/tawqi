@@ -16,11 +16,11 @@ spring:
     password: ${DB_PASSWORD}
   cloud:
     vault:
-      uri: ${VAULT_URI}
+      uri: ${OPENBAO_URI}
       authentication: APPROLE
       app-role:
-        role-id: ${VAULT_ROLE_ID}
-        secret-id: ${VAULT_SECRET_ID}
+        role-id: ${OPENBAO_ROLE_ID}
+        secret-id: ${OPENBAO_SECRET_ID}
 
 tawqi:
   institution:
@@ -33,10 +33,10 @@ tawqi:
     verify-base-url: ${TAWQI_VERIFY_BASE_URL}
   storage:
     path: ${TAWQI_STORAGE_PATH}
-  vault:
-    pki-mount: ${TAWQI_VAULT_PKI_MOUNT}
-    transit-mount: ${TAWQI_VAULT_TRANSIT_MOUNT}
-    transit-key-prefix: ${TAWQI_VAULT_TRANSIT_KEY_PREFIX}
-    webhook-secret-key: ${TAWQI_VAULT_WEBHOOK_SECRET_KEY}
+  openbao:
+    pki-mount: ${TAWQI_OPENBAO_PKI_MOUNT}
+    transit-mount: ${TAWQI_OPENBAO_TRANSIT_MOUNT}
+    transit-key-prefix: ${TAWQI_OPENBAO_TRANSIT_KEY_PREFIX}
+    webhook-secret-key: ${TAWQI_OPENBAO_WEBHOOK_SECRET_KEY}
   signing:
     document-code-prefix: ${TAWQI_DOCUMENT_CODE_PREFIX}

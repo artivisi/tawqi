@@ -16,7 +16,7 @@ Revisit if Tawqi is offered as a hosted service to many campuses. Keeping instit
 |---|---|---|
 | Server, application artifact | Yes | Own process, own config file |
 | PostgreSQL server | Yes | Own database and database user |
-| Vault cluster | Yes | Own PKI issuing mount, Transit mount or key prefix, policy, AppRole |
+| OpenBao cluster | Yes | Own PKI issuing mount, Transit mount or key prefix, policy, AppRole |
 | Certificate chain | One offline root CA (e.g. "Yayasan Tazkia Root CA") | Own issuing (intermediate) CA, subject O = institution name |
 | File storage | — | Own storage path |
 | Hostnames | — | `sign.<domain>` and `verify.<domain>` |
@@ -32,12 +32,12 @@ An official who signs for both institutions gets an account and certificate in e
 |---|---|
 | Tawqi application | One process per institution |
 | PostgreSQL | One database per institution |
-| Vault | One cluster for all installations; see "Vault in production" |
+| OpenBao | One cluster for all installations; see "OpenBao in production" |
 | Reverse proxy with TLS | Terminates `sign.*` and `verify.*`; rate-limits `verify.*` |
 | SMTP | Activation invites, rejection and failure notices |
 | NTP | `chrony` with 3–4 public sources (e.g. `id.pool.ntp.org`, `time.google.com`, `time.cloudflare.com`); outbound UDP 123; alert when offset exceeds 1 s |
-| Backups | PostgreSQL dump, signed-PDF storage, and Vault Raft snapshot, taken together so they restore to a consistent point |
-| Monitoring | Vault sealed, clock offset, webhook delivery failures, certificates nearing expiry |
+| Backups | PostgreSQL dump, signed-PDF storage, and OpenBao Raft snapshot, taken together so they restore to a consistent point |
+| Monitoring | OpenBao sealed, clock offset, webhook delivery failures, certificates nearing expiry |
 
 Not used:
 
@@ -45,11 +45,11 @@ Not used:
 - **Kafka.** Client applications submit and download over REST and receive status by webhook, with polling as reconciliation (`docs/developer-guide/README.md`). A broker would only replace webhooks, at the cost of an extra dependency, an outbox, and a second delivery path. Not every integration needs messaging; revisit only if a concrete need appears that webhooks and polling cannot meet.
 - **Timestamp authority (RFC 3161).** Signatures are PAdES-B-B, with signing time from the server clock. A TSA (PAdES-B-T) is needed only if signing time must be proven independently of Tawqi's own clock.
 
-## Vault in production
+## OpenBao in production
 
 - Integrated Raft storage; Raft snapshots in the backup set.
-- Shamir unseal, 3 of 5 key shares held by named staff, with a written unseal procedure. After any restart Vault is sealed and signing fails until it is unsealed; this is intended, and the sealed state raises an alert.
-- **Offline root CA.** The root CA is generated outside the production Vault (an offline machine or an offline Vault), signs each institution's intermediate, and is then stored offline. Only the intermediates are imported into the production Vault (`docker/vault/root-ca.sh`, run against the offline Vault).
+- Shamir unseal, threshold 3 of 5 shares. After any restart OpenBao is sealed and signing fails until it is unsealed; this is intended, and the sealed state raises an alert. `openbao-init.yml` stores the shares and the root token encrypted with Ansible Vault in the private deployment repository, and `openbao-unseal.yml` unseals with them; whoever holds that repository's password can unseal. An institution that wants the shares split between named holders distributes them from that file and removes them from the repository.
+- **Offline root CA.** The root CA is generated outside the production OpenBao and signs each institution's intermediate; only the intermediates are imported into the production OpenBao. Two variants: `docker/openbao/root-ca-openssl.sh` (openssl on the operator's machine; used for Tazkia, root files kept encrypted with Ansible Vault in the deployment repository) and `docker/openbao/root-ca.sh` (an offline OpenBao).
 
 ## Hostnames
 
@@ -70,7 +70,7 @@ Product requirement: the application routes by `Host`. On the verify hostname, o
 
 ## Configuration
 
-Every installation-specific value is required. The application refuses to start, naming the missing property, when any is absent. No default values: a second installation with a missing setting must fail at startup, not sign with the first installation's Vault mounts or print the wrong verify URL.
+Every installation-specific value is required. The application refuses to start, naming the missing property, when any is absent. No default values: a second installation with a missing setting must fail at startup, not sign with the first installation's OpenBao mounts or print the wrong verify URL.
 
 | Property | Example (STMIK) |
 |---|---|
@@ -81,32 +81,34 @@ Every installation-specific value is required. The application refuses to start,
 | `tawqi.hosts.verify` | `verify.stmik.tazkia.ac.id` |
 | `tawqi.hosts.verify-base-url` (QR prefix, must be on the verify host) | `https://verify.stmik.tazkia.ac.id/d/` |
 | `tawqi.signing.document-code-prefix` | `STMIK` |
-| `tawqi.vault.pki-mount` | `pki-stmik` |
-| `tawqi.vault.transit-mount`, `transit-key-prefix` | `transit-stmik`, `signer-` |
-| `tawqi.vault.webhook-secret-key` | `webhook-secrets` |
+| `tawqi.openbao.pki-mount` | `pki-stmik` |
+| `tawqi.openbao.transit-mount`, `transit-key-prefix` | `transit-stmik`, `signer-` |
+| `tawqi.openbao.webhook-secret-key` | `webhook-secrets` |
 | `tawqi.storage.path` | `/var/lib/tawqi/stmik` |
 | Database URL and credentials | `tawqi_stmik` |
-| Vault AppRole | `tawqi-stmik` |
-| `server.port`, `management.server.port` (`TAWQI_SERVER_PORT`, `TAWQI_MANAGEMENT_PORT`) | distinct per installation on one host; management binds to 127.0.0.1 and serves `/actuator/health` (Vault sealed = DOWN) |
+| OpenBao AppRole | `tawqi-stmik` |
+| `server.port`, `management.server.port` (`TAWQI_SERVER_PORT`, `TAWQI_MANAGEMENT_PORT`) | distinct per installation on one host; management binds to 127.0.0.1 and serves `/actuator/health` (OpenBao sealed = DOWN) |
 
 `application-prod.yml` reads each from an environment variable (`TAWQI_INSTITUTION_NAME`, `TAWQI_SIGN_HOST`, …) with no fallback. `tawqi.webhook.timeout-seconds` and `retry-count` are the same for every installation and are set in `application.yml`.
 
-## Vault bootstrap
+## OpenBao bootstrap
 
-Scripts in `docker/vault/`:
+Scripts in `docker/openbao/`:
 
-1. Once per cluster, on the **offline** Vault: `root-ca.sh init "<root CN>"`. The root key never enters the production cluster.
+1. Once per cluster, on the **offline** OpenBao: `root-ca.sh init "<root CN>"`. The root key never enters the production cluster.
 2. Per institution, on the production cluster: `institution.sh csr <code> "<name>" <file.csr>`.
-3. On the offline Vault: `root-ca.sh sign <file.csr> <file.pem>`.
+3. On the offline OpenBao: `root-ca.sh sign <file.csr> <file.pem>`.
 4. On the production cluster: `institution.sh import <code> "<name>" <file.pem> <verify-host>`. Creates the issuing CA `pki-<code>` (O = institution name, CRL distribution point `https://<verify-host>/crl`), the `signer-cert` role, Transit mount `transit-<code>` with key `webhook-secrets`, policy `tawqi-<code>` limited to those two mounts, and AppRole `tawqi-<code>`.
 
-Signer certificates are issued through `sign-verbatim`: Tawqi builds the CSR with the subject from `docs/signer-types.md` (CN, title, OU, O) and the Transit key's public key; the role fixes TTL and key usage (digitalSignature, nonRepudiation).
+With the openssl root, `deploy/ansible/institution.yml` runs steps 2 to 4 and writes the installation's secrets file.
 
-`dev-init.sh <code> "<name>" <verify-host>` runs all four steps against one Vault, for development and the test suite only. The tests authenticate with the resulting AppRole and check that it cannot use another institution's mounts.
+Signer certificates are issued through `sign-verbatim`: Tawqi builds the CSR with the subject from `docs/signer-types.md` (CN, title, OU, O) and the Transit key's public key; the role fixes TTL and key usage (digitalSignature, nonRepudiation). The request sets `exclude_cn_from_sans`: the CN is a person or unit name, not a DNS name.
+
+`dev-init.sh <code> "<name>" <verify-host>` runs all four steps against one OpenBao, for development and the test suite only. The tests authenticate with the resulting AppRole and check that it cannot use another institution's mounts.
 
 ## Provisioning
 
-Ansible roles and playbooks: `deploy/ansible/` (hardening, PostgreSQL 17, Vault, Tawqi per installation, nginx, backup; run order in its README). Per-client inventory and secrets live in the private `tawqi-deploy` repository. `site.yml` refuses hosts under 2 vCPU / 3.6 GB RAM.
+Ansible roles and playbooks: `deploy/ansible/` (hardening, PostgreSQL 17, OpenBao, Tawqi per installation, nginx, backup; run order in its README). Per-client inventory and secrets live in the private `tawqi-deploy` repository. `site.yml` refuses hosts without memory for one installation, and `instance.yml` refuses an installation that does not fit beside the existing ones (`deploy/ansible/vars/layout.yml`).
 
 ## Onboarding
 

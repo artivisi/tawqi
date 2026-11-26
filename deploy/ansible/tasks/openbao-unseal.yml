@@ -1,0 +1,28 @@
+---
+# Unseals OpenBao with the first <threshold> key shares from <client_dir>/secrets/openbao-init.json
+# (Ansible Vault; the file lookup decrypts it). Shares are never printed.
+
+- name: Read seal status
+  ansible.builtin.uri:
+    url: "{{ openbao_addr }}/v1/sys/seal-status"
+  register: openbao_seal
+
+- name: Submit unseal key shares
+  ansible.builtin.uri:
+    url: "{{ openbao_addr }}/v1/sys/unseal"
+    method: PUT
+    body_format: json
+    body: { key: "{{ item }}" }
+  loop: "{{ (lookup('ansible.builtin.file', client_dir ~ '/secrets/openbao-init.json') | from_json).keys_base64[:openbao_seal.json.t] }}"
+  when: openbao_seal.json.sealed
+  no_log: true
+
+- name: Read seal status after unseal
+  ansible.builtin.uri:
+    url: "{{ openbao_addr }}/v1/sys/seal-status"
+  register: openbao_seal_after
+
+- name: Fail when OpenBao is still sealed
+  ansible.builtin.fail:
+    msg: "OpenBao is still sealed after submitting {{ openbao_seal.json.t }} shares"
+  when: openbao_seal_after.json.sealed

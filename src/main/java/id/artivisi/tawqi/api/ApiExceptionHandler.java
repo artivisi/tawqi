@@ -62,7 +62,7 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
     ProblemDetail unavailable(RuntimeException e) {
         log.error("Signing infrastructure unavailable", e);
         return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                "Vault or storage unavailable; nothing was signed");
+                "OpenBao or storage unavailable; nothing was signed");
     }
 
     @Override

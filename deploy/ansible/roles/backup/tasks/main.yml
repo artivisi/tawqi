@@ -1,6 +1,6 @@
 ---
 # Host-level backup: one run dumps every registered installation (instances.d),
-# archives its storage, then takes one Vault Raft snapshot (docs/deployment.md).
+# archives its storage, then takes one OpenBao Raft snapshot (docs/deployment.md).
 
 - name: Install backup tools
   ansible.builtin.apt:

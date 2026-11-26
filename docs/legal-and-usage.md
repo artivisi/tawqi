@@ -11,14 +11,14 @@ Indonesian law (UU ITE: UU 11/2008 as amended, and PP 71/2019) recognises two ki
 | Certified (*tersertifikasi*) | A PSrE recognised by the ministry (e.g. BSrE, commercial PSrE) | Stronger: identity vouched for by a recognised CA |
 | Uncertified (*tidak tersertifikasi*) | Any other system, including a self-hosted CA | Legally valid, weaker as evidence: the institution must show how the signature was made |
 
-A Tawqi deployment runs its own CA (Vault PKI), so its signatures are **uncertified**. They are valid, provided the six requirements of UU ITE Article 11 are met (next section).
+A Tawqi deployment runs its own CA (OpenBao PKI), so its signatures are **uncertified**. They are valid, provided the six requirements of UU ITE Article 11 are met (next section).
 
 ## UU ITE Article 11 requirements mapped to Tawqi
 
 | # | Requirement | How Tawqi meets it | Status |
 |---|---|---|---|
 | 1 | Signature-creation data is linked only to the signer | One Transit key and one certificate per signer (`transit-key-prefix` + signer); no shared personal keys | Designed |
-| 2 | Signature-creation data is under the signer's sole control at signing time | Private key never leaves Vault; signing requires the signer's SSO session plus a per-action passphrase. Second factor (TOTP) recommended | Passphrase designed; TOTP not designed |
+| 2 | Signature-creation data is under the signer's sole control at signing time | Private key never leaves OpenBao; signing requires the signer's SSO session plus a per-action passphrase. Second factor (TOTP) recommended | Passphrase designed; TOTP not designed |
 | 3 | Changes to the signature after signing are detectable | CMS/PKCS#7 signature over the PDF byte range (PAdES-B-B) | Implemented |
 | 4 | Changes to the signed document after signing are detectable | Same byte-range signature; verification page serves the original signed PDF | Signature implemented; original-PDF view not designed |
 | 5 | A method exists to identify the signer | Signer certificate (subject = signer identity, O = institution) issued by the institution CA after an in-person identity check recorded at onboarding; CRL published by Tawqi Verify | Certificate designed; onboarding record not designed |
@@ -73,7 +73,7 @@ Self-service systems (e.g. a document kiosk) need documents signed at request ti
 - An API, authenticated by API key, that submits and signs in one call for template types the institutional signer is authorised for
 - An allow-list of template types per institutional signer, matching the institutional regulation; requests for other types are refused with an error
 - Every unattended signature is audit-logged with the calling application and the end-user reference (e.g. student ID)
-- If Vault or the signer key is unavailable, the call fails with an error; no unsigned document is returned
+- If OpenBao or the signer key is unavailable, the call fails with an error; no unsigned document is returned
 
 ### 5. Second factor for personal signers
 

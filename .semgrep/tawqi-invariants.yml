@@ -12,7 +12,7 @@ rules:
 
   - id: tawqi-no-exportable-transit-key
     message: >-
-      Transit keys must never be exportable: the private key may not leave Vault
+      Transit keys must never be exportable: the private key may not leave OpenBao
       (UU ITE Art. 11 b, docs/legal-and-usage.md).
     severity: ERROR
     languages: [java]
@@ -35,7 +35,7 @@ rules:
 
   - id: tawqi-no-mocks
     message: >-
-      No mocks: tests run against real PostgreSQL and Vault (CLAUDE.md, "Testing Strategy").
+      No mocks: tests run against real PostgreSQL and OpenBao (CLAUDE.md, "Testing Strategy").
     severity: ERROR
     languages: [java]
     pattern-either:

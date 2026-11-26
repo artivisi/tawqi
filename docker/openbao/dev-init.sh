@@ -1,6 +1,6 @@
 #!/bin/sh
-# Development and test only: root CA and one institution in the same Vault.
-# Production keeps the root in an offline Vault (root-ca.sh, institution.sh).
+# Development and test only: root CA and one institution in the same OpenBao.
+# Production keeps the root in an offline OpenBao (root-ca.sh, institution.sh).
 #
 #   dev-init.sh <code> "<institution name>" <verify-host>
 set -eu

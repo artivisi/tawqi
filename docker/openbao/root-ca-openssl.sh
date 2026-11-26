@@ -1,5 +1,5 @@
 #!/bin/sh
-# Offline root CA with openssl (alternative to root-ca.sh, which uses an offline Vault).
+# Offline root CA with openssl (alternative to root-ca.sh, which uses an offline OpenBao).
 # Run on an offline machine; keep <dir> on offline/encrypted media. Never copy it to a server.
 #
 #   root-ca-openssl.sh init <dir> "<root common name>" "<organisation>"

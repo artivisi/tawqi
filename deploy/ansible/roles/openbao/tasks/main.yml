@@ -1,0 +1,112 @@
+---
+# OpenBao server: integrated Raft storage, loopback listener, Shamir seal.
+# Installed from the release .deb, pinned by version and SHA-256. Initialisation, unseal
+# and PKI bootstrap are operator steps (README.md, "OpenBao").
+
+- name: Refuse to install OpenBao on a host with active swap
+  # disable_mlock = true is only safe without swap: otherwise OpenBao memory,
+  # including the unsealed root key, can be written to disk.
+  ansible.builtin.fail:
+    msg: "Swap is active ({{ ansible_facts['swaptotal_mb'] }} MB). Disable it (swapoff -a, remove from /etc/fstab) before installing OpenBao."
+  when: ansible_facts['swaptotal_mb'] | int > 0
+
+- name: Create the package download directory
+  ansible.builtin.file:
+    path: "{{ openbao_download_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Download the checksum-verified OpenBao package {{ openbao_version }}
+  ansible.builtin.get_url:
+    url: "https://github.com/openbao/openbao/releases/download/v{{ openbao_version }}/openbao_{{ openbao_version }}_linux_amd64.deb"
+    dest: "{{ openbao_download_dir }}/openbao_{{ openbao_version }}_linux_amd64.deb"
+    checksum: "sha256:{{ openbao_deb_sha256 }}"
+    owner: root
+    group: root
+    mode: "0600"
+
+- name: Install OpenBao {{ openbao_version }}
+  ansible.builtin.apt:
+    deb: "{{ openbao_download_dir }}/openbao_{{ openbao_version }}_linux_amd64.deb"
+    state: present
+
+- name: Hold the OpenBao package (upgrades are operator actions)
+  ansible.builtin.dpkg_selections:
+    name: openbao
+    selection: hold
+
+- name: Remove the self-signed TLS key the package generates
+  # The listener is loopback-only without TLS (openbao.hcl); the generated key is unused.
+  ansible.builtin.file:
+    path: /opt/openbao/tls
+    state: absent
+
+- name: Create OpenBao directories
+  ansible.builtin.file:
+    path: "{{ item.path }}"
+    state: directory
+    owner: openbao
+    group: openbao
+    mode: "{{ item.mode }}"
+  loop:
+    - { path: "{{ openbao_data_dir }}", mode: "0700" }
+    - { path: "{{ openbao_data_dir }}/raft", mode: "0700" }
+    - { path: "{{ openbao_audit_dir }}", mode: "0750" }
+
+- name: Install OpenBao configuration
+  ansible.builtin.template:
+    src: openbao.hcl.j2
+    dest: "{{ openbao_config_dir }}/openbao.hcl"
+    owner: root
+    group: openbao
+    mode: "0640"
+  notify: Restart OpenBao
+
+- name: Install OpenBao systemd unit (overrides the packaged unit)
+  ansible.builtin.template:
+    src: openbao.service.j2
+    dest: /etc/systemd/system/openbao.service
+    owner: root
+    group: root
+    mode: "0644"
+  notify:
+    - Reload systemd
+    - Restart OpenBao
+
+- name: Install OpenBao audit log rotation
+  ansible.builtin.template:
+    src: openbao-logrotate.j2
+    dest: /etc/logrotate.d/openbao
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install OpenBao seal check
+  ansible.builtin.template:
+    src: "{{ item.src }}"
+    dest: "{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "{{ item.mode }}"
+  loop:
+    - { src: openbao-seal-check.sh.j2, dest: /usr/local/sbin/tawqi-openbao-seal-check, mode: "0755" }
+    - { src: tawqi-openbao-seal-check.service.j2, dest: /etc/systemd/system/tawqi-openbao-seal-check.service, mode: "0644" }
+    - { src: tawqi-openbao-seal-check.timer.j2, dest: /etc/systemd/system/tawqi-openbao-seal-check.timer, mode: "0644" }
+  notify: Reload systemd
+
+- name: Apply unit changes
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable OpenBao
+  ansible.builtin.systemd:
+    name: openbao
+    state: started
+    enabled: true
+
+- name: Enable OpenBao seal check timer
+  ansible.builtin.systemd:
+    name: tawqi-openbao-seal-check.timer
+    state: started
+    enabled: true

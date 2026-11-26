@@ -3,7 +3,7 @@ package id.artivisi.tawqi.web;
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.service.PublicVerificationService;
 import id.artivisi.tawqi.service.PublicVerificationService.UploadCheck;
-import id.artivisi.tawqi.service.VaultPkiService;
+import id.artivisi.tawqi.service.OpenBaoPkiService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -30,13 +30,13 @@ import org.springframework.web.multipart.MultipartFile;
 public class VerifyController {
 
     private final PublicVerificationService service;
-    private final VaultPkiService vaultPkiService;
+    private final OpenBaoPkiService openBaoPkiService;
     private final TawqiProperties properties;
 
-    public VerifyController(PublicVerificationService service, VaultPkiService vaultPkiService,
+    public VerifyController(PublicVerificationService service, OpenBaoPkiService openBaoPkiService,
                             TawqiProperties properties) {
         this.service = service;
-        this.vaultPkiService = vaultPkiService;
+        this.openBaoPkiService = openBaoPkiService;
         this.properties = properties;
     }
 
@@ -99,7 +99,7 @@ public class VerifyController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/pkix-crl"))
                 .cacheControl(CacheControl.noCache())
-                .body(pemToDer(vaultPkiService.getCrlPem()));
+                .body(pemToDer(openBaoPkiService.getCrlPem()));
     }
 
     /** Issuing CA certificate, PEM, referenced from every signer certificate. */
@@ -107,7 +107,7 @@ public class VerifyController {
     public ResponseEntity<String> caCertificate() {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType("application/x-pem-file"))
-                .body(vaultPkiService.getCaCertificatePem());
+                .body(openBaoPkiService.getCaCertificatePem());
     }
 
     private static byte[] pemToDer(String pem) {

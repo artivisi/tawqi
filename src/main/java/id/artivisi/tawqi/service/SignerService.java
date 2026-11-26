@@ -23,17 +23,17 @@ public class SignerService {
     private final SignerRepository signerRepository;
     private final SignerCertificateRepository certificateRepository;
     private final DocumentTypeRepository documentTypeRepository;
-    private final VaultPkiService vaultPkiService;
+    private final OpenBaoPkiService openBaoPkiService;
     private final AuditService auditService;
     private final TawqiProperties properties;
 
     public SignerService(SignerRepository signerRepository, SignerCertificateRepository certificateRepository,
-                         DocumentTypeRepository documentTypeRepository, VaultPkiService vaultPkiService,
+                         DocumentTypeRepository documentTypeRepository, OpenBaoPkiService openBaoPkiService,
                          AuditService auditService, TawqiProperties properties) {
         this.signerRepository = signerRepository;
         this.certificateRepository = certificateRepository;
         this.documentTypeRepository = documentTypeRepository;
-        this.vaultPkiService = vaultPkiService;
+        this.openBaoPkiService = openBaoPkiService;
         this.auditService = auditService;
         this.properties = properties;
     }
@@ -61,8 +61,8 @@ public class SignerService {
         certificateRepository.findBySignerAndActiveTrue(signer).ifPresent(c -> {
             throw new IllegalStateException("Signer " + signer.getUsername() + " already has an active certificate");
         });
-        String keyName = vaultPkiService.createTransitKey(signer.getId().toString());
-        CertificateInfo info = vaultPkiService.issueCertificateForTransitKey(subjectOf(signer), keyName);
+        String keyName = openBaoPkiService.createTransitKey(signer.getId().toString());
+        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subjectOf(signer), keyName);
 
         SignerCertificate cert = new SignerCertificate();
         cert.setSigner(signer);

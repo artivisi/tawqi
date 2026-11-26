@@ -1,6 +1,6 @@
 ---
 # Names derived from tawqi_code. Fixed by docs/deployment.md and
-# docker/vault/institution.sh; not configurable per installation.
+# docker/openbao/institution.sh; not configurable per installation.
 tawqi_user: "tawqi-{{ tawqi_code }}"
 tawqi_service: "tawqi-{{ tawqi_code }}"
 tawqi_app_dir: "/opt/tawqi-{{ tawqi_code }}"

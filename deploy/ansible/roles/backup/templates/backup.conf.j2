@@ -2,7 +2,7 @@
 BACKUP_ROOT={{ tawqi_backup_root }}
 CONF_DIR={{ tawqi_backup_conf_dir }}
 RETENTION_DAYS={{ backup_retention_days }}
-VAULT_ADDR={{ vault_addr }}
+BAO_ADDR={{ openbao_addr }}
 REMOTE_ENABLED={{ 'true' if backup_remote_enabled else 'false' }}
 {% if backup_remote_enabled %}
 REMOTE_TARGET={{ backup_remote_target }}

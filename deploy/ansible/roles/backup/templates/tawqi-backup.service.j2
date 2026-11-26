@@ -1,6 +1,6 @@
 [Unit]
-Description=Tawqi backup (PostgreSQL, document storage, Vault Raft snapshot)
-After=postgresql.service vault.service
+Description=Tawqi backup (PostgreSQL, document storage, OpenBao Raft snapshot)
+After=postgresql.service openbao.service
 
 [Service]
 Type=oneshot

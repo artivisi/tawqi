@@ -1,5 +1,5 @@
 ---
-# Run the host backup now (all registered installations + one Vault snapshot).
+# Run the host backup now (all registered installations + one OpenBao snapshot).
 #   ./deploy.sh <client> backup.yml
 
 - name: Run Tawqi backup

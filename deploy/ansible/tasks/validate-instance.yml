@@ -15,8 +15,8 @@
       - tawqi_management_port
       - tawqi_java_heap_max
       - tawqi_db_password
-      - tawqi_vault_role_id
-      - tawqi_vault_secret_id
+      - tawqi_openbao_role_id
+      - tawqi_openbao_secret_id
       - nginx_verify_rate
       - nginx_verify_burst
 

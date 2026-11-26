@@ -9,18 +9,18 @@ import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
 import org.bouncycastle.operator.ContentSigner;
 
-public class VaultTransitContentSigner implements ContentSigner {
+public class OpenBaoTransitContentSigner implements ContentSigner {
 
     private static final AlgorithmIdentifier SHA256_WITH_RSA =
             new AlgorithmIdentifier(PKCSObjectIdentifiers.sha256WithRSAEncryption,
                     org.bouncycastle.asn1.DERNull.INSTANCE);
 
-    private final VaultPkiService vaultPkiService;
+    private final OpenBaoPkiService openBaoPkiService;
     private final String transitKeyName;
     private final ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
 
-    public VaultTransitContentSigner(VaultPkiService vaultPkiService, String transitKeyName) {
-        this.vaultPkiService = vaultPkiService;
+    public OpenBaoTransitContentSigner(OpenBaoPkiService openBaoPkiService, String transitKeyName) {
+        this.openBaoPkiService = openBaoPkiService;
         this.transitKeyName = transitKeyName;
     }
 
@@ -40,7 +40,7 @@ public class VaultTransitContentSigner implements ContentSigner {
             byte[] dataToSign = outputStream.toByteArray();
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             byte[] hash = digest.digest(dataToSign);
-            return vaultPkiService.signHash(transitKeyName, hash);
+            return openBaoPkiService.signHash(transitKeyName, hash);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 algorithm not available", e);
         }

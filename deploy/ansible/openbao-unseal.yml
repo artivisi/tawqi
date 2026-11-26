@@ -1,0 +1,13 @@
+---
+# Unseal OpenBao after a restart or reboot.
+#   ./deploy.sh <client> openbao-unseal.yml
+
+- name: Unseal OpenBao
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+
+  tasks:
+    - name: Unseal
+      ansible.builtin.include_tasks: tasks/openbao-unseal.yml

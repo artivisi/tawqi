@@ -1,6 +1,6 @@
 # Settings shared by every installation. Installation-specific settings
-# (tawqi.institution, tawqi.hosts, tawqi.storage, tawqi.vault, tawqi.signing,
-# datasource, Vault connection) have no value here and must be provided per
+# (tawqi.institution, tawqi.hosts, tawqi.storage, tawqi.openbao, tawqi.signing,
+# datasource, OpenBao connection under spring.cloud.vault) have no value here and must be provided per
 # installation; startup fails naming any that is missing (docs/deployment.md).
 spring:
   application:
@@ -34,7 +34,7 @@ management:
     health:
       probes:
         enabled: true
-      # Vault health (sealed = DOWN) and database are part of readiness.
+      # OpenBao health (sealed = DOWN; component "vault", named by Spring Cloud Vault) and database are part of readiness.
       show-components: always
   endpoints:
     web:

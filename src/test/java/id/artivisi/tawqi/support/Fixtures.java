@@ -30,7 +30,7 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.rendering.PDFRenderer;
 import org.springframework.stereotype.Component;
 
-/** Test data created through the real services, against the real database and Vault. */
+/** Test data created through the real services, against the real database and OpenBao. */
 @Component
 public class Fixtures {
 

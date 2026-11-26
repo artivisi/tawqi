@@ -1,5 +1,5 @@
 ---
-# Full host setup: hardening, PostgreSQL, Vault, nginx base, backup.
+# Full host setup: hardening, PostgreSQL, OpenBao, nginx base, backup.
 # Installations are added afterwards with instance.yml, one per institution.
 #   ./deploy.sh <client> site.yml
 
@@ -30,22 +30,22 @@
   roles:
     - common
     - postgresql
-    - vault
+    - openbao
     - nginx
     - backup
 
   post_tasks:
-    - name: Report Vault state
-      ansible.builtin.command: vault status -format=json
+    - name: Report OpenBao state
+      ansible.builtin.command: bao status -format=json
       environment:
-        VAULT_ADDR: "{{ vault_addr }}"
-      register: site_vault_status
+        BAO_ADDR: "{{ openbao_addr }}"
+      register: site_openbao_status
       changed_when: false
-      failed_when: site_vault_status.rc not in [0, 2]
+      failed_when: site_openbao_status.rc not in [0, 2]
 
     - name: Show next step
       ansible.builtin.debug:
         msg: >-
-          Vault initialized={{ (site_vault_status.stdout | from_json).initialized }}
-          sealed={{ (site_vault_status.stdout | from_json).sealed }}.
-          Next: Vault init/unseal and PKI bootstrap (README.md), then instance.yml per installation.
+          OpenBao initialized={{ (site_openbao_status.stdout | from_json).initialized }}
+          sealed={{ (site_openbao_status.stdout | from_json).sealed }}.
+          Next: OpenBao init/unseal and PKI bootstrap (README.md), then instance.yml per installation.

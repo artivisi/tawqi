@@ -8,66 +8,71 @@ import org.springframework.context.annotation.Configuration;
 import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
-import org.testcontainers.vault.VaultContainer;
+import org.testcontainers.containers.GenericContainer;
+import org.testcontainers.containers.wait.strategy.Wait;
 
 /**
- * Shared containers. Vault is bootstrapped with the same scripts as dev and production
- * (docker/vault), and the application authenticates with the installation's AppRole,
+ * Shared containers. OpenBao is bootstrapped with the same scripts as dev and production
+ * (docker/openbao), and the application authenticates with the installation's AppRole,
  * so tests run under the per-institution policy.
  */
 @Configuration
 public class TawqiTestConfig {
 
-    public static final String VAULT_ROOT_TOKEN = "test-root-token";
+    public static final String ROOT_TOKEN = "test-root-token";
     public static final String INSTITUTION_CODE = "test";
     public static final String OTHER_INSTITUTION_CODE = "other";
 
-    public static final VaultContainer<?> VAULT;
+    public static final GenericContainer<?> OPENBAO;
 
     static {
         // Before the application context: Tawqi's webhook client trusts the receiver's certificate.
         WebhookReceiver.start();
 
-        VAULT = new VaultContainer<>("hashicorp/vault:2.2.2")
-                .withVaultToken(VAULT_ROOT_TOKEN)
-                .withEnv("VAULT_ADDR", "http://127.0.0.1:8200")
-                .withCopyFileToContainer(MountableFile.forHostPath("docker/vault/"), "/vault/scripts/");
-        VAULT.start();
+        OPENBAO = new GenericContainer<>("openbao/openbao:2.7.3")
+                .withEnv("BAO_DEV_ROOT_TOKEN_ID", ROOT_TOKEN)
+                // For the bootstrap scripts run inside the container.
+                .withEnv("BAO_ADDR", "http://127.0.0.1:8200")
+                .withEnv("BAO_TOKEN", ROOT_TOKEN)
+                .withExposedPorts(8200)
+                .waitingFor(Wait.forHttp("/v1/sys/health").forStatusCode(200))
+                .withCopyFileToContainer(MountableFile.forHostPath("docker/openbao/"), "/openbao/scripts/");
+        OPENBAO.start();
 
-        vault("sh", "/vault/scripts/dev-init.sh", INSTITUTION_CODE, "Institut Uji", "verify.test.local");
+        bao("sh", "/openbao/scripts/dev-init.sh", INSTITUTION_CODE, "Institut Uji", "verify.test.local");
         // Second institution on the same cluster, for isolation tests.
-        vault("sh", "/vault/scripts/institution.sh", "csr", OTHER_INSTITUTION_CODE, "Institut Lain", "/tmp/other.csr");
-        vault("sh", "/vault/scripts/root-ca.sh", "sign", "/tmp/other.csr", "/tmp/other.pem");
-        vault("sh", "/vault/scripts/institution.sh", "import", OTHER_INSTITUTION_CODE, "Institut Lain",
+        bao("sh", "/openbao/scripts/institution.sh", "csr", OTHER_INSTITUTION_CODE, "Institut Lain", "/tmp/other.csr");
+        bao("sh", "/openbao/scripts/root-ca.sh", "sign", "/tmp/other.csr", "/tmp/other.pem");
+        bao("sh", "/openbao/scripts/institution.sh", "import", OTHER_INSTITUTION_CODE, "Institut Lain",
                 "/tmp/other.pem", "verify.other.local");
 
-        String roleId = vault("vault", "read", "-field=role_id",
+        String roleId = bao("bao", "read", "-field=role_id",
                 "auth/approle/role/tawqi-" + INSTITUTION_CODE + "/role-id");
-        String secretId = vault("vault", "write", "-f", "-field=secret_id",
+        String secretId = bao("bao", "write", "-f", "-field=secret_id",
                 "auth/approle/role/tawqi-" + INSTITUTION_CODE + "/secret-id");
 
-        System.setProperty("spring.cloud.vault.uri", vaultUri());
+        System.setProperty("spring.cloud.vault.uri", openBaoUri());
         System.setProperty("spring.cloud.vault.authentication", "APPROLE");
         System.setProperty("spring.cloud.vault.app-role.role-id", roleId);
         System.setProperty("spring.cloud.vault.app-role.secret-id", secretId);
         System.setProperty("spring.cloud.vault.enabled", "true");
     }
 
-    public static String vaultUri() {
-        return "http://" + VAULT.getHost() + ":" + VAULT.getFirstMappedPort();
+    public static String openBaoUri() {
+        return "http://" + OPENBAO.getHost() + ":" + OPENBAO.getMappedPort(8200);
     }
 
-    /** Runs a command in the Vault container as root and returns stdout; fails on non-zero exit. */
-    public static String vault(String... command) {
+    /** Runs a command in the OpenBao container as root and returns stdout; fails on non-zero exit. */
+    public static String bao(String... command) {
         try {
-            ExecResult result = VAULT.execInContainer(command);
+            ExecResult result = OPENBAO.execInContainer(command);
             if (result.getExitCode() != 0) {
-                throw new IllegalStateException("Vault command failed (" + result.getExitCode() + "): "
+                throw new IllegalStateException("OpenBao command failed (" + result.getExitCode() + "): "
                         + String.join(" ", command) + "\n" + result.getStdout() + result.getStderr());
             }
             return result.getStdout().trim();
         } catch (IOException e) {
-            throw new IllegalStateException("Vault command failed: " + String.join(" ", command), e);
+            throw new IllegalStateException("OpenBao command failed: " + String.join(" ", command), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted: " + String.join(" ", command), e);

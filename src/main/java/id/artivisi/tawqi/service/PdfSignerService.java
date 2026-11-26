@@ -58,11 +58,11 @@ public class PdfSignerService {
     private static final float LINE_HEIGHT = 8.5f;
     private static final float PADDING = 3f;
 
-    private final VaultPkiService vaultPkiService;
+    private final OpenBaoPkiService openBaoPkiService;
     private final QrCodeService qrCodeService;
 
-    public PdfSignerService(VaultPkiService vaultPkiService, QrCodeService qrCodeService) {
-        this.vaultPkiService = vaultPkiService;
+    public PdfSignerService(OpenBaoPkiService openBaoPkiService, QrCodeService qrCodeService) {
+        this.openBaoPkiService = openBaoPkiService;
         this.qrCodeService = qrCodeService;
     }
 
@@ -182,7 +182,7 @@ public class PdfSignerService {
             throws IOException, GeneralSecurityException, OperatorCreationException, CMSException {
         byte[] contentBytes = content.readAllBytes();
 
-        ContentSigner contentSigner = new VaultTransitContentSigner(vaultPkiService, transitKeyName);
+        ContentSigner contentSigner = new OpenBaoTransitContentSigner(openBaoPkiService, transitKeyName);
 
         DigestCalculatorProvider digestProvider = new JcaDigestCalculatorProviderBuilder()
                 .setProvider("BC")

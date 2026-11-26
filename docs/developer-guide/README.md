@@ -141,7 +141,7 @@ Errors use RFC 7807 Problem Details. The application shows the error to its user
 | `404` | Unknown document, or one submitted by another application |
 | `409` | `externalReference` exists with different content or belongs to another application; action not valid in the document's status (e.g. `signed.pdf` before `SIGNED`, revoking a document that is not `SIGNED`) |
 | `421` | Request to a host name that is neither the installation's sign nor verify host |
-| `503` | Vault or storage unavailable; nothing was signed |
+| `503` | OpenBao or storage unavailable; nothing was signed |
 
 ## Verification
 
@@ -149,7 +149,7 @@ Documents signed by Tawqi carry Tawqi's QR code, which points to the installatio
 
 ## Testing
 
-Each installation has a staging instance with its own Vault and test certificates. Integrate against staging; staging signatures are not valid documents of the institution.
+Each installation has a staging instance with its own OpenBao and test certificates. Integrate against staging; staging signatures are not valid documents of the institution.
 
 ## Differences from the API table in CLAUDE.md
 
@@ -160,7 +160,7 @@ This contract supersedes the endpoint table in CLAUDE.md where they differ: veri
 | Endpoint / feature | Status |
 |---|---|
 | `POST /documents`, `GET /documents/{id}`, `GET /documents/{id}/signed.pdf`, `POST /documents/{id}/revoke` | Built |
-| `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with Vault on the same host |
+| `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with HashiCorp OpenBao 2.2.2 on the same host, before the switch to OpenBao; not re-measured |
 | `POST /batches`, `GET /batches/{id}` | Not built |
 | Webhooks | Built. Admin page listing failed deliveries not built; failures are logged at ERROR |
 | API key issuance | Service only; the admin page (`docs/manual/01-admin.md` §3.2) is not built |

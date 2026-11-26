@@ -1,8 +1,8 @@
 # Managed by Ansible (tawqi deploy/ansible/roles/tawqi).
 [Unit]
 Description=Tawqi {{ tawqi_institution_name }} ({{ tawqi_code }})
-After=network-online.target postgresql.service vault.service
-Wants=network-online.target postgresql.service vault.service
+After=network-online.target postgresql.service openbao.service
+Wants=network-online.target postgresql.service openbao.service
 ConditionFileNotEmpty={{ tawqi_jar }}
 
 [Service]

@@ -43,7 +43,7 @@ Pemeriksaan ini menjadi bukti identitas penanda tangan (UU ITE Pasal 11 butir e)
 
 Setelah pemeriksaan tercatat, kirim undangan aktivasi ke email institusi pejabat. Undangan berlaku 72 jam. Langkah berikutnya dijalankan pejabat sendiri (`02-penanda-tangan.md`, bagian 1).
 
-Akun aktif setelah pejabat menyelesaikan aktivasi. Pada saat itu Vault membuat _key_ penandatanganan pejabat dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
+Akun aktif setelah pejabat menyelesaikan aktivasi. Pada saat itu OpenBao membuat _key_ penandatanganan pejabat dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
 
 ## 2. Menghentikan penanda tangan
 
@@ -71,7 +71,7 @@ Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis,
 
 1. Isi nama _key_ institusi, unit penanggung jawab, serta nomor dan tanggal SK.
 2. Pilih _template_ dokumen yang diizinkan, sesuai SK. Permintaan dengan _template_ lain ditolak.
-3. Tawqi membuat _key_ di Vault dan menerbitkan sertifikat atas nama unit dan institusi.
+3. Tawqi membuat _key_ di OpenBao dan menerbitkan sertifikat atas nama unit dan institusi.
 
 > **[Tangkapan layar]** Formulir _key_ institusi dan daftar _template_ yang diizinkan.
 

@@ -106,7 +106,7 @@
           ansible.builtin.fail:
             msg: "New release did not become live; previous jar restored. See journalctl -u {{ tawqi_service }}"
 
-    - name: Check readiness (database and Vault)
+    - name: Check readiness (database and OpenBao)
       ansible.builtin.uri:
         url: "http://127.0.0.1:{{ tawqi_management_port }}/actuator/health/readiness"
         status_code: [200, 503]
@@ -117,5 +117,5 @@
       ansible.builtin.fail:
         msg: >-
           {{ tawqi_service }} is live but not ready: {{ deploy_readiness.content }}.
-          A sealed Vault is the usual cause (vault status); unseal it, no redeploy needed.
+          A sealed OpenBao is the usual cause (bao status); unseal it, no redeploy needed.
       when: deploy_readiness.status != 200

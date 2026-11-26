@@ -9,7 +9,7 @@ tawqi:
     verify-base-url: https://verify.test.local/d/
   storage:
     path: ${java.io.tmpdir}/tawqi-test-${random.uuid}
-  vault:
+  openbao:
     pki-mount: pki-test
     transit-mount: transit-test
     transit-key-prefix: signer-

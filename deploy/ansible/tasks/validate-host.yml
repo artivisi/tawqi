@@ -20,8 +20,9 @@
     required_vars:
       - postgresql_shared_buffers
       - postgresql_effective_cache_size
-      - vault_version
-      - vault_node_id
+      - openbao_version
+      - openbao_deb_sha256
+      - openbao_node_id
       - backup_on_calendar
       - backup_retention_days
       - backup_remote_enabled
