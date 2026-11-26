@@ -143,18 +143,37 @@
               tawqi_webhook_secret: {{ provision_lines[provision_app ~ '.webhook-secret'] }}
             creates: "{{ provision_output_file }}"
           vars:
-            provision_lines: >-
-              {{ dict(provision_credentials.content | b64decode | trim | split('\n')
-                 | map('regex_search', '^([^=]+)=(.*)$', '\\1', '\\2')) }}
+            provision_lines: "{{ dict((provision_credentials.content | b64decode).splitlines() | map('split', '=', 1)) }}"
           delegate_to: localhost
           become: false
           no_log: true
-      always:
+
         - name: Remove the working directory
           ansible.builtin.file:
             path: "{{ provision_tmp.path }}"
             state: absent
+      rescue:
+        # The key and secret exist only in credentials.env (the database keeps a hash): when it
+        # was written, keep the working directory for recovery.
+        - name: Check for issued credentials
+          ansible.builtin.stat:
+            path: "{{ provision_tmp.path }}/credentials.env"
+          register: provision_issued
           when: provision_tmp.path is defined
+
+        - name: Remove the working directory when no credentials were issued
+          ansible.builtin.file:
+            path: "{{ provision_tmp.path }}"
+            state: absent
+          when: provision_tmp.path is defined and not provision_issued.stat.exists
+
+        - name: Fail, naming where any issued credentials are
+          ansible.builtin.fail:
+            msg: >-
+              Provisioning failed at '{{ ansible_failed_task.name }}'.
+              {% if provision_issued.stat.exists | default(false) %}The client was created; its credentials are in
+              {{ provision_tmp.path }}/credentials.env on {{ inventory_hostname }} (root only).
+              Store them, then remove that directory.{% else %}Nothing was issued.{% endif %}
 
     - name: Report
       ansible.builtin.debug:
