@@ -33,6 +33,8 @@ public class SecurityConfig {
                         .anyRequest().hasRole("API_CLIENT"))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'none'; frame-ancestors 'none'")))
                 .addFilterBefore(new ApiKeyAuthenticationFilter(apiClientService, problemWriter),
                         AnonymousAuthenticationFilter.class)
                 .exceptionHandling(e -> e

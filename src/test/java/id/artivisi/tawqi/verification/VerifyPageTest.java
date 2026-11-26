@@ -180,7 +180,9 @@ class VerifyPageTest {
         ResponseEntity<String> form = get("/verify");
         Matcher m = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(form.getBody());
         assertThat(m.find()).as("CSRF token on the upload form").isTrue();
-        String cookie = form.getHeaders().getFirst(HttpHeaders.SET_COOKIE).split(";")[0];
+        String setCookie = form.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
+        assertThat(setCookie).contains("SameSite=Strict", "HttpOnly");
+        String cookie = setCookie.split(";")[0];
 
         HttpHeaders pdfHeaders = new HttpHeaders();
         pdfHeaders.setContentType(MediaType.APPLICATION_PDF);

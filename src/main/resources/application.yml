@@ -41,6 +41,11 @@ management:
       mode: full
 
 server:
+  servlet:
+    session:
+      cookie:
+        same-site: strict
+        http-only: true
   # Client IP and host from the TLS reverse proxy (X-Forwarded-*), trusted only from internal addresses.
   forward-headers-strategy: native
 

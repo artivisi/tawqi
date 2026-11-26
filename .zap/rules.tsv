@@ -1,0 +1,12 @@
+# ZAP alert handling for the DAST tests (src/test/java/.../security).
+# Format: plugin_id<TAB>action<TAB>name
+# IGNORE: not counted. WARN: logged, not counted. Unlisted High/Medium alerts fail the test.
+# Every IGNORE states why it does not apply.
+
+# Informational, not a finding for this application
+10049	IGNORE	Storable and Cacheable Content (public verify pages are cacheable by design; PDFs are no-store)
+10109	IGNORE	Modern Web Application (informational)
+10096	IGNORE	Timestamp Disclosure (signing times are the page content)
+10027	WARN	Information Disclosure - Suspicious Comments
+# HSTS is set by the TLS reverse proxy; DAST runs over plain HTTP.
+10035	IGNORE	Strict-Transport-Security Header (TLS terminates at the reverse proxy)

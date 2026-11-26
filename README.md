@@ -30,6 +30,8 @@ Requires Java 25 and Docker (tests start PostgreSQL, Vault, ZAP and an HTTPS web
 |---|---|
 | Secret scanning (Gitleaks, TruffleHog) | CI, blocks all other jobs |
 | SpotBugs + FindSecBugs | `./mvnw verify` |
+| DAST (OWASP ZAP, verify host and API) | `./mvnw verify`; `-Ddast.quick=true` caps active scans at 2 minutes |
+| Functional tests (Playwright) and manual screenshots | `./mvnw verify`; manual site via `publish-manual.yml` |
 | CodeQL, Semgrep (`.semgrep/` project invariants must pass) | CI |
 | OWASP Dependency-Check | CI, `./mvnw dependency-check:check` |
 | Coverage | JaCoCo → Codecov |

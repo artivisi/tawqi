@@ -158,6 +158,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `.gitleaks.toml` | DONE | NIK, NPWP, Tawqi API key, Vault tokens |
 | SonarCloud, Codecov | CONFIG DONE | Needs registration on sonarcloud.io / codecov.io and repo secrets |
 | Playwright functional tests (`ui/PlaywrightTestBase`) | DONE | Real sign/verify hosts via Chromium host-resolver rules; debug artifacts on failure |
+| ZAP DAST (`security/VerifyHostDastTest`, `ApiDastTest`) | DONE | ZAP in Testcontainers through real host routing; fails on High/Medium; `.zap/rules.tsv`; reports in `target/security-reports/` |
 | User manual site (`manual/UserManualGenerator`) + `publish-manual.yml` | DONE | docs/manual → GitHub Pages; screenshots from functional tests; `UserManualCoverageTest` |
 
 ### Deployment — PARTIAL
