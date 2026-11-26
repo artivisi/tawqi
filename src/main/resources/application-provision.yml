@@ -1,0 +1,4 @@
+# One-shot provisioning run (ProvisionRunner): no HTTP or management server, exits when done.
+spring:
+  main:
+    web-application-type: none

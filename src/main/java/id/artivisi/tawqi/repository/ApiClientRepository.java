@@ -8,4 +8,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ApiClientRepository extends JpaRepository<ApiClient, UUID> {
 
     Optional<ApiClient> findByKeyHash(String keyHash);
+
+    boolean existsByName(String name);
 }

@@ -1,0 +1,161 @@
+---
+# Load one client application's Tawqi data into an installation and store its credentials
+# encrypted with Ansible Vault. Used until the admin pages exist; rerun per application and
+# per installation.
+#   ./deploy.sh <client> <instance> provision.yml -e provision_app=<app>
+#
+# Input (plain, committed): <client_dir>/provision/<instance>/<app>.yml, a `provision` root
+#   with document-types (new ones only; may be empty) and api-clients (exactly one, named <app>).
+# Output (Ansible Vault, committed): <client_dir>/secrets/<instance>/apps/<app>.vault.yml with
+#   tawqi_base_url, tawqi_api_key, tawqi_webhook_secret. Refuses to run when it exists.
+# The run is one transaction on the server (ProvisionRunner); the key and secret exist in
+# plain text only in a root-owned temporary directory that is removed afterwards.
+
+- name: Provision Tawqi data for one application
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+    - vars/instance.yml
+  vars:
+    provision_data_file: "{{ client_dir }}/provision/{{ tawqi_code }}/{{ provision_app }}.yml"
+    provision_output_file: "{{ client_dir }}/secrets/{{ tawqi_code }}/apps/{{ provision_app }}.vault.yml"
+
+  pre_tasks:
+    - name: Validate provision settings
+      ansible.builtin.include_tasks: tasks/require-vars.yml
+      vars:
+        required_vars:
+          - tawqi_code
+          - tawqi_sign_host
+          - client_dir
+          - provision_app
+      tags: [always]
+
+    - name: Check the data file and the output file
+      ansible.builtin.stat:
+        path: "{{ item }}"
+      loop:
+        - "{{ provision_data_file }}"
+        - "{{ provision_output_file }}"
+      delegate_to: localhost
+      become: false
+      register: provision_local_files
+
+    - name: Fail when the data file is missing
+      ansible.builtin.fail:
+        msg: "{{ provision_data_file }} not found"
+      when: not provision_local_files.results[0].stat.exists
+
+    - name: Fail when credentials for this application already exist
+      ansible.builtin.fail:
+        msg: >-
+          {{ provision_output_file }} exists: {{ provision_app }} is already provisioned on
+          {{ tawqi_code }}. Revoke and reissue its key instead of provisioning again.
+      when: provision_local_files.results[1].stat.exists
+
+    - name: Fail unless the data file has exactly one API client, named {{ provision_app }}
+      ansible.builtin.fail:
+        msg: "{{ provision_data_file }}: api-clients must be exactly one entry named {{ provision_app }}"
+      vars:
+        provision_clients: "{{ (lookup('ansible.builtin.file', provision_data_file) | from_yaml).provision['api-clients'] }}"
+      when: provision_clients | map(attribute='name') | list != [provision_app]
+
+    - name: Check that the installation is set up
+      ansible.builtin.stat:
+        path: "{{ tawqi_jar }}"
+      register: provision_jar
+
+    - name: Fail when no release is deployed
+      ansible.builtin.fail:
+        msg: "{{ tawqi_jar }} not found; run deploy.yml for {{ tawqi_code }} first."
+      when: not provision_jar.stat.exists
+
+  tasks:
+    - name: Provision and collect credentials
+      block:
+        - name: Create a private working directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: "tawqi-provision-{{ tawqi_code }}-"
+          register: provision_tmp
+
+        - name: Hand the working directory to {{ tawqi_user }}
+          ansible.builtin.file:
+            path: "{{ provision_tmp.path }}"
+            owner: "{{ tawqi_user }}"
+            group: "{{ tawqi_user }}"
+            mode: "0700"
+
+        - name: Upload the data file
+          ansible.builtin.copy:
+            src: "{{ provision_data_file }}"
+            dest: "{{ provision_tmp.path }}/data.yml"
+            owner: "{{ tawqi_user }}"
+            group: "{{ tawqi_user }}"
+            mode: "0400"
+
+        - name: Run the provision profile with the installation's environment
+          ansible.builtin.command:
+            argv:
+              - systemd-run
+              - --wait
+              - --pipe
+              - --collect
+              - --quiet
+              - "--uid={{ tawqi_user }}"
+              - "--gid={{ tawqi_user }}"
+              - "--working-directory={{ tawqi_app_dir }}"
+              - "--property=EnvironmentFile={{ tawqi_env_file }}"
+              - --property=RuntimeMaxSec=300
+              - --property=UMask=0077
+              - "{{ java_bin }}"
+              - -Xmx256m
+              - -Dfile.encoding=UTF-8
+              - -Duser.timezone=UTC
+              - -jar
+              - "{{ tawqi_jar }}"
+              - --spring.profiles.active=prod,provision
+              - "--tawqi.provision.file={{ provision_tmp.path }}/data.yml"
+              - "--tawqi.provision.credentials-file={{ provision_tmp.path }}/credentials.env"
+          register: provision_run
+          changed_when: true
+
+        - name: Read the issued credentials
+          ansible.builtin.slurp:
+            src: "{{ provision_tmp.path }}/credentials.env"
+          register: provision_credentials
+          no_log: true
+
+        - name: Store the credentials encrypted with Ansible Vault
+          ansible.builtin.command:
+            argv:
+              - "{{ ansible_playbook_python | dirname }}/ansible-vault"
+              - encrypt
+              - --output
+              - "{{ provision_output_file }}"
+              - /dev/stdin
+            stdin: |
+              ---
+              # Tawqi API credentials for {{ provision_app }} on {{ tawqi_code }}, issued {{ now(utc=true).strftime('%Y-%m-%d') }}.
+              tawqi_base_url: https://{{ tawqi_sign_host }}/api/v1/
+              tawqi_api_key: {{ provision_lines[provision_app ~ '.api-key'] }}
+              tawqi_webhook_secret: {{ provision_lines[provision_app ~ '.webhook-secret'] }}
+            creates: "{{ provision_output_file }}"
+          vars:
+            provision_lines: >-
+              {{ dict(provision_credentials.content | b64decode | trim | split('\n')
+                 | map('regex_search', '^([^=]+)=(.*)$', '\\1', '\\2')) }}
+          delegate_to: localhost
+          become: false
+          no_log: true
+      always:
+        - name: Remove the working directory
+          ansible.builtin.file:
+            path: "{{ provision_tmp.path }}"
+            state: absent
+          when: provision_tmp.path is defined
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ provision_app }} provisioned on {{ tawqi_code }}; credentials in {{ provision_output_file }}"

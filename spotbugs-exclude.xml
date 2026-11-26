@@ -22,6 +22,7 @@ to be a false positive, with a comment stating which.
             <Package name="id.artivisi.tawqi.config"/>
             <Package name="id.artivisi.tawqi.web"/>
             <Package name="id.artivisi.tawqi.demo"/>
+            <Package name="id.artivisi.tawqi.provision"/>
         </Or>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
     </Match>
