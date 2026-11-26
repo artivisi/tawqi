@@ -61,3 +61,24 @@
     - "{{ tawqi_server_port }}"
     - "{{ tawqi_management_port }}"
   when: validate_other_ports.stdout_lines | select('search', '=' ~ item ~ '$') | list | length > 0
+
+- name: Count other installations on this host
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      ls -1d /opt/tawqi-*/tawqi.env 2>/dev/null | grep -vx "/opt/tawqi-{{ tawqi_code }}/tawqi.env" | wc -l
+    executable: /bin/bash
+  register: validate_other_installations
+  changed_when: false
+  failed_when: false
+
+- name: Fail when this installation does not fit in memory beside the others
+  vars:
+    validate_needed_mb: >-
+      {{ site_base_memtotal_mb + site_per_installation_memtotal_mb
+         * (validate_other_installations.stdout | trim | int + 1) }}
+  ansible.builtin.fail:
+    msg: >-
+      Host has {{ ansible_facts['memtotal_mb'] }} MB RAM; {{ validate_other_installations.stdout | trim }}
+      other installation(s) plus this one need {{ validate_needed_mb }} MB. Resize the host first.
+  when: ansible_facts['memtotal_mb'] | int < validate_needed_mb | int

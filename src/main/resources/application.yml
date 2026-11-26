@@ -5,6 +5,10 @@
 spring:
   application:
     name: tawqi
+  autoconfigure:
+    # No in-memory default user: it logs a generated password at startup. API clients
+    # authenticate by API key; the portal brings its own user store.
+    exclude: org.springframework.boot.security.autoconfigure.UserDetailsServiceAutoConfiguration
   threads:
     virtual:
       enabled: true

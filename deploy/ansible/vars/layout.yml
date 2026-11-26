@@ -22,9 +22,13 @@ tawqi_backup_root: /var/backups/tawqi
 tawqi_backup_conf_dir: /etc/tawqi-backup
 acme_webroot: /var/www/letsencrypt
 
-# Minimum size for site.yml (PostgreSQL + Vault + two JVMs). harden.yml has no minimum.
-site_min_vcpus: 2
-site_min_memtotal_mb: 3600
+# Host sizing (harden.yml has no minimum). PostgreSQL + Vault + nginx + OS take the base;
+# each installation adds one JVM (heap + metaspace + native). site.yml needs room for one
+# installation; instance.yml refuses an installation that does not fit beside the existing
+# ones. A "2 GB" VPS reports ~1960 MB MemTotal: one installation fits, two need ~4 GB.
+site_min_vcpus: 1
+site_base_memtotal_mb: 800
+site_per_installation_memtotal_mb: 1100
 
 # Clock offset (seconds) above which the chrony check logs an error (docs/deployment.md).
 chrony_max_offset_seconds: 1

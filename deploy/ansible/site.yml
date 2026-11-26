@@ -20,11 +20,12 @@
       ansible.builtin.fail:
         msg: >-
           Host has {{ ansible_facts['processor_vcpus'] }} vCPU and {{ ansible_facts['memtotal_mb'] }} MB RAM;
-          site.yml needs at least {{ site_min_vcpus }} vCPU and {{ site_min_memtotal_mb }} MB.
+          site.yml needs at least {{ site_min_vcpus }} vCPU and
+          {{ site_base_memtotal_mb + site_per_installation_memtotal_mb }} MB (room for one installation).
           Resize the host first (README.md).
       when: >-
         ansible_facts['processor_vcpus'] | int < site_min_vcpus
-        or ansible_facts['memtotal_mb'] | int < site_min_memtotal_mb
+        or ansible_facts['memtotal_mb'] | int < site_base_memtotal_mb + site_per_installation_memtotal_mb
 
   roles:
     - common

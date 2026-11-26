@@ -31,6 +31,16 @@
     - tawqi-tls.conf
   notify: Reload nginx
 
+- name: Hide the nginx version
+  # The distribution nginx.conf sets server_tokens itself; a second definition in conf.d
+  # is a configuration error, so the existing line is replaced in place.
+  ansible.builtin.lineinfile:
+    path: /etc/nginx/nginx.conf
+    regexp: '^\s*#?\s*server_tokens\s'
+    line: "\tserver_tokens off;"
+    insertafter: '^http\s*\{'
+  notify: Reload nginx
+
 - name: Install http-level settings
   ansible.builtin.template:
     src: tawqi-http.conf.j2
