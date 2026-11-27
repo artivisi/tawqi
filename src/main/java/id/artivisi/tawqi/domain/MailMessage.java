@@ -72,6 +72,17 @@ public class MailMessage extends BaseAuditableEntity {
         setUpdatedBy(actor);
     }
 
+    /** Admin retry of a FAILED message: due now, attempts counted afresh. */
+    public void requeue(Instant now, String actor) {
+        if (status != Status.FAILED) {
+            throw new IllegalStateException("Mail " + getId() + " is " + status + ", not FAILED");
+        }
+        status = Status.PENDING;
+        attempts = 0;
+        nextAttemptAt = now;
+        setUpdatedBy(actor);
+    }
+
     public void recordSuccess(Instant at) {
         attempts++;
         lastAttemptAt = at;

@@ -19,4 +19,6 @@ public interface SigningRequestRepository extends JpaRepository<SigningRequest, 
     List<SigningRequest> findBySignerInOrderByCreatedAtDesc(List<Signer> signers);
 
     Optional<SigningRequest> findByWorkflowAndSigner(SigningWorkflow workflow, Signer signer);
+
+    long countBySignerAndStatus(Signer signer, SigningRequestStatus status);
 }

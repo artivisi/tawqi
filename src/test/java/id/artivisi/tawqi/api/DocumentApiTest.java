@@ -176,7 +176,7 @@ class DocumentApiTest {
     void revokedKeyIs401() {
         var issued = apiClientService.create("revoked-" + UUID.randomUUID().toString().substring(0, 8),
                 Set.of(letterType), Set.of(kaprodi.getUsername()), "test");
-        apiClientService.revoke(issued.client().getId(), "test");
+        apiClientService.revoke(issued.client().getId(), "test", null);
         assertThat(submit(issued.apiKey(), submitMetadata()).getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 

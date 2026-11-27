@@ -1,6 +1,6 @@
 # Panduan Pengguna Tawqi (draf)
 
-Draf panduan untuk institusi pengguna Tawqi. Halaman verifikasi publik dan portal penanda tangan sudah tersedia, dan tangkapan layarnya diambil otomatis oleh _functional test_. Halaman admin belum memiliki antarmuka, sehingga panduan admin ditulis pada tingkat langkah kerja: apa yang dilakukan, oleh siapa, dan data apa yang dicatat.
+Draf panduan untuk institusi pengguna Tawqi. Halaman verifikasi publik, portal penanda tangan, dan halaman admin sudah tersedia, dan tangkapan layarnya diambil otomatis oleh _functional test_. Halaman admin belum memiliki antarmuka, sehingga panduan admin ditulis pada tingkat langkah kerja: apa yang dilakukan, oleh siapa, dan data apa yang dicatat.
 
 Panduan ini sekaligus menjadi acuan antarmuka. Setiap langkah di sini harus dapat dijalankan di aplikasi, dan setiap catatan yang disebut harus tersimpan.
 

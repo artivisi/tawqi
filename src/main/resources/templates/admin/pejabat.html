@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Pejabat</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="heading-row">
+        <h1>Pejabat dan admin</h1>
+        <a class="button" th:href="@{/admin/pejabat/baru}">Daftarkan jabatan</a>
+    </div>
+    <p class="muted">Satu akun untuk satu orang, satu baris jabatan untuk setiap SK pengangkatan. Admin tanpa jabatan
+        juga tercantum di sini.</p>
+
+    <section class="card table-scroll">
+        <p class="muted" th:if="${accounts.isEmpty()}">Belum ada akun.</p>
+        <table class="table" th:unless="${accounts.isEmpty()}">
+            <thead>
+            <tr><th>Email</th><th>Jabatan</th><th>Identitas</th><th>Authenticator</th><th>Masuk terakhir</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="a : ${accounts}" th:attr="data-account=${a.email()}">
+                <td>
+                    <a th:href="@{/admin/pejabat/{id}(id=${a.id()})}" th:text="${a.email()}">email</a>
+                    <span class="badge badge-admin" th:if="${a.admin()}">Admin</span>
+                </td>
+                <td>
+                    <span th:each="p, st : ${a.positions()}"><span th:text="${p}">Jabatan</span><br th:unless="${st.last}"></span>
+                    <span class="muted" th:if="${a.positions().isEmpty()}">Tidak ada</span>
+                    <span class="badge badge-awaiting_activation" th:if="${a.awaitingActivation() > 0}"
+                          th:text="${a.awaitingActivation()} + ' menunggu aktivasi'">1 menunggu aktivasi</span>
+                </td>
+                <td th:attr="data-identity=${a.identityChecked()}">
+                    <span th:if="${a.identityChecked()}">Diperiksa</span>
+                    <span th:unless="${a.identityChecked()}" class="badge badge-out_of_term">Belum</span>
+                </td>
+                <td th:text="${a.totpEnrolled()} ? 'Terdaftar' : 'Belum'">Terdaftar</td>
+                <td class="nowrap" th:text="${a.lastLoginAt() != null} ? ${@fmt.dateTime(a.lastLoginAt())} : '-'">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <form class="card" method="post" th:action="@{/admin/admin}">
+        <h2>Tambah admin</h2>
+        <p class="muted">Admin masuk dengan akun Google institusi, seperti pejabat. Domain yang diizinkan:
+            <span class="code" th:text="${#strings.listJoin(allowedDomains, ', ')}">domain</span>.</p>
+        <label for="admin-email">Email</label>
+        <input id="admin-email" name="email" type="email" class="text-input" required>
+        <button type="submit" class="button">Jadikan admin</button>
+    </form>
+</div>
+</body>
+</html>

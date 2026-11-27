@@ -4,6 +4,7 @@ import id.artivisi.tawqi.domain.DocumentType;
 import id.artivisi.tawqi.repository.ApiClientRepository;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
+import id.artivisi.tawqi.service.AdminService;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.PortalAccountService;
 import java.io.IOException;
@@ -30,7 +31,8 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Loads document types, API clients and personal signers into an installation until the admin pages exist
+ * Loads document types, API clients, personal signers and admins into an installation, for the
+ * first admin and for repeatable setups
  * (profile {@code provision}, run once next to the service with its environment and
  * {@code spring.main.web-application-type=none}). All entries are written in one transaction,
  * the credentials file last, so a failure leaves neither rows nor a file. Keys and secrets are
@@ -49,12 +51,14 @@ public class ProvisionRunner implements ApplicationRunner {
     private final ApiClientService apiClientService;
     private final SignerRepository signerRepository;
     private final PortalAccountService portalAccountService;
+    private final AdminService adminService;
     private final TransactionTemplate transaction;
 
     public ProvisionRunner(ProvisionProperties properties, DocumentTypeRepository documentTypeRepository,
                            ApiClientRepository apiClientRepository, ApiClientService apiClientService,
                            SignerRepository signerRepository, PortalAccountService portalAccountService,
-                           TransactionTemplate transaction) {
+                           AdminService adminService, TransactionTemplate transaction) {
+        this.adminService = adminService;
         this.signerRepository = signerRepository;
         this.portalAccountService = portalAccountService;
         this.properties = properties;
@@ -112,14 +116,18 @@ public class ProvisionRunner implements ApplicationRunner {
             for (String email : file.totpResets()) {
                 portalAccountService.resetTotp(email, ACTOR);
             }
+            for (String email : file.admins()) {
+                adminService.grantAdmin(email, ACTOR, null);
+            }
             if (!lines.isEmpty()) {
                 writeCredentials(credentials, lines);
             }
         });
         log.info("Provisioned {} document types, {} API clients, {} personal signers, {} return URLs, "
-                        + "{} client scopes, {} TOTP resets{}",
+                        + "{} client scopes, {} TOTP resets, {} admins{}",
                 file.documentTypes().size(), file.apiClients().size(), file.personalSigners().size(),
                 file.portalReturnUrls().size(), file.apiClientScopes().size(), file.totpResets().size(),
+                file.admins().size(),
                 file.apiClients().isEmpty() ? "" : "; credentials written to " + credentials.toAbsolutePath());
     }
 
@@ -135,9 +143,9 @@ public class ProvisionRunner implements ApplicationRunner {
                     .orElseThrow(() -> new IllegalStateException("Provision file " + path + " has no 'provision' root"));
             if (file.documentTypes() == null || file.apiClients() == null || file.personalSigners() == null
                     || file.portalReturnUrls() == null || file.apiClientScopes() == null
-                    || file.totpResets() == null) {
+                    || file.totpResets() == null || file.admins() == null) {
                 throw new IllegalStateException("Provision file " + path + " must list document-types, api-clients, "
-                        + "personal-signers, portal-return-urls, api-client-scopes and totp-resets "
+                        + "personal-signers, portal-return-urls, api-client-scopes, totp-resets and admins "
                         + "(an empty list is allowed)");
             }
             for (ProvisionFile.ApiClientScopeEntry c : file.apiClientScopes()) {

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Key institusi</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="heading-row">
+        <h1>Key institusi</h1>
+        <a class="button" th:href="@{/admin/key-institusi/baru}">Buat key institusi</a>
+    </div>
+    <p class="muted">Key institusi menandatangani dokumen tanpa pejabat yang menekan tombol, misalnya dari anjungan
+        layanan mandiri. Dasarnya SK pimpinan yang menetapkan jenis dokumennya.</p>
+    <section class="card table-scroll">
+        <p class="muted" th:if="${signers.isEmpty()}">Belum ada key institusi.</p>
+        <table class="table" th:unless="${signers.isEmpty()}">
+            <thead><tr><th>Nama</th><th>Kode</th><th>SK</th><th>Jenis dokumen</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="s : ${signers}" th:attr="data-signer=${s.username()}">
+                <td><a th:href="@{/admin/penanda-tangan/{id}(id=${s.id()})}" th:text="${s.displayName()}">nama</a>
+                    <p class="muted small" th:text="${s.roleLabel()}">unit</p></td>
+                <td class="code" th:text="${s.username()}">kode</td>
+                <td th:text="${s.skNumber()}">SK</td>
+                <td class="code small" th:text="${#strings.listJoin(s.documentTypes(), ', ')}">JENIS</td>
+                <td th:insert="~{admin/fragments :: signerState(${s.state()})}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

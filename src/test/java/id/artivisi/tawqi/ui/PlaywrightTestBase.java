@@ -114,6 +114,21 @@ public abstract class PlaywrightTestBase {
     }
 
     /**
+     * From /masuk through the OIDC provider's login form (a container standing in for Google);
+     * {@code hd} null leaves the claim out.
+     */
+    protected void googleLogin(String subject, String mail, boolean verified, String hd) {
+        page.waitForURL("**/masuk**");
+        page.click("text=Masuk dengan Google");
+        page.waitForSelector("input[name=username]");
+        page.fill("input[name=username]", subject);
+        page.fill("textarea[name=claims]", "{\"email\":\"" + mail + "\",\"email_verified\":" + verified
+                + (hd == null ? "" : ",\"hd\":\"" + hd + "\"") + "}");
+        page.click("input[type=submit]");
+        page.waitForURL(url -> url.contains(SIGN_HOST) && !url.contains("/login/oauth2/"));
+    }
+
+    /**
      * Screenshot for the user manual, referenced from docs/manual as
      * {@code screenshots/<name>.png}. Full page, so the whole procedure step is visible.
      */

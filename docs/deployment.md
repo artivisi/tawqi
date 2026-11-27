@@ -132,4 +132,6 @@ Ansible roles and playbooks: `deploy/ansible/` (hardening, PostgreSQL 17, OpenBa
 
 ## Onboarding
 
-Signer and institutional-key onboarding procedures live in the user manual draft, `docs/manual/01-admin.md`.
+Signer and institutional-key onboarding procedures live in the user manual draft, `docs/manual/01-admin.md`, and run on the admin pages (`sign.<host>/admin`).
+
+The first admin of an installation is granted by a provision file with an `admins` list (`provision.yml`); the email must be on `tawqi.portal.allowed-email-domains`, and an account is created when the person holds no position. Further admins are granted on the admin pages. An admin logs in with Google like an official; the role is checked on every admin request, and the last admin cannot be removed.

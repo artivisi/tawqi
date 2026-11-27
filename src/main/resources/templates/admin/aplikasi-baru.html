@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Daftarkan aplikasi</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Daftarkan aplikasi</h1>
+    <form class="card form-grid" method="post" th:action="@{/admin/aplikasi}">
+        <label for="name">Nama aplikasi</label>
+        <div>
+            <input id="name" name="name" class="text-input code" th:value="${name}" pattern="[a-z0-9][a-z0-9\-]*" required>
+            <p class="hint">Huruf kecil, angka, dan tanda hubung, misalnya <span class="code">silincah</span>. Tidak dapat diubah.</p>
+        </div>
+        <label for="portalReturnUrl">Tautan kembali ke aplikasi</label>
+        <div>
+            <input id="portalReturnUrl" name="portalReturnUrl" type="url" class="text-input" th:value="${portalReturnUrl}">
+            <p class="hint">Opsional. Ditampilkan setelah aktivasi yang dimulai dari tombol aplikasi ini
+                (<span class="code">/aktivasi?client=nama</span>).</p>
+        </div>
+        <fieldset class="choices form-full">
+            <legend>Jenis dokumen yang boleh dikirim</legend>
+            <p class="muted" th:if="${documentTypes.isEmpty()}">Belum ada jenis dokumen.</p>
+            <label class="check" th:each="t : ${documentTypes}">
+                <input type="checkbox" name="documentTypes" th:value="${t.code()}" th:checked="${selectedTypes.contains(t.code())}">
+                <span><span th:text="${t.name()}">Nama</span> <span class="code muted" th:text="${t.code()}">KODE</span></span>
+            </label>
+        </fieldset>
+        <p class="muted form-full">Penanda tangan dipilih setelah aplikasi dibuat, di halaman aplikasi, atau saat
+            mendaftarkan jabatan.</p>
+        <div class="form-full">
+            <button type="submit" class="button">Daftarkan dan terbitkan API key</button>
+            <a class="button button-plain" th:href="@{/admin/aplikasi}">Batal</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>

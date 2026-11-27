@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="${detail.signer().roleLabel()}">Penanda tangan</title>
+</head>
+<body>
+<div layout:fragment="content" th:with="s=${detail.signer()}">
+    <h1><span th:text="${s.displayName()}">Nama</span>
+        <span th:replace="~{admin/fragments :: signerState(${s.state()})}"></span></h1>
+
+    <section class="card">
+        <h2 th:text="${s.type().name() == 'PERSONAL'} ? 'Jabatan' : 'Key institusi'">Jabatan</h2>
+        <dl class="fields">
+            <th:block th:if="${s.type().name() == 'PERSONAL'}">
+                <dt>Jabatan</dt>
+                <dd th:text="${s.roleLabel()}">Jabatan</dd>
+                <dt>Akun</dt>
+                <dd><a th:href="@{/admin/pejabat/{id}(id=${s.accountId()})}" th:text="${s.email()}">email</a></dd>
+                <dt>SK pengangkatan</dt>
+                <dd th:text="${s.skNumber()} + ', ' + ${@fmt.date(s.skDate())}">SK</dd>
+                <dt>Masa jabatan</dt>
+                <dd th:text="${@fmt.date(s.termStart())} + ' – ' + ${@fmt.date(s.termEnd())}">masa</dd>
+                <dt>Persetujuan</dt>
+                <dd th:text="${s.consentAcceptedAt() != null} ? 'Diterima ' + ${@fmt.dateTime(s.consentAcceptedAt())} : 'Belum (menunggu aktivasi)'">-</dd>
+            </th:block>
+            <th:block th:if="${s.type().name() == 'INSTITUTIONAL'}">
+                <dt>Unit</dt>
+                <dd th:text="${s.roleLabel()}">Unit</dd>
+                <dt>SK penetapan</dt>
+                <dd th:text="${s.skNumber()} + ', ' + ${@fmt.date(s.skDate())}">SK</dd>
+                <dt>Penanggung jawab</dt>
+                <dd th:text="${s.accountablePosition()}">Jabatan</dd>
+            </th:block>
+            <dt>Kode</dt>
+            <dd class="code" th:text="${s.username()}">kode</dd>
+            <dt>Aplikasi</dt>
+            <dd th:text="${s.apiClients().isEmpty()} ? 'Tidak ada' : ${#strings.listJoin(s.apiClients(), ', ')}">aplikasi</dd>
+            <dt>Dokumen menunggu</dt>
+            <dd th:text="${s.pendingRequests()}">0</dd>
+            <th:block th:if="${s.endedAt() != null}">
+                <dt>Dihentikan</dt>
+                <dd th:text="${@fmt.dateTime(s.endedAt())} + ' oleh ' + ${s.endedBy()} + ': ' + ${s.endReason()}">-</dd>
+            </th:block>
+        </dl>
+    </section>
+
+    <form class="card" method="post" th:if="${s.endedAt() == null}"
+          th:action="@{/admin/penanda-tangan/{id}/jenis-dokumen(id=${s.id()})}">
+        <div th:replace="~{admin/fragments :: documentTypeChoice(${documentTypes}, ${s.documentTypes()})}"></div>
+        <button type="submit" class="button">Simpan jenis dokumen</button>
+    </form>
+
+    <section class="card">
+        <h2>Sertifikat</h2>
+        <p class="muted" th:if="${detail.certificates().isEmpty()}">Belum ada. Sertifikat jabatan diterbitkan saat
+            pejabat menyelesaikan aktivasi.</p>
+        <div class="table-scroll" th:unless="${detail.certificates().isEmpty()}">
+            <table class="table">
+                <thead><tr><th>Nomor seri</th><th>Terbit</th><th>Berlaku sampai</th><th>Status</th></tr></thead>
+                <tbody>
+                <tr th:each="c : ${detail.certificates()}">
+                    <td class="code small" th:text="${c.serial()}">serial</td>
+                    <td class="nowrap" th:text="${@fmt.date(c.issuedAt())}">terbit</td>
+                    <td class="nowrap" th:text="${@fmt.date(c.expiresAt())}">sampai</td>
+                    <td th:text="${c.active()} ? 'Aktif' : 'Dicabut ' + ${@fmt.date(c.revokedAt())} + ': ' + ${c.revocationReason()}"
+                        th:attr="data-certificate=${c.active()} ? 'active' : 'revoked'">Aktif</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <form class="card" method="post" th:if="${s.endedAt() == null}"
+          th:action="@{/admin/penanda-tangan/{id}/akhiri(id=${s.id()})}">
+        <h2>Hentikan</h2>
+        <p class="muted">Untuk masa jabatan berakhir, pindah jabatan, atau dugaan penyalahgunaan. Sertifikat dicabut
+            dan tercantum di CRL. Dokumen yang sudah ditandatangani tetap sah. Pengganti didaftarkan sebagai jabatan
+            baru dengan kode baru.</p>
+        <label for="reason">Alasan</label>
+        <textarea id="reason" name="reason" rows="2" required></textarea>
+        <button type="submit" class="button button-secondary">Hentikan dan cabut sertifikat</button>
+    </form>
+
+    <section class="card">
+        <h2>Audit log</h2>
+        <div th:replace="~{admin/fragments :: auditTable(${detail.audit()})}"></div>
+    </section>
+</div>
+</body>
+</html>

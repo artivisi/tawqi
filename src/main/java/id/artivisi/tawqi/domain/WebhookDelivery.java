@@ -75,6 +75,16 @@ public class WebhookDelivery extends BaseAuditableEntity {
         }
     }
 
+    /** Admin retry of a FAILED delivery: sent again with the same body, attempts counted afresh. */
+    public void requeue(String actor) {
+        if (status != Status.FAILED) {
+            throw new IllegalStateException("Webhook delivery " + getId() + " is " + status + ", not FAILED");
+        }
+        status = Status.PENDING;
+        attempts = 0;
+        setUpdatedBy(actor);
+    }
+
     public void recordSuccess(Instant at) {
         attempts++;
         lastAttemptAt = at;

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Buat key institusi</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Buat key institusi</h1>
+    <p class="muted">Tawqi membuat key di OpenBao dan langsung menerbitkan sertifikat atas nama unit dan institusi.</p>
+    <form class="card form-grid" method="post" th:action="@{/admin/key-institusi}">
+        <label for="displayName">Nama key</label>
+        <div>
+            <input id="displayName" name="displayName" class="text-input" th:value="${form.displayName()}" required>
+            <p class="hint">Tercantum di sertifikat, misalnya "Layanan Akademik Mandiri".</p>
+        </div>
+        <label for="unitName">Unit penanggung jawab</label>
+        <input id="unitName" name="unitName" class="text-input" th:value="${form.unitName()}" required>
+        <label for="accountablePosition">Jabatan penanggung jawab</label>
+        <input id="accountablePosition" name="accountablePosition" class="text-input"
+               th:value="${form.accountablePosition()}" required>
+        <label for="skNumber">Nomor SK penetapan</label>
+        <input id="skNumber" name="skNumber" class="text-input" th:value="${form.skNumber()}" required>
+        <label for="skDate">Tanggal SK</label>
+        <input id="skDate" name="skDate" type="date" class="text-input" th:value="${form.skDate()}" required>
+        <label for="username">Kode key</label>
+        <div>
+            <input id="username" name="username" class="text-input code" th:value="${form.username()}"
+                   pattern="[a-z0-9][a-z0-9.\-]*" required>
+            <p class="hint">Dipakai aplikasi sebagai <span class="code">institutionalKey</span>. Tidak dapat diubah.</p>
+        </div>
+        <div class="form-full" th:insert="~{admin/fragments :: documentTypeChoice(${documentTypes}, ${form.documentTypes()})}"></div>
+        <fieldset class="choices form-full">
+            <legend>Aplikasi yang boleh memakai key ini</legend>
+            <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
+            <label class="check" th:each="c : ${clients}">
+                <input type="checkbox" name="apiClients" th:value="${c.name()}"
+                       th:checked="${form.apiClients().contains(c.name())}">
+                <span class="code" th:text="${c.name()}">aplikasi</span>
+            </label>
+        </fieldset>
+        <div class="form-full">
+            <button type="submit" class="button">Buat dan terbitkan sertifikat</button>
+            <a class="button button-plain" th:href="@{/admin/key-institusi}">Batal</a>
+        </div>
+    </form>
+</div>
+</body>
+</html>

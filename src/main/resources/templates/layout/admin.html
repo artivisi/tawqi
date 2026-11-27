@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title layout:title-pattern="$CONTENT_TITLE · Admin · $LAYOUT_TITLE" th:text="${institutionName}">Institusi</title>
+    <link rel="stylesheet" th:href="@{/css/tawqi.css}">
+</head>
+<body class="admin">
+<header class="site-header">
+    <div class="wrap site-header-row">
+        <div>
+            <p class="site-institution" th:text="${institutionName}">Institusi</p>
+            <p class="site-service">Tanda Tangan Elektronik · Admin</p>
+        </div>
+        <form method="post" th:action="@{/keluar}" class="site-account">
+            <span th:text="${userEmail}">nama@institusi.ac.id</span>
+            <button type="submit" class="link-button">Keluar</button>
+        </form>
+    </div>
+</header>
+<nav class="site-nav">
+    <div class="wrap">
+        <a th:href="@{/admin}">Ringkasan</a>
+        <a th:href="@{/admin/pejabat}">Pejabat</a>
+        <a th:href="@{/admin/key-institusi}">Key institusi</a>
+        <a th:href="@{/admin/aplikasi}">Aplikasi</a>
+        <a th:href="@{/admin/jenis-dokumen}">Jenis dokumen</a>
+        <a th:href="@{/admin/dokumen}">Dokumen</a>
+        <a th:href="@{/admin/audit}">Audit log</a>
+        <a th:href="@{/admin/pengiriman}">Pengiriman</a>
+        <a th:href="@{/admin/sistem}">Sistem</a>
+        <a th:if="${userIsSigner}" th:href="@{/dokumen}" class="nav-aside">Dokumen saya</a>
+    </div>
+</nav>
+<main class="wrap">
+    <section class="status status-valid" th:if="${done != null}" data-flash="done">
+        <p th:text="${done}">Tersimpan.</p>
+    </section>
+    <section class="status status-invalid" th:if="${error != null}" data-flash="error">
+        <p class="status-label">Tidak disimpan</p>
+        <p class="code" th:text="${error}">Alasan</p>
+    </section>
+    <th:block layout:fragment="content"></th:block>
+</main>
+</body>
+</html>

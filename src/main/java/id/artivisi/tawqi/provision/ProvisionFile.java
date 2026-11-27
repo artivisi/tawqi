@@ -9,7 +9,8 @@ import java.util.List;
  * {@code tawqi.provision.file}. Every section must be present; an empty list is allowed.
  * Document types, API clients and signers are new entries: an existing code, client name or
  * signer username is an error. {@code portalReturnUrls}, {@code apiClientScopes} and
- * {@code totpResets} change existing records.
+ * {@code totpResets} change existing records. {@code admins}: emails granted the admin role
+ * (the first admin of an installation; later ones are granted on the admin pages).
  */
 public record ProvisionFile(
         List<DocumentTypeEntry> documentTypes,
@@ -17,7 +18,8 @@ public record ProvisionFile(
         List<PersonalSignerEntry> personalSigners,
         List<PortalReturnUrlEntry> portalReturnUrls,
         List<ApiClientScopeEntry> apiClientScopes,
-        List<String> totpResets) {
+        List<String> totpResets,
+        List<String> admins) {
 
     public record DocumentTypeEntry(String code, String name) {
     }

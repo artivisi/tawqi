@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="${detail.client().name()}">Aplikasi</title>
+</head>
+<body>
+<div layout:fragment="content" th:with="c=${detail.client()}">
+    <h1><span class="code" th:text="${c.name()}">nama</span>
+        <span th:if="${c.revoked()}" class="badge badge-ended">Dicabut</span></h1>
+
+    <section class="card">
+        <dl class="fields">
+            <dt>Awalan API key</dt>
+            <dd class="code" th:text="${c.keyPrefix()} + '…'">tq_</dd>
+            <dt>Didaftarkan</dt>
+            <dd th:text="${@fmt.dateTime(c.createdAt())}">waktu</dd>
+            <th:block th:if="${c.revoked()}">
+                <dt>Dicabut</dt>
+                <dd th:text="${@fmt.dateTime(c.revokedAt())} + ' oleh ' + ${c.revokedBy()}">waktu</dd>
+            </th:block>
+        </dl>
+    </section>
+
+    <form class="card" method="post" th:unless="${c.revoked()}" th:action="@{/admin/aplikasi/{id}/akses(id=${c.id()})}">
+        <h2>Akses</h2>
+        <fieldset class="choices">
+            <legend>Jenis dokumen yang boleh dikirim</legend>
+            <label class="check" th:each="t : ${documentTypes}">
+                <input type="checkbox" name="documentTypes" th:value="${t.code()}" th:checked="${c.documentTypes().contains(t.code())}">
+                <span><span th:text="${t.name()}">Nama</span> <span class="code muted" th:text="${t.code()}">KODE</span></span>
+            </label>
+        </fieldset>
+        <fieldset class="choices">
+            <legend>Penanda tangan yang boleh dituju</legend>
+            <p class="muted" th:if="${signers.isEmpty()}">Belum ada penanda tangan.</p>
+            <label class="check" th:each="s : ${signers}">
+                <input type="checkbox" name="signers" th:value="${s.id()}" th:checked="${c.signerIds().contains(s.id())}">
+                <span><span th:text="${s.displayName()}">Nama</span>, <span th:text="${s.roleLabel()}">jabatan</span>
+                    <span class="code muted" th:text="${s.username()}">kode</span></span>
+            </label>
+        </fieldset>
+        <label for="portalReturnUrl">Tautan kembali ke aplikasi</label>
+        <input id="portalReturnUrl" name="portalReturnUrl" type="url" class="text-input" th:value="${c.portalReturnUrl()}">
+        <button type="submit" class="button">Simpan akses</button>
+    </form>
+
+    <form class="card" method="post" th:unless="${c.revoked()}" th:action="@{/admin/aplikasi/{id}/kredensial(id=${c.id()})}">
+        <h2>Ganti API key</h2>
+        <p class="muted">Menerbitkan API key dan webhook secret baru. API key lama langsung tidak berlaku; aplikasi
+            gagal memanggil Tawqi sampai kredensial baru dipasang.</p>
+        <button type="submit" class="button button-plain">Terbitkan API key baru</button>
+    </form>
+
+    <form class="card" method="post" th:unless="${c.revoked()}" th:action="@{/admin/aplikasi/{id}/cabut(id=${c.id()})}">
+        <h2>Cabut</h2>
+        <p class="muted">Untuk aplikasi yang dihentikan. Nama aplikasi tidak dapat dipakai lagi.</p>
+        <button type="submit" class="button button-secondary">Cabut API key</button>
+    </form>
+
+    <section class="card">
+        <h2>Audit log</h2>
+        <div th:replace="~{admin/fragments :: auditTable(${detail.audit()})}"></div>
+    </section>
+</div>
+</body>
+</html>

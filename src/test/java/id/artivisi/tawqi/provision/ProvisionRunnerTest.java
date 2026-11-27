@@ -14,6 +14,7 @@ import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.MailMessageRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
+import id.artivisi.tawqi.service.AdminService;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.PortalAccountService;
 import java.io.IOException;
@@ -93,6 +94,7 @@ class ProvisionRunnerTest {
                     - client: prov-app
                       document-types: [PROV_SURAT]
                   totp-resets: []
+                  admins: [prov.waket1@test.local, prov.admin@test.local]
                 """);
         r.add("tawqi.provision.file", FILE::toString);
         r.add("tawqi.provision.credentials-file", CREDENTIALS::toString);
@@ -113,7 +115,21 @@ class ProvisionRunnerTest {
     @Autowired
     private MailMessageRepository mailMessageRepository;
     @Autowired
+    private AdminService adminService;
+    @Autowired
     private TransactionTemplate transaction;
+
+    /** admins: an official's existing account gets the role; a person without a position gets an account. */
+    @Test
+    void grantsAdmins() {
+        assertThat(portalAccountRepository.findByEmail("prov.waket1@test.local").orElseThrow().isAdmin()).isTrue();
+        PortalAccount adminOnly = portalAccountRepository.findByEmail("prov.admin@test.local").orElseThrow();
+        assertThat(adminOnly.isAdmin()).isTrue();
+        assertThat(adminOnly.getAdminGrantedBy()).isEqualTo("provision");
+        Integer positions = transaction.execute(s -> portalAccountRepository.findById(adminOnly.getId())
+                .orElseThrow().getSigners().size());
+        assertThat(positions).isZero();
+    }
 
     @Test
     void registersPositionsOfOnePersonUnderOneAccount() {
@@ -161,7 +177,7 @@ class ProvisionRunnerTest {
         Path other = DIR.resolve("again.env");
         ProvisionRunner again = new ProvisionRunner(new ProvisionProperties(FILE.toString(), other.toString()),
                 documentTypeRepository, apiClientRepository, apiClientService, signerRepository,
-                portalAccountService, transaction);
+                portalAccountService, adminService, transaction);
 
         assertThatThrownBy(() -> again.run(new DefaultApplicationArguments()))
                 .hasMessageContaining("document type exists: PROV_SURAT");
@@ -174,7 +190,7 @@ class ProvisionRunnerTest {
         ProvisionRunner again = new ProvisionRunner(
                 new ProvisionProperties(FILE.toString(), CREDENTIALS.toString()),
                 documentTypeRepository, apiClientRepository, apiClientService, signerRepository,
-                portalAccountService, transaction);
+                portalAccountService, adminService, transaction);
 
         assertThatThrownBy(() -> again.run(new DefaultApplicationArguments()))
                 .hasMessageContaining("credentials file exists");

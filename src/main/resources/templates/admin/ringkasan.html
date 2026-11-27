@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Ringkasan</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <section class="status status-invalid" th:unless="${overview.openBaoUp()}" data-openbao="down">
+        <p class="status-label">OpenBao tidak siap</p>
+        <p>Penandatanganan dan aktivasi gagal sampai OpenBao di-<em>unseal</em>. Lihat <a th:href="@{/admin/sistem}">Sistem</a>.</p>
+    </section>
+    <h1>Ringkasan</h1>
+    <div class="tiles">
+        <a class="tile" th:href="@{/admin/pejabat}" data-tile="awaiting-identity">
+            <span class="tile-value" th:text="${overview.awaitingIdentityCheck()}">0</span>
+            <span class="tile-label">Akun belum diperiksa identitasnya</span>
+        </a>
+        <a class="tile" th:href="@{/admin/pejabat}" data-tile="awaiting-activation">
+            <span class="tile-value" th:text="${overview.positionsAwaitingActivation()}">0</span>
+            <span class="tile-label">Jabatan menunggu aktivasi</span>
+        </a>
+        <a class="tile" th:href="@{/admin/dokumen(status='PENDING')}" data-tile="documents-pending">
+            <span class="tile-value" th:text="${overview.documentsPending()}">0</span>
+            <span class="tile-label">Dokumen menunggu tanda tangan</span>
+        </a>
+        <a class="tile" th:classappend="${overview.mailFailed() > 0} ? 'tile-alert'" th:href="@{/admin/pengiriman}"
+           data-tile="mail-failed">
+            <span class="tile-value" th:text="${overview.mailFailed()}">0</span>
+            <span class="tile-label">Email gagal terkirim</span>
+        </a>
+        <a class="tile" th:classappend="${overview.webhooksFailed() > 0} ? 'tile-alert'" th:href="@{/admin/pengiriman}"
+           data-tile="webhooks-failed">
+            <span class="tile-value" th:text="${overview.webhooksFailed()}">0</span>
+            <span class="tile-label">Webhook gagal terkirim</span>
+        </a>
+        <a class="tile" th:href="@{/admin/pejabat}" data-tile="accounts">
+            <span class="tile-value" th:text="${overview.accounts()}">0</span>
+            <span class="tile-label">Akun pejabat dan admin</span>
+        </a>
+    </div>
+</div>
+</body>
+</html>

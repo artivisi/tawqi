@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title th:text="${doc.documentCode()}">Dokumen</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1><span class="code" th:text="${doc.documentCode()}">KODE</span>
+        <span th:replace="~{admin/fragments :: documentStatus(${doc.status()})}"></span></h1>
+
+    <section class="card">
+        <h2 th:text="${doc.title()}">Judul</h2>
+        <dl class="fields">
+            <dt>Jenis dokumen</dt>
+            <dd th:text="${doc.documentType()}">Jenis</dd>
+            <dt>Atas nama</dt>
+            <dd><span th:text="${doc.subjectName()}">Nama</span><span th:if="${doc.subjectIdentifier() != null}"
+                    th:text="' (' + ${doc.subjectIdentifierLabel()} + ' ' + ${doc.subjectIdentifier()} + ')'"></span></dd>
+            <dt>Tanggal terbit</dt>
+            <dd th:text="${@fmt.date(doc.issueDate())}">Tanggal</dd>
+            <dt>Aplikasi</dt>
+            <dd class="code" th:text="${doc.client()}">aplikasi</dd>
+            <dt>Referensi aplikasi</dt>
+            <dd class="code small" th:text="${doc.externalReference()}">ref</dd>
+            <th:block th:if="${doc.requestedByUser() != null}">
+                <dt>Pemohon</dt>
+                <dd th:text="${doc.requestedByUser()} + (${doc.requestedByUnit() != null} ? ', ' + ${doc.requestedByUnit()} : '')">pemohon</dd>
+            </th:block>
+            <dt>Dikirim</dt>
+            <dd th:text="${@fmt.dateTime(doc.createdAt())}">waktu</dd>
+            <th:block th:if="${doc.signedAt() != null}">
+                <dt>Ditandatangani</dt>
+                <dd th:text="${@fmt.dateTime(doc.signedAt())}">waktu</dd>
+                <dt>SHA-256 PDF</dt>
+                <dd class="code small" th:text="${doc.signedSha256()}">hash</dd>
+            </th:block>
+            <th:block th:if="${doc.revokedAt() != null}">
+                <dt>Dicabut</dt>
+                <dd th:text="${@fmt.dateTime(doc.revokedAt())} + ' oleh ' + ${doc.revokedBy()} + ': ' + ${doc.revocationReason()}">-</dd>
+            </th:block>
+        </dl>
+        <p>
+            <a th:href="@{/admin/dokumen/{id}/pdf(id=${doc.id()})}" target="_blank" rel="noopener"
+               th:text="${doc.issued()} ? 'Buka PDF bertanda tangan' : 'Buka PDF yang dikirim'">Buka PDF</a>
+            <th:block th:if="${doc.issued()}"> ·
+                <a th:href="${doc.verifyUrl()}" target="_blank" rel="noopener">Halaman verifikasi</a></th:block>
+        </p>
+    </section>
+
+    <section class="card">
+        <h2>Penanda tangan</h2>
+        <ol class="signers">
+            <li th:each="r : ${doc.requests()}">
+                <p class="signer-name" th:text="${r.displayName()}">Nama</p>
+                <p th:text="${r.roleLabel()}">Jabatan</p>
+                <p class="muted" th:switch="${r.status().name()}">
+                    <span th:case="'SIGNED'">Ditandatangani <span th:text="${@fmt.dateTime(r.signedAt())}">waktu</span></span>
+                    <span th:case="'REJECTED'" th:text="'Ditolak: ' + ${r.rejectionReason()}">Ditolak</span>
+                    <span th:case="*">Belum ditandatangani</span>
+                </p>
+            </li>
+        </ol>
+    </section>
+
+    <form class="card" method="post" th:if="${doc.revocable()}" th:action="@{/admin/dokumen/{id}/cabut(id=${doc.id()})}">
+        <h2>Cabut dokumen</h2>
+        <p class="muted">Untuk dokumen yang diterbitkan ulang atau dibatalkan. Sertifikat penanda tangan tidak
+            berubah. Halaman verifikasi menampilkan status dicabut beserta tanggal dan alasannya, dan aplikasi
+            pengirim menerima webhook.</p>
+        <label for="reason">Alasan</label>
+        <textarea id="reason" name="reason" rows="2" required></textarea>
+        <button type="submit" class="button button-secondary">Cabut dokumen</button>
+    </form>
+
+    <section class="card table-scroll" th:unless="${doc.webhooks().isEmpty()}">
+        <h2>Webhook</h2>
+        <table class="table">
+            <thead><tr><th>Event</th><th>Status</th><th>Percobaan</th><th>Galat terakhir</th></tr></thead>
+            <tbody>
+            <tr th:each="w : ${doc.webhooks()}">
+                <td class="code" th:text="${w.event()}">EVENT</td>
+                <td th:text="${w.status().name()}">STATUS</td>
+                <td th:text="${w.attempts()}">0</td>
+                <td class="code small" th:text="${w.lastError()}">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card table-scroll" th:unless="${doc.mails().isEmpty()}">
+        <h2>Email</h2>
+        <table class="table">
+            <thead><tr><th>Penerima</th><th>Subjek</th><th>Status</th><th>Galat terakhir</th></tr></thead>
+            <tbody>
+            <tr th:each="m : ${doc.mails()}">
+                <td th:text="${m.recipient()}">email</td>
+                <td th:text="${m.subject()}">subjek</td>
+                <td th:text="${m.status().name()}">STATUS</td>
+                <td class="code small" th:text="${m.lastError()}">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card">
+        <h2>Audit log</h2>
+        <div th:replace="~{admin/fragments :: auditTable(${doc.audit()})}"></div>
+    </section>
+</div>
+</body>
+</html>

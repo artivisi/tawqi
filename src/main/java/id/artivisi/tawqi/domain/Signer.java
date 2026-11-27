@@ -82,8 +82,15 @@ public class Signer extends BaseAuditableEntity {
             inverseJoinColumns = @JoinColumn(name = "document_type_code"))
     private Set<DocumentType> allowedDocumentTypes = new HashSet<>();
 
+    /** When the signer was ended (term over, moved, misuse); null while it may sign. */
     @Column(name = "deleted_at")
     private Instant deletedAt;
+
+    @Column(name = "end_reason")
+    private String endReason;
+
+    @Column(name = "ended_by")
+    private String endedBy;
 
     @OneToMany(mappedBy = "signer")
     private List<SignerCertificate> certificates = new ArrayList<>();
@@ -214,8 +221,27 @@ public class Signer extends BaseAuditableEntity {
         return deletedAt;
     }
 
-    public void setDeletedAt(Instant deletedAt) {
-        this.deletedAt = deletedAt;
+    public boolean isEnded() {
+        return deletedAt != null;
+    }
+
+    /** Ends the signer; the caller revokes its certificate. */
+    public void end(String reason, String actor, Instant at) {
+        if (isEnded()) {
+            throw new IllegalStateException("Signer " + username + " has already ended");
+        }
+        this.deletedAt = at;
+        this.endReason = reason;
+        this.endedBy = actor;
+        setUpdatedBy(actor);
+    }
+
+    public String getEndReason() {
+        return endReason;
+    }
+
+    public String getEndedBy() {
+        return endedBy;
     }
 
     public List<SignerCertificate> getCertificates() {

@@ -80,6 +80,21 @@ public class ApiClient extends BaseAuditableEntity {
         setUpdatedBy(actor);
     }
 
+    /** New API key and webhook secret; the old key stops working at commit. */
+    public void replaceCredentials(String keyPrefix, String keyHash, String webhookSecretCiphertext, String actor) {
+        if (isRevoked()) {
+            throw new IllegalStateException("API client " + name + " is revoked");
+        }
+        this.keyPrefix = keyPrefix;
+        this.keyHash = keyHash;
+        this.webhookSecretCiphertext = webhookSecretCiphertext;
+        setUpdatedBy(actor);
+    }
+
+    public String getRevokedBy() {
+        return revokedBy;
+    }
+
     public String getPortalReturnUrl() {
         return portalReturnUrl;
     }

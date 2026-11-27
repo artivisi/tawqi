@@ -138,3 +138,64 @@ form label.check { font-weight: 400; display: flex; gap: .5rem; align-items: fle
 blockquote { margin: .5rem 0; padding: .5rem .9rem; border-left: 4px solid var(--accent); background: var(--bg); }
 .button-secondary { background: var(--revoked); }
 .signers li p { margin: 0; }
+
+/* Admin pages: desktop first, tables scroll sideways on a phone. */
+body.admin .wrap { max-width: 72rem; }
+.site-nav .wrap { flex-wrap: wrap; row-gap: .4rem; }
+.nav-aside { margin-left: auto; }
+main h1 { font-size: 1.4rem; margin: 0 0 .75rem; }
+.heading-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.heading-row h1, .heading-row h2, .heading-row p { margin-bottom: .5rem; }
+.small { font-size: .82rem; }
+.nowrap { white-space: nowrap; }
+.hint { color: var(--muted); font-size: .82rem; margin: .25rem 0 0; }
+.table-scroll { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+.table th { text-align: left; color: var(--muted); font-weight: 600; font-size: .8rem; text-transform: uppercase;
+    letter-spacing: .03em; border-bottom: 2px solid var(--line); padding: .4rem .5rem; }
+.table td { border-bottom: 1px solid var(--line); padding: .5rem; vertical-align: top; overflow-wrap: anywhere; }
+.table td p { margin: .1rem 0 0; }
+.badge { display: inline-block; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: .1rem .55rem;
+    background: var(--unknown-bg); color: var(--unknown); vertical-align: middle; white-space: nowrap; }
+.badge-active, .badge-signed { background: var(--valid-bg); color: var(--valid); }
+.badge-awaiting_activation, .badge-pending { background: #fff8e1; color: #7a5b00; }
+.badge-out_of_term, .badge-rejected { background: var(--revoked-bg); color: var(--revoked); }
+.badge-ended, .badge-revoked { background: var(--revoked-bg); color: var(--revoked); }
+.badge-admin { background: #e6eefa; color: var(--accent); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .75rem; }
+.tile { display: flex; flex-direction: column; gap: .2rem; background: var(--paper); border: 1px solid var(--line);
+    border-radius: var(--radius); padding: 1rem; text-decoration: none; color: var(--ink); }
+.tile-value { font-size: 2rem; font-weight: 800; color: var(--accent); line-height: 1.1; }
+.tile-label { color: var(--muted); font-size: .9rem; }
+.tile-alert { border-color: var(--revoked); }
+.tile-alert .tile-value { color: var(--revoked); }
+.text-input { display: block; width: 100%; font: inherit; padding: .45rem .6rem; border: 1px solid var(--line);
+    border-radius: 8px; background: #fff; margin-bottom: .75rem; }
+.form-grid { display: grid; grid-template-columns: 1fr; gap: 0 1.25rem; }
+.form-grid > label { margin-top: .5rem; }
+.form-full { grid-column: 1 / -1; }
+@media (min-width: 48rem) {
+    .form-grid { grid-template-columns: 14rem 1fr; }
+    .form-grid > label { margin: .5rem 0 0; }
+}
+.choices { border: 1px solid var(--line); border-radius: 8px; padding: .5rem .9rem .75rem; margin: .5rem 0 1rem; }
+.choices legend { font-weight: 600; padding: 0 .3rem; }
+.choices label.check { margin: .35rem 0; }
+.filter-row { display: flex; flex-wrap: wrap; gap: 0 1rem; align-items: flex-end; }
+.filter-row > div { flex: 1 1 11rem; }
+.filter-row label { margin-top: 0; }
+.inline-form { display: flex; gap: .75rem; align-items: center; flex-wrap: wrap; padding: .4rem 0;
+    border-top: 1px solid var(--line); }
+.inline-form:first-of-type { border-top: 0; }
+.inline-form .code { min-width: 16rem; }
+.inline-form .text-input { flex: 1 1 16rem; width: auto; margin: 0; }
+.button-plain { background: var(--paper); color: var(--accent); border: 1px solid var(--accent); }
+.pager { display: flex; gap: 1rem; justify-content: center; align-items: center; }
+.pager a { color: var(--accent); }
+.secret { background: var(--bg); padding: .35rem .5rem; border-radius: 6px; user-select: all; }
+.table form { margin: 0; }
+body.admin main a { color: var(--accent); }
+body.admin main a.button { color: #fff; }
+body.admin main a.button-plain { color: var(--accent); }
+.filter-row label { display: block; min-height: 1.6rem; }
+.table td.nowrap { overflow-wrap: normal; }

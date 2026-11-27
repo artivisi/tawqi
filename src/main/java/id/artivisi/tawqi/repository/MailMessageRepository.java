@@ -12,4 +12,10 @@ public interface MailMessageRepository extends JpaRepository<MailMessage, UUID> 
             MailMessage.Status status, Instant now);
 
     List<MailMessage> findByRecipientOrderByCreatedAtAsc(String recipient);
+
+    List<MailMessage> findTop100ByStatusOrderByCreatedAtDesc(MailMessage.Status status);
+
+    List<MailMessage> findByDocumentIdOrderByCreatedAtAsc(UUID documentId);
+
+    long countByStatus(MailMessage.Status status);
 }

@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Audit log</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Audit log</h1>
+    <p class="muted">Setiap pendaftaran, aktivasi, tanda tangan, penolakan, pencabutan, dan perubahan oleh admin.
+        Catatan tidak dapat diubah atau dihapus. Aksi admin atas akunnya sendiri tercatat sebagai
+        <span class="code">SELF_ACTION</span>.</p>
+    <form class="card filter-row" method="get" th:action="@{/admin/audit}">
+        <div><label for="dari">Dari tanggal</label>
+            <input id="dari" name="dari" type="date" class="text-input" th:value="${from}"></div>
+        <div><label for="sampai">Sampai tanggal</label>
+            <input id="sampai" name="sampai" type="date" class="text-input" th:value="${to}"></div>
+        <div><label for="aktor">Oleh</label>
+            <input id="aktor" name="aktor" class="text-input" th:value="${actor}"></div>
+        <div><label for="aksi">Aksi</label>
+            <input id="aksi" name="aksi" class="text-input code" th:value="${action}" placeholder="SIGNED"></div>
+        <div><button type="submit" class="button">Saring</button></div>
+    </form>
+    <section class="card">
+        <div class="heading-row">
+            <p class="muted" th:text="${result.total()} + ' catatan'">0 catatan</p>
+            <a th:href="@{/admin/audit.csv(dari=${from},sampai=${to},aktor=${actor},aksi=${action})}" data-export>Ekspor CSV</a>
+        </div>
+        <div class="table-scroll">
+            <p class="muted" th:if="${result.rows().isEmpty()}">Tidak ada catatan.</p>
+            <table class="table" th:unless="${result.rows().isEmpty()}">
+                <thead><tr><th>Waktu</th><th>Objek</th><th>Aksi</th><th>Oleh</th><th>Rincian</th><th>IP</th></tr></thead>
+                <tbody>
+                <tr th:each="a : ${result.rows()}" th:attr="data-action=${a.action()}">
+                    <td class="nowrap" th:text="${@fmt.dateTime(a.createdAt())}">waktu</td>
+                    <td class="small"><span th:text="${a.entityType()}">Jenis</span>
+                        <span class="code muted" th:text="${#strings.substring(a.entityId().toString(), 0, 8)}">id</span></td>
+                    <td class="code nowrap" th:text="${a.action()}">AKSI</td>
+                    <td th:text="${a.actor()}">aktor</td>
+                    <td class="code small" th:text="${a.details()}">{}</td>
+                    <td class="code small nowrap" th:text="${a.ipAddress()}">ip</td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+        <p class="pager" th:if="${result.totalPages() > 1}">
+            <a th:if="${result.page() > 0}" th:href="@{/admin/audit(dari=${from},sampai=${to},aktor=${actor},aksi=${action},halaman=${result.page() - 1})}">Sebelumnya</a>
+            <span th:text="'Halaman ' + ${result.page() + 1} + ' dari ' + ${result.totalPages()}">Halaman</span>
+            <a th:if="${result.page() + 1 < result.totalPages()}" th:href="@{/admin/audit(dari=${from},sampai=${to},aktor=${actor},aksi=${action},halaman=${result.page() + 1})}">Berikutnya</a>
+        </p>
+    </section>
+</div>
+</body>
+</html>

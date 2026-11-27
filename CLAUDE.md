@@ -196,7 +196,8 @@ tawqi/
 | API consumers (campus apps) | API key in `X-API-Key` header |
 | Signers | Google Workspace login (OIDC, domain allow-list, registered accounts only) + TOTP code per signing action |
 | Document creators | SSO (campus credentials) |
-| PKI admins | OpenBao token + MFA |
+| Admins (`/admin` on the sign host) | Google Workspace login, like signers; admin role on the portal account, first one granted by provisioning, re-checked on every request |
+| OpenBao operators (unseal, root CA) | OpenBao token, outside Tawqi |
 | Verifiers (public) | None required |
 
 SSO integration is pluggable — start with simple form login backed by Spring Security, with clear interface for future Keycloak/LDAP integration.

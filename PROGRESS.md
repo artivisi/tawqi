@@ -99,7 +99,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | Item | Status | Notes |
 |------|--------|-------|
 | `portal/PortalController.java` | DONE | `/masuk` (Google OIDC), `/aktivasi` (TOTP enrollment, consent, certificate), `/dokumen` (waiting, upcoming, history), `/dokumen/{id}` (fields, page previews, sign with TOTP, reject). Creator upload UI not built |
-| `AdminController.java` | NOT STARTED | PKI admin panel |
+| `admin/Admin*Controller.java` | DONE | `/admin`: officials (register position, identity check, authenticator reset, end position), institutional keys, applications (API key shown once, replace, revoke, access), document types, documents (search, revoke, PDF), audit log with CSV export, failed email and webhook retry, system status (OpenBao, CA, CRL, certificates), admins. Google login + admin role, re-checked per request |
 | `VerifyController.java` | DONE | `/d/{token}`, `/d/{token}/dokumen.pdf`, `/verify`, `/crl`, `/ca.pem` |
 
 ### Thymeleaf Templates — PARTIAL
@@ -108,9 +108,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 |----------|--------|
 | `layout/portal.html`, `portal/masuk.html`, `portal/aktivasi.html`, `portal/dokumen.html`, `portal/dokumen-detail.html` | DONE |
 | `portal/upload.html` (document creator) | NOT STARTED |
-| `admin/certificates.html` | NOT STARTED |
-| `admin/audit.html` | NOT STARTED |
-| `admin/health.html` | NOT STARTED |
+| `layout/admin.html`, `admin/*.html` (17 pages) | DONE |
 | `verify/document.html`, `not-found.html`, `upload.html`, `layout/public.html`, error pages | DONE |
 | `fragments/header.html` | NOT STARTED |
 | `fragments/nav.html` | NOT STARTED |
@@ -165,7 +163,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `deploy/ansible/` roles: common (hardening), postgresql, openbao, tawqi, nginx, backup | DONE | Applied to the Tazkia host (STMIK installation) |
 | Private `tawqi-deploy` repo, client `tazkia` (univ, stmik) | DONE | Local only; secrets encrypted with Ansible Vault |
 | VPS 139.190.108.170 | BLOCKED | 1 vCPU / 1.9 GB: resize to ≥ 2 vCPU / 4 GB before `site.yml`; hardening can run now |
-| App: SMTP settings, first-admin mechanism | NOT STARTED | Needed by deployment; not in application-prod.yml |
+| App: SMTP settings, first-admin mechanism | DONE | SMTP relay in application-prod.yml; first admin through the provision file's `admins` list |
 
 
 | Item | Status | Notes |
@@ -199,12 +197,12 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 |------|--------|-------|
 | Random verification token for QR + public verify | DONE | `/d/{token}`; document code and unissued documents do not resolve |
 | Verify page shows document content + original PDF | DONE | Fields, signers, revocation, fresh signature check, inline PDF, PDF upload check, CRL, CA |
-| Document revocation (`REVOKED`, reason, timestamp, API, audit) | PARTIAL | Done except the verify page display and admin page |
-| Institutional signer + unattended signing API | DONE | Admin page for creating institutional signers pending |
+| Document revocation (`REVOKED`, reason, timestamp, API, audit) | DONE | API and admin page |
+| Institutional signer + unattended signing API | DONE | Created on the admin page or by provisioning |
 | TOTP second factor on sign action | DONE | RFC 6238, secret encrypted by Transit key `totp-secrets`, replay refused, lockout after 5 failures |
-| Signer onboarding: identity-check record, consent statement, term of office | DONE | `portal_accounts` identity check (recorded through provisioning until the admin page exists), consent per position at activation, term enforced at signing |
+| Signer onboarding: identity-check record, consent statement, term of office | DONE | `portal_accounts` identity check (recorded on the admin page or by provisioning), consent per position at activation, term enforced at signing |
 | Portal login: Google Workspace OIDC, domain allow-list, registered accounts only, `sub` binding | DONE | `PortalAccountService.admit` |
-| Email notices (activation invitation, document waiting) | DONE | `mail_outbox` + poller with retries; admin page for FAILED rows pending |
+| Email notices (activation invitation, document waiting) | DONE | `mail_outbox` + poller with retries; FAILED rows retried from the admin page |
 | Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | DONE | Type immutable via trigger |
 | Required config, no defaults (`TawqiProperties`, `application.yml`) | DONE | Validated record; startup fails naming the property |
 | Institution identity in config (name, code, certificate O=) | DONE | Certificates via `sign-verbatim` with Tawqi-built subject |
@@ -213,8 +211,9 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | Offline root CA: generate outside production OpenBao, import intermediates only | DONE | `root-ca.sh` against the offline OpenBao |
 | API contract from `docs/developer-guide/`: verification fields, `externalReference` idempotency, `signaturePlacement`, `callbackUrl` | DONE | Placement per signer; deviations listed in the guide |
 | `POST /documents/sign-now`, `POST /documents/{id}/revoke`, `GET /documents/{id}/signed.pdf` | DONE | |
-| HMAC-signed webhooks, per-application secret; failed deliveries on admin page | PARTIAL | Delivery done; admin page pending |
-| API key scope: document types, signers or institutional key | DONE | `api_clients`; key stored as SHA-256; webhook secret encrypted by Transit. Admin page pending |
+| HMAC-signed webhooks, per-application secret; failed deliveries on admin page | DONE | Retry from the admin page |
+| API key scope: document types, signers or institutional key | DONE | `api_clients`; key stored as SHA-256; webhook secret encrypted by Transit. Managed on the admin page |
+| Admin pages, ending a signer revokes its certificate (CRL) | DONE | `AdminService`, `AdminQueryService`; self-actions allowed and audited as `SELF_ACTION` |
 
 ## Next Implementation Phase
 

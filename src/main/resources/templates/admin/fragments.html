@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<body>
+<span th:fragment="signerState(state)" class="badge" th:classappend="${'badge-' + state.name().toLowerCase()}"
+      th:attr="data-state=${state.name()}" th:switch="${state.name()}">
+    <th:block th:case="'ACTIVE'">Aktif</th:block>
+    <th:block th:case="'AWAITING_ACTIVATION'">Menunggu aktivasi</th:block>
+    <th:block th:case="'OUT_OF_TERM'">Di luar masa jabatan</th:block>
+    <th:block th:case="'ENDED'">Dihentikan</th:block>
+</span>
+
+<span th:fragment="documentStatus(status)" class="badge" th:classappend="${'badge-' + status.name().toLowerCase()}"
+      th:attr="data-status=${status.name()}" th:switch="${status.name()}">
+    <th:block th:case="'DRAFT'">Draf</th:block>
+    <th:block th:case="'PENDING'">Menunggu tanda tangan</th:block>
+    <th:block th:case="'SIGNED'">Ditandatangani</th:block>
+    <th:block th:case="'REJECTED'">Ditolak</th:block>
+    <th:block th:case="'REVOKED'">Dicabut</th:block>
+</span>
+
+<div th:fragment="auditTable(rows)" class="table-scroll">
+    <p class="muted" th:if="${rows.isEmpty()}">Belum ada catatan.</p>
+    <table class="table" th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr><th>Waktu</th><th>Aksi</th><th>Oleh</th><th>Rincian</th><th>IP</th></tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${rows}" th:attr="data-action=${a.action()}">
+            <td class="nowrap" th:text="${@fmt.dateTime(a.createdAt())}">waktu</td>
+            <td class="code nowrap" th:text="${a.action()}">AKSI</td>
+            <td th:text="${a.actor()}">aktor</td>
+            <td class="code small" th:text="${a.details()}">{}</td>
+            <td class="code small nowrap" th:text="${a.ipAddress()}">ip</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<fieldset th:fragment="documentTypeChoice(types, selected)" class="choices">
+    <legend>Jenis dokumen yang boleh ditandatangani</legend>
+    <p class="muted" th:if="${types.isEmpty()}">Belum ada jenis dokumen. Tambahkan di halaman Jenis dokumen.</p>
+    <label class="check" th:each="t : ${types}">
+        <input type="checkbox" name="documentTypes" th:value="${t.code()}" th:checked="${selected.contains(t.code())}">
+        <span><span th:text="${t.name()}">Nama</span> <span class="code muted" th:text="${t.code()}">KODE</span></span>
+    </label>
+</fieldset>
+</body>
+</html>

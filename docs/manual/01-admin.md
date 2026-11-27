@@ -1,100 +1,144 @@
 # Panduan Admin
 
-Admin Tawqi ditunjuk institusi, misalnya dari bagian kepegawaian atau unit TI. Admin mendaftarkan dan mencabut penanda tangan, tetapi tidak dapat menandatangani atas nama pejabat lain.
+Admin Tawqi ditunjuk institusi, misalnya dari bagian kepegawaian atau unit TI. Admin mendaftarkan dan menghentikan penanda tangan, mendaftarkan aplikasi, dan mencabut dokumen, tetapi tidak dapat menandatangani atas nama pejabat lain.
 
-Semua langkah dijalankan di `sign.<domain institusi>`.
+Halaman admin ada di `sign.<domain institusi>/admin`. Admin masuk dengan akun Google institusi, sama seperti pejabat. Admin yang juga pejabat melihat menu Admin di portal penanda tangan dan menu Dokumen saya di halaman admin.
+
+Admin pertama sebuah instalasi ditetapkan pengelola server lewat berkas _provisioning_ (bagian `admins`, `docs/deployment.md`). Admin berikutnya ditambahkan di halaman Pejabat (bagian 6).
+
+![Ringkasan](screenshots/admin/ringkasan.png)
+
+Halaman Ringkasan menampilkan jumlah akun yang belum diperiksa identitasnya, jabatan yang menunggu aktivasi, dokumen yang menunggu tanda tangan, serta email dan webhook yang gagal terkirim.
 
 ## 1. Mendaftarkan pejabat penanda tangan
 
 Dasar pendaftaran adalah SK pengangkatan pejabat dan peraturan institusi tentang tanda tangan elektronik, yang menetapkan jabatan mana yang boleh menandatangani dokumen jenis apa.
 
-> **[Belum ada di aplikasi]** Halaman admin. Sampai halaman admin tersedia, pendaftaran dijalankan pengelola server dengan berkas _provisioning_ (`deploy/ansible/README.md`, bagian _Provisioning_). Data dan urutan langkahnya sama.
+### 1.1 Mendaftarkan jabatan
 
-### 1.1 Memeriksa identitas secara langsung
-
-Pejabat datang langsung ke admin dengan membawa KTP asli dan salinan SK pengangkatan.
-
-1. Cocokkan nama dan foto di KTP dengan pejabat yang hadir.
-2. Cocokkan nama, jabatan, dan nomor SK dengan data pendaftaran.
-3. Catat pemeriksaan: waktu, nama admin, dan dokumen yang diperiksa.
-
-Pemeriksaan ini menjadi bukti identitas penanda tangan (UU ITE Pasal 11 huruf e), karena sertifikat Tawqi tidak diterbitkan oleh PSrE. Pejabat tidak dapat mengaktifkan tanda tangan sebelum pemeriksaan tercatat.
-
-### 1.2 Mendaftarkan jabatan
-
-Satu pendaftaran untuk satu jabatan. Pejabat dengan dua jabatan didaftarkan dua kali dengan email yang sama.
+Buka Pejabat, lalu Daftarkan jabatan. Satu pendaftaran untuk satu jabatan. Pejabat dengan dua jabatan didaftarkan dua kali dengan email yang sama; kedua jabatan masuk ke satu akun.
 
 | Data | Sumber |
 |---|---|
+| Email Google institusi | Data kepegawaian |
 | Nama lengkap dan gelar | SK pengangkatan |
 | Jabatan | SK pengangkatan |
+| Kode jabatan, misalnya `waket1` | Disepakati dengan pengelola aplikasi; dipakai aplikasi saat mengirim dokumen |
 | Nomor dan tanggal SK pengangkatan | SK pengangkatan |
 | Masa jabatan (mulai dan berakhir) | SK pengangkatan |
-| Email Google institusi | Data kepegawaian |
 | Jenis dokumen yang boleh ditandatangani | Peraturan institusi tentang tanda tangan elektronik |
 | Aplikasi yang boleh mengirim dokumen untuk jabatan ini | Keputusan pengelola layanan |
-| Catatan pemeriksaan identitas | Bagian 1.1 |
 
-Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). Tawqi mengirim email undangan aktivasi ke alamat tersebut. Langkah berikutnya dijalankan pejabat sendiri (`02-penanda-tangan.md`, bagian 2).
+![Formulir pendaftaran jabatan](screenshots/admin/pejabat-baru.png)
 
-Jabatan aktif setelah pejabat menyelesaikan aktivasi. Pada saat itu OpenBao membuat _key_ penandatanganan dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
+Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). Kode jabatan tidak dapat diubah setelah disimpan.
+
+Tawqi mengirim email undangan aktivasi ke pejabat. Jabatan berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu OpenBao membuat _key_ penandatanganan dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
+
+### 1.2 Memeriksa identitas secara langsung
+
+Pejabat tidak dapat mengaktifkan tanda tangan sebelum pemeriksaan identitas tercatat. Pemeriksaan dicatat sekali per orang, berlaku untuk semua jabatannya.
+
+1. Pejabat datang langsung dengan KTP asli dan salinan SK pengangkatan.
+2. Cocokkan nama dan foto di KTP dengan orang yang hadir.
+3. Cocokkan nama, jabatan, dan nomor SK dengan data jabatan di halaman akun pejabat.
+4. Isi waktu pemeriksaan, nama dan jabatan pemeriksa, serta dokumen yang diperiksa, lalu Catat pemeriksaan.
+
+![Pencatatan pemeriksaan identitas](screenshots/admin/pemeriksaan-identitas.png)
+
+Pemeriksaan ini menjadi bukti identitas penanda tangan (UU ITE Pasal 11 huruf e), karena sertifikat Tawqi tidak diterbitkan oleh PSrE. Catatan tidak dapat diubah setelah disimpan.
+
+Admin dapat mencatat pemeriksaan atas akunnya sendiri, tetapi _audit log_ menandainya sebagai `SELF_ACTION`. Pemeriksaan admin yang juga pejabat sebaiknya dilakukan admin lain.
 
 ### 1.3 Ponsel pejabat hilang atau diganti
 
-Periksa identitas pejabat seperti bagian 1.1, lalu hapus pendaftaran _authenticator_ pejabat tersebut (_provisioning_ `totp-resets`). Pejabat mendaftarkan ponsel baru di halaman aktivasi. Sertifikat jabatan tidak berubah.
+Periksa identitas pejabat seperti bagian 1.2, buka akun pejabat, lalu Hapus authenticator. Pejabat mendaftarkan ponsel baru di halaman aktivasi. Sertifikat jabatan tidak berubah.
+
+### 1.4 Mengubah jenis dokumen sebuah jabatan
+
+Buka jabatan dari halaman akun pejabat, ubah pilihan jenis dokumen, lalu Simpan jenis dokumen. Dokumen yang sudah dikirim tidak terpengaruh.
 
 ## 2. Menghentikan penanda tangan
 
 Jalankan saat masa jabatan berakhir, pejabat pindah jabatan, atau ada dugaan akun disalahgunakan.
 
-1. Pilih akun dan isi alasan serta tanggal berlaku.
-2. Tawqi mencabut sertifikat pejabat dan mencantumkannya di daftar sertifikat yang dicabut (CRL).
-3. Dokumen yang ditandatangani sebelum tanggal pencabutan tetap sah dan halaman verifikasi menampilkannya sebagai "ditandatangani saat jabatan masih berlaku".
+1. Buka jabatan (dari akun pejabat) atau _key_ institusi.
+2. Isi alasan, lalu Hentikan dan cabut sertifikat.
+3. Tawqi mencabut sertifikat di OpenBao dan mencantumkannya di daftar sertifikat yang dicabut (CRL).
 
-> **[Tangkapan layar]** Dialog pencabutan.
+![Menghentikan jabatan](screenshots/admin/hentikan-jabatan.png)
 
-Pejabat pengganti didaftarkan dari awal (bagian 1). Pejabat yang pindah ke jabatan lain juga didaftarkan ulang, karena jabatan tercantum di sertifikat.
+Dokumen yang ditandatangani sebelum pencabutan tetap sah. Dokumen yang masih menunggu tanda tangan jabatan tersebut tidak dapat lagi ditandatangani olehnya.
 
-Dugaan penyalahgunaan: setelah mencabut, laporkan ke pimpinan beserta daftar dokumen yang ditandatangani sejak waktu dugaan, dari _audit log_.
+Pejabat pengganti didaftarkan sebagai jabatan baru dengan kode baru (bagian 1). Pejabat yang pindah ke jabatan lain juga didaftarkan ulang, karena jabatan tercantum di sertifikat. Akun pejabat tidak ikut dihapus.
 
-## 3. _Key_ institusi untuk aplikasi
+Dugaan penyalahgunaan: setelah menghentikan, laporkan ke pimpinan beserta daftar dokumen yang ditandatangani sejak waktu dugaan, dari _audit log_.
+
+## 3. _Key_ institusi dan aplikasi
 
 Aplikasi seperti anjungan layanan mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut memakai _key_ institusi, misalnya "STMIK Tazkia — Layanan Akademik Mandiri", bukan _key_ pejabat.
-
-> **[Belum ada di aplikasi]** Penandatanganan otomatis dengan _key_ institusi (`docs/legal-and-usage.md`, persyaratan produk 4).
 
 ### 3.1 Membuat _key_ institusi
 
 Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis, format isinya, dan syarat penerbitannya.
 
-1. Isi nama _key_ institusi, unit penanggung jawab, serta nomor dan tanggal SK.
-2. Pilih _template_ dokumen yang diizinkan, sesuai SK. Permintaan dengan _template_ lain ditolak.
-3. Tawqi membuat _key_ di OpenBao dan menerbitkan sertifikat atas nama unit dan institusi.
+1. Buka Key institusi, lalu Buat key institusi.
+2. Isi nama _key_, unit dan jabatan penanggung jawab, nomor dan tanggal SK, serta kode _key_ yang dipakai aplikasi (`institutionalKey`).
+3. Pilih jenis dokumen sesuai SK dan aplikasi yang boleh memakainya. Permintaan dengan jenis dokumen lain ditolak.
+4. Tawqi membuat _key_ di OpenBao dan langsung menerbitkan sertifikat atas nama unit dan institusi.
 
-> **[Tangkapan layar]** Formulir _key_ institusi dan daftar _template_ yang diizinkan.
+### 3.2 Mendaftarkan aplikasi
 
-### 3.2 Memberi akses kepada aplikasi
+1. Buka Aplikasi, lalu Daftarkan aplikasi.
+2. Isi nama aplikasi, jenis dokumen yang boleh dikirim, dan tautan kembali ke aplikasi bila aplikasi memiliki tombol "Setup tanda tangan Tawqi" (`/aktivasi?client=<nama>`).
+3. Tawqi menampilkan _API key_ dan _webhook secret_ satu kali. Salin keduanya ke tempat penyimpanan rahasia aplikasi, lalu serahkan kepada pengelola aplikasi melalui saluran aman.
+4. Di halaman aplikasi, pilih penanda tangan yang boleh dituju aplikasi tersebut. Pilihan ini juga dapat diberikan saat mendaftarkan jabatan.
 
-1. Buat _API key_ untuk aplikasi, terikat pada satu _key_ institusi.
-2. Serahkan _API key_ kepada pengelola aplikasi melalui saluran aman. Tawqi hanya menampilkan _API key_ satu kali.
-3. Setiap dokumen yang ditandatangani aplikasi tercatat di _audit log_ beserta nama aplikasi dan identitas pemohon, misalnya NIM mahasiswa.
+![API key yang ditampilkan sekali](screenshots/admin/aplikasi-kredensial.png)
 
-Cabut _API key_ bila aplikasi dihentikan atau _API key_ diduga bocor, lalu buat yang baru.
+Tawqi hanya menyimpan _hash_ _API key_, sehingga _API key_ yang hilang tidak dapat ditampilkan lagi. Terbitkan API key baru di halaman aplikasi bila _API key_ hilang atau diduga bocor. _API key_ lama langsung tidak berlaku, dan aplikasi gagal memanggil Tawqi sampai kredensial baru dipasang.
+
+Cabut API key bila aplikasi dihentikan. Nama aplikasi yang dicabut tidak dapat dipakai lagi.
+
+### 3.3 Jenis dokumen
+
+Buka Jenis dokumen untuk menambah jenis dokumen atau mengubah namanya. Kode jenis dokumen dipakai aplikasi dan tidak dapat diubah. Nama tampil di halaman verifikasi.
 
 ## 4. Mencabut dokumen
 
 Dokumen yang diterbitkan ulang atau dibatalkan dicabut satu per satu tanpa mencabut sertifikat penanda tangan.
 
-1. Cari dokumen dengan kode dokumen yang tercetak, misalnya `STMIK-2026-00123`.
-2. Isi alasan pencabutan.
-3. Halaman verifikasi menampilkan dokumen tersebut berstatus "dicabut" beserta tanggal dan alasannya.
+1. Buka Dokumen dan cari dengan kode dokumen yang tercetak, misalnya `STMIK-2026-00123`.
+2. Buka dokumen, isi alasan pencabutan, lalu Cabut dokumen.
+3. Halaman verifikasi menampilkan dokumen tersebut berstatus "dicabut" beserta tanggal dan alasannya. Aplikasi pengirim menerima _webhook_ `REVOKED`.
 
-> **[Belum ada di aplikasi]** Pencabutan dokumen (`docs/legal-and-usage.md`, persyaratan produk 3).
+![Mencabut dokumen](screenshots/admin/cabut-dokumen.png)
+
+Halaman dokumen juga menampilkan PDF yang dikirim atau yang sudah ditandatangani, urutan penanda tangan, _webhook_, email, dan _audit log_ dokumen tersebut.
 
 ## 5. Memeriksa _audit log_
 
-_Audit log_ mencatat setiap pendaftaran, aktivasi, tanda tangan, penolakan, dan pencabutan: siapa, kapan, dari alamat IP mana, dan _hash_ dokumen. Catatan tidak dapat diubah atau dihapus.
+_Audit log_ mencatat setiap pendaftaran, aktivasi, tanda tangan, penolakan, pencabutan, dan perubahan oleh admin: siapa, kapan, dari alamat IP mana, dan rinciannya. Catatan tidak dapat diubah atau dihapus.
 
-Ekspor _audit log_ untuk keperluan audit internal atau akreditasi dengan filter rentang tanggal dan penanda tangan.
+Saring dengan rentang tanggal, pelaku, atau kode aksi, lalu Ekspor CSV untuk keperluan audit internal atau akreditasi.
 
-> **[Tangkapan layar]** Halaman _audit log_ dan ekspor.
+![Audit log](screenshots/admin/audit.png)
+
+## 6. Admin lain
+
+Buka Pejabat, isi email di Tambah admin, lalu Jadikan admin. Orang yang tidak memegang jabatan tetap mendapat akun dan masuk dengan Google seperti pejabat.
+
+Cabut peran admin dari halaman akun. Admin terakhir tidak dapat dicabut. Peran admin diperiksa pada setiap permintaan, sehingga pencabutan langsung berlaku walaupun admin tersebut sedang masuk.
+
+## 7. Email dan _webhook_ yang gagal
+
+Tawqi mencoba ulang pengiriman email dan _webhook_ secara otomatis. Yang sudah habis percobaannya tercantum di halaman Pengiriman beserta galat terakhirnya.
+
+1. Perbaiki penyebabnya, misalnya aturan SMTP relay, alamat email, atau URL _webhook_ aplikasi.
+2. Kirim ulang dari halaman Pengiriman.
+
+![Pengiriman yang gagal](screenshots/admin/pengiriman.png)
+
+## 8. Status sistem
+
+Halaman Sistem menampilkan status OpenBao, masa berlaku CA penerbit, waktu pembaruan CRL, dan daftar semua sertifikat penanda tangan. OpenBao yang tidak siap (_sealed_) menggagalkan aktivasi dan penandatanganan; buka _seal_ menurut `docs/deployment.md`.

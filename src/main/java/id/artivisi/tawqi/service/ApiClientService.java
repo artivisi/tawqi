@@ -96,11 +96,78 @@ public class ApiClientService {
     }
 
     @Transactional
-    public void revoke(UUID clientId, String actor) {
-        ApiClient client = apiClientRepository.findById(clientId)
-                .orElseThrow(() -> new Exceptions.NotFoundException("API client not found: " + clientId));
+    public void revoke(UUID clientId, String actor, String ipAddress) {
+        ApiClient client = client(clientId);
+        if (client.isRevoked()) {
+            throw new Exceptions.ConflictException("API client " + client.getName() + " is already revoked");
+        }
         client.revoke(actor, Instant.now());
-        auditService.log("ApiClient", clientId, "REVOKED", actor, Map.of("name", client.getName()), null);
+        auditService.log("ApiClient", clientId, "REVOKED", actor, Map.of("name", client.getName()), ipAddress);
+    }
+
+    /**
+     * Issues a new API key and webhook secret for {@code clientId}; the old key stops working
+     * at commit. Returned once, like at creation.
+     */
+    @Transactional
+    public IssuedCredentials replaceCredentials(UUID clientId, String actor, String ipAddress) {
+        ApiClient client = client(clientId);
+        if (client.isRevoked()) {
+            throw new Exceptions.ConflictException("API client " + client.getName() + " is revoked");
+        }
+        String oldPrefix = client.getKeyPrefix();
+        String apiKey = KEY_MARKER + randomToken(32);
+        String webhookSecret = randomToken(32);
+        client.replaceCredentials(apiKey.substring(0, 11),
+                Commands.sha256Hex(apiKey.getBytes(StandardCharsets.UTF_8)),
+                transit.encrypt(webhookSecretKey, webhookSecret), actor);
+        auditService.log("ApiClient", clientId, "CREDENTIALS_REPLACED", actor,
+                Map.of("name", client.getName(), "oldKeyPrefix", oldPrefix, "keyPrefix", client.getKeyPrefix()),
+                ipAddress);
+        return new IssuedCredentials(client, apiKey, webhookSecret);
+    }
+
+    /**
+     * Replaces what {@code clientId} may do: document types it may submit, signers it may
+     * address, and the portal return link (null for none).
+     */
+    @Transactional
+    public void updateAccess(UUID clientId, Set<String> documentTypeCodes, Set<UUID> signerIds, String returnUrl,
+                             String actor, String ipAddress) {
+        ApiClient client = client(clientId);
+        Set<String> typesBefore = new TreeSet<>();
+        client.getDocumentTypes().forEach(t -> typesBefore.add(t.getCode()));
+        Set<String> signersBefore = new TreeSet<>();
+        client.getSigners().forEach(s -> signersBefore.add(s.getUsername()));
+        client.getDocumentTypes().clear();
+        for (String code : documentTypeCodes) {
+            client.getDocumentTypes().add(documentTypeRepository.findById(code)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown document type: " + code)));
+        }
+        client.getSigners().clear();
+        Set<String> signersAfter = new TreeSet<>();
+        for (UUID id : signerIds) {
+            Signer signer = signerRepository.findById(id)
+                    .filter(s -> !s.isEnded())
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown or ended signer: " + id));
+            client.getSigners().add(signer);
+            signersAfter.add(signer.getUsername());
+        }
+        String returnBefore = client.getPortalReturnUrl();
+        client.setPortalReturnUrl(returnUrl, actor);
+        Map<String, Object> details = new java.util.LinkedHashMap<>();
+        details.put("documentTypesBefore", typesBefore);
+        details.put("documentTypesAfter", new TreeSet<>(documentTypeCodes));
+        details.put("signersBefore", signersBefore);
+        details.put("signersAfter", signersAfter);
+        details.put("portalReturnUrlBefore", String.valueOf(returnBefore));
+        details.put("portalReturnUrlAfter", String.valueOf(returnUrl));
+        auditService.log("ApiClient", clientId, "ACCESS_UPDATED", actor, details, ipAddress);
+    }
+
+    private ApiClient client(UUID clientId) {
+        return apiClientRepository.findById(clientId)
+                .orElseThrow(() -> new Exceptions.NotFoundException("API client not found: " + clientId));
     }
 
     /** The active client holding {@code apiKey}, if any. */

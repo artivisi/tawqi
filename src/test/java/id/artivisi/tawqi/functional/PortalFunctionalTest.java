@@ -260,16 +260,8 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         return secret;
     }
 
-    /** From /masuk through the OIDC provider's login form; {@code hd} null leaves the claim out. */
     private void login(String subject, String mail, boolean verified, String hd) {
-        page.waitForURL("**/masuk**");
-        page.click("text=Masuk dengan Google");
-        page.waitForSelector("input[name=username]");
-        page.fill("input[name=username]", subject);
-        page.fill("textarea[name=claims]", "{\"email\":\"" + mail + "\",\"email_verified\":" + verified
-                + (hd == null ? "" : ",\"hd\":\"" + hd + "\"") + "}");
-        page.click("input[type=submit]");
-        page.waitForURL(url -> url.contains("sign.test.local") && !url.contains("/login/oauth2/"));
+        googleLogin(subject, mail, verified, hd);
     }
 
     private Document submit(String title, String signer) {

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Sistem</title>
+</head>
+<body>
+<div layout:fragment="content" th:with="s=${system}">
+    <h1>Sistem</h1>
+    <section class="status" th:classappend="${s.openBaoUp()} ? 'status-valid' : 'status-invalid'"
+             th:attr="data-openbao=${s.openBaoUp()} ? 'up' : 'down'">
+        <p class="status-label" th:text="${s.openBaoUp()} ? 'OpenBao siap' : 'OpenBao tidak siap'">OpenBao</p>
+        <p class="code small" th:text="${s.openBaoDetails()}">detail</p>
+    </section>
+
+    <section class="card">
+        <h2>CA penerbit dan CRL</h2>
+        <dl class="fields" th:if="${s.crlError() == null}">
+            <dt>CA penerbit</dt>
+            <dd class="small" th:text="${s.caSubject()}">CN=</dd>
+            <dt>CA berlaku sampai</dt>
+            <dd th:text="${@fmt.date(s.caExpiresAt())}">tanggal</dd>
+            <dt>CRL diperbarui</dt>
+            <dd th:text="${@fmt.dateTime(s.crlThisUpdate())}">waktu</dd>
+            <dt>CRL berikutnya</dt>
+            <dd th:text="${s.crlNextUpdate() != null} ? ${@fmt.dateTime(s.crlNextUpdate())} : '-'">waktu</dd>
+            <dt>Sertifikat dicabut</dt>
+            <dd th:text="${s.crlEntries()}">0</dd>
+        </dl>
+        <p class="field-error code" th:if="${s.crlError() != null}" th:text="${s.crlError()}">galat</p>
+    </section>
+
+    <section class="card table-scroll">
+        <h2>Sertifikat penanda tangan</h2>
+        <p class="muted" th:if="${s.certificates().isEmpty()}">Belum ada.</p>
+        <table class="table" th:unless="${s.certificates().isEmpty()}">
+            <thead><tr><th>Penanda tangan</th><th>Nomor seri</th><th>Terbit</th><th>Berlaku sampai</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${s.certificates()}">
+                <td><a th:href="@{/admin/penanda-tangan/{id}(id=${c.signerId()})}" th:text="${c.displayName()}">nama</a>
+                    <span class="code muted small" th:text="${c.signer()}">kode</span></td>
+                <td class="code small" th:text="${c.serial()}">serial</td>
+                <td class="nowrap" th:text="${@fmt.date(c.issuedAt())}">terbit</td>
+                <td class="nowrap" th:text="${@fmt.date(c.expiresAt())}">sampai</td>
+                <td th:text="${c.active()} ? 'Aktif' : 'Dicabut'">Aktif</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

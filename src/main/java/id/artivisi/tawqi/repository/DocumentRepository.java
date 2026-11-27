@@ -1,12 +1,16 @@
 package id.artivisi.tawqi.repository;
 
+import id.artivisi.tawqi.domain.DocumentStatus;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import id.artivisi.tawqi.domain.Document;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
-public interface DocumentRepository extends JpaRepository<Document, UUID> {
+public interface DocumentRepository extends JpaRepository<Document, UUID>, JpaSpecificationExecutor<Document> {
+
+    long countByStatusAndDeletedAtIsNull(DocumentStatus status);
 
     Optional<Document> findByDocumentCodeAndDeletedAtIsNull(String documentCode);
 

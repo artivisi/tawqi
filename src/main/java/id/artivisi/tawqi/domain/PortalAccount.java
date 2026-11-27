@@ -50,6 +50,12 @@ public class PortalAccount extends BaseAuditableEntity {
     @Column(name = "last_login_at")
     private Instant lastLoginAt;
 
+    @Column(name = "admin_granted_at")
+    private Instant adminGrantedAt;
+
+    @Column(name = "admin_granted_by")
+    private String adminGrantedBy;
+
     @OneToMany(mappedBy = "portalAccount")
     private List<Signer> signers = new ArrayList<>();
 
@@ -96,6 +102,44 @@ public class PortalAccount extends BaseAuditableEntity {
     public void recordLogin(Instant at) {
         this.lastLoginAt = at;
         setUpdatedBy(email);
+    }
+
+    public boolean isAdmin() {
+        return adminGrantedAt != null;
+    }
+
+    public void grantAdmin(Instant at, String actor) {
+        if (isAdmin()) {
+            throw new IllegalStateException("Account " + email + " is already an admin");
+        }
+        this.adminGrantedAt = at;
+        this.adminGrantedBy = actor;
+        setUpdatedBy(actor);
+    }
+
+    public void revokeAdmin(String actor) {
+        if (!isAdmin()) {
+            throw new IllegalStateException("Account " + email + " is not an admin");
+        }
+        this.adminGrantedAt = null;
+        this.adminGrantedBy = null;
+        setUpdatedBy(actor);
+    }
+
+    public Instant getAdminGrantedAt() {
+        return adminGrantedAt;
+    }
+
+    public String getAdminGrantedBy() {
+        return adminGrantedBy;
+    }
+
+    public Instant getTotpEnrolledAt() {
+        return totpEnrolledAt;
+    }
+
+    public int getTotpFailedAttempts() {
+        return totpFailedAttempts;
     }
 
     public boolean isTotpEnrolled() {

@@ -27,6 +27,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.task.AsyncTaskExecutor;
 import org.springframework.core.task.VirtualThreadTaskExecutor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -49,6 +50,7 @@ public class WebhookService {
     private final WebhookDeliveryRepository deliveryRepository;
     private final DocumentRepository documentRepository;
     private final ApiClientService apiClientService;
+    private final AuditService auditService;
     private final TransactionTemplate tx;
     private final JsonMapper jsonMapper;
     private final HttpClient httpClient;
@@ -59,7 +61,8 @@ public class WebhookService {
 
     public WebhookService(WebhookDeliveryRepository deliveryRepository, DocumentRepository documentRepository,
                           ApiClientService apiClientService, TransactionTemplate tx, JsonMapper jsonMapper,
-                          TawqiProperties properties) {
+                          AuditService auditService, TawqiProperties properties) {
+        this.auditService = auditService;
         this.deliveryRepository = deliveryRepository;
         this.documentRepository = documentRepository;
         this.apiClientService = apiClientService;
@@ -98,6 +101,25 @@ public class WebhookService {
             @Override
             public void afterCommit() {
                 dispatchAsync(id);
+            }
+        });
+    }
+
+    /** Admin retry of a FAILED delivery; dispatched after commit. */
+    @Transactional
+    public void retry(UUID deliveryId, String actor, String ipAddress) {
+        WebhookDelivery d = deliveryRepository.findById(deliveryId)
+                .orElseThrow(() -> new Exceptions.NotFoundException("Webhook delivery not found: " + deliveryId));
+        if (d.getStatus() != WebhookDelivery.Status.FAILED) {
+            throw new Exceptions.ConflictException("Webhook delivery " + deliveryId + " is " + d.getStatus());
+        }
+        d.requeue(actor);
+        auditService.log("WebhookDelivery", deliveryId, "RETRY_REQUESTED", actor,
+                Map.of("document", d.getDocument().getDocumentCode(), "url", d.getUrl()), ipAddress);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                dispatchAsync(deliveryId);
             }
         });
     }

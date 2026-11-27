@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Aplikasi</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="heading-row">
+        <h1>Aplikasi</h1>
+        <a class="button" th:href="@{/admin/aplikasi/baru}">Daftarkan aplikasi</a>
+    </div>
+    <p class="muted">Setiap aplikasi memanggil Tawqi dengan satu API key, terbatas pada jenis dokumen dan penanda
+        tangan yang dipilih di sini.</p>
+    <section class="card table-scroll">
+        <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
+        <table class="table" th:unless="${clients.isEmpty()}">
+            <thead><tr><th>Nama</th><th>Awalan key</th><th>Jenis dokumen</th><th>Penanda tangan</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${clients}" th:attr="data-client=${c.name()}">
+                <td><a class="code" th:href="@{/admin/aplikasi/{id}(id=${c.id()})}" th:text="${c.name()}">nama</a></td>
+                <td class="code" th:text="${c.keyPrefix()} + '…'">tq_</td>
+                <td th:text="${c.documentTypes().size()}">0</td>
+                <td th:text="${c.signers().size()}">0</td>
+                <td><span th:if="${c.revoked()}" class="badge badge-ended">Dicabut</span>
+                    <span th:unless="${c.revoked()}" class="badge badge-active">Aktif</span></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Dokumen</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Dokumen</h1>
+    <form class="card filter-row" method="get" th:action="@{/admin/dokumen}">
+        <div>
+            <label for="q">Kode dokumen, judul, atau nama</label>
+            <input id="q" name="q" class="text-input" th:value="${q}">
+        </div>
+        <div>
+            <label for="status">Status</label>
+            <select id="status" name="status" class="text-input">
+                <option value="">Semua</option>
+                <option th:each="s : ${statuses}" th:value="${s.name()}" th:selected="${s == status}"
+                        th:text="${s.name()}">STATUS</option>
+            </select>
+        </div>
+        <div><button type="submit" class="button">Cari</button></div>
+    </form>
+    <section class="card table-scroll">
+        <p class="muted" th:text="${result.total()} + ' dokumen'">0 dokumen</p>
+        <table class="table" th:unless="${result.rows().isEmpty()}">
+            <thead><tr><th>Kode</th><th>Judul</th><th>Atas nama</th><th>Aplikasi</th><th>Dikirim</th><th>Status</th></tr></thead>
+            <tbody>
+            <tr th:each="d : ${result.rows()}" th:attr="data-document=${d.documentCode()}">
+                <td class="code nowrap"><a th:href="@{/admin/dokumen/{id}(id=${d.id()})}" th:text="${d.documentCode()}">KODE</a></td>
+                <td><span th:text="${d.title()}">Judul</span><p class="muted small" th:text="${d.documentType()}">Jenis</p></td>
+                <td th:text="${d.subjectName()}">Nama</td>
+                <td class="code" th:text="${d.client()}">aplikasi</td>
+                <td class="nowrap" th:text="${@fmt.dateTime(d.createdAt())}">waktu</td>
+                <td th:insert="~{admin/fragments :: documentStatus(${d.status()})}"></td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="pager" th:if="${result.totalPages() > 1}">
+            <a th:if="${result.page() > 0}" th:href="@{/admin/dokumen(q=${q},status=${status},halaman=${result.page() - 1})}">Sebelumnya</a>
+            <span th:text="'Halaman ' + ${result.page() + 1} + ' dari ' + ${result.totalPages()}">Halaman</span>
+            <a th:if="${result.page() + 1 < result.totalPages()}" th:href="@{/admin/dokumen(q=${q},status=${status},halaman=${result.page() + 1})}">Berikutnya</a>
+        </p>
+    </section>
+</div>
+</body>
+</html>

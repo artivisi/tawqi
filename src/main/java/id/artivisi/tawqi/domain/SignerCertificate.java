@@ -40,6 +40,24 @@ public class SignerCertificate extends BaseAuditableEntity {
     @Column(name = "active", nullable = false)
     private boolean active;
 
+    @Column(name = "revocation_reason")
+    private String revocationReason;
+
+    /** Marks the certificate revoked; the caller revokes it in OpenBao (CRL). */
+    public void revoke(String reason, Instant at, String actor) {
+        if (revokedAt != null) {
+            throw new IllegalStateException("Certificate " + certificateSerial + " is already revoked");
+        }
+        this.revokedAt = at;
+        this.revocationReason = reason;
+        this.active = false;
+        setUpdatedBy(actor);
+    }
+
+    public String getRevocationReason() {
+        return revocationReason;
+    }
+
     public Signer getSigner() {
         return signer;
     }

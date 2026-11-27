@@ -11,6 +11,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.Map;
 import java.util.Locale;
 import java.util.UUID;
 import org.slf4j.Logger;
@@ -20,6 +21,7 @@ import org.springframework.mail.MailException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -40,14 +42,16 @@ public class MailService {
     private final JavaMailSender sender;
     private final TransactionTemplate tx;
     private final TawqiProperties properties;
+    private final AuditService auditService;
 
     public MailService(MailMessageRepository repository, SigningRequestRepository signingRequestRepository,
-                       JavaMailSender sender, TransactionTemplate tx, TawqiProperties properties) {
+                       JavaMailSender sender, TransactionTemplate tx, TawqiProperties properties, AuditService auditService) {
         this.repository = repository;
         this.signingRequestRepository = signingRequestRepository;
         this.sender = sender;
         this.tx = tx;
         this.properties = properties;
+        this.auditService = auditService;
     }
 
     /** Runs inside the publishing transaction (SigningService). */
@@ -106,6 +110,19 @@ public class MailService {
 
     private static String lines(String... lines) {
         return String.join("\n", lines) + "\n";
+    }
+
+    /** Admin retry of a FAILED message; the poller sends it. */
+    @Transactional
+    public void retry(UUID messageId, String actor, String ipAddress) {
+        MailMessage m = repository.findById(messageId)
+                .orElseThrow(() -> new Exceptions.NotFoundException("Mail not found: " + messageId));
+        if (m.getStatus() != MailMessage.Status.FAILED) {
+            throw new Exceptions.ConflictException("Mail " + messageId + " is " + m.getStatus());
+        }
+        m.requeue(Instant.now(), actor);
+        auditService.log("MailMessage", messageId, "RETRY_REQUESTED", actor,
+                Map.of("kind", m.getKind().name(), "recipient", m.getRecipient()), ipAddress);
     }
 
     /** Sends every due PENDING message; called by {@code MailScheduling}. */

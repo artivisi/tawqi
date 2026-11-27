@@ -22,8 +22,11 @@
 </header>
 <nav class="site-nav" th:if="${userEmail != null}">
     <div class="wrap">
-        <a th:href="@{/dokumen}">Dokumen</a>
-        <a th:href="@{/aktivasi}">Aktivasi</a>
+        <th:block th:if="${userIsSigner}">
+            <a th:href="@{/dokumen}">Dokumen</a>
+            <a th:href="@{/aktivasi}">Aktivasi</a>
+        </th:block>
+        <a th:if="${userIsAdmin}" th:href="@{/admin}" class="nav-aside">Admin</a>
     </div>
 </nav>
 <main class="wrap" layout:fragment="content"></main>

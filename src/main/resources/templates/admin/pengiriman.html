@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Pengiriman</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Pengiriman email dan webhook</h1>
+    <p class="muted">Tawqi mencoba ulang secara otomatis. Yang tercantum di bagian gagal sudah habis percobaannya;
+        perbaiki penyebabnya (alamat, SMTP relay, URL webhook aplikasi), lalu kirim ulang.</p>
+
+    <section class="card table-scroll" data-section="failed-mail">
+        <h2>Email gagal</h2>
+        <p class="muted" th:if="${failedMails.isEmpty()}">Tidak ada.</p>
+        <table class="table" th:unless="${failedMails.isEmpty()}">
+            <thead><tr><th>Dibuat</th><th>Penerima</th><th>Subjek</th><th>Percobaan</th><th>Galat terakhir</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="m : ${failedMails}" th:attr="data-mail=${m.recipient()}">
+                <td class="nowrap" th:text="${@fmt.dateTime(m.createdAt())}">waktu</td>
+                <td th:text="${m.recipient()}">email</td>
+                <td th:text="${m.subject()}">subjek</td>
+                <td th:text="${m.attempts()}">0</td>
+                <td class="code small" th:text="${m.lastError()}">galat</td>
+                <td><form method="post" th:action="@{/admin/pengiriman/email/{id}/ulang(id=${m.id()})}">
+                    <button type="submit" class="button button-plain">Kirim ulang</button></form></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card table-scroll" data-section="failed-webhook">
+        <h2>Webhook gagal</h2>
+        <p class="muted" th:if="${failedWebhooks.isEmpty()}">Tidak ada.</p>
+        <table class="table" th:unless="${failedWebhooks.isEmpty()}">
+            <thead><tr><th>Dibuat</th><th>Dokumen</th><th>Aplikasi</th><th>Event</th><th>URL</th><th>Galat terakhir</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="w : ${failedWebhooks}" th:attr="data-webhook=${w.documentCode()}">
+                <td class="nowrap" th:text="${@fmt.dateTime(w.createdAt())}">waktu</td>
+                <td class="code"><a th:href="@{/admin/dokumen/{id}(id=${w.documentId()})}" th:text="${w.documentCode()}">KODE</a></td>
+                <td class="code" th:text="${w.client()}">aplikasi</td>
+                <td class="code" th:text="${w.event()}">EVENT</td>
+                <td class="code small" th:text="${w.url()}">url</td>
+                <td class="code small" th:text="${w.lastError()}">galat</td>
+                <td><form method="post" th:action="@{/admin/pengiriman/webhook/{id}/ulang(id=${w.id()})}">
+                    <button type="submit" class="button button-plain">Kirim ulang</button></form></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section class="card table-scroll">
+        <h2>Dalam antrean</h2>
+        <p class="muted" th:if="${pendingMails.isEmpty() and pendingWebhooks.isEmpty()}">Tidak ada.</p>
+        <table class="table" th:unless="${pendingMails.isEmpty() and pendingWebhooks.isEmpty()}">
+            <thead><tr><th>Jenis</th><th>Tujuan</th><th>Percobaan</th><th>Galat terakhir</th></tr></thead>
+            <tbody>
+            <tr th:each="m : ${pendingMails}">
+                <td>Email</td><td th:text="${m.recipient()}">email</td><td th:text="${m.attempts()}">0</td>
+                <td class="code small" th:text="${m.lastError()}">-</td>
+            </tr>
+            <tr th:each="w : ${pendingWebhooks}">
+                <td>Webhook</td><td class="code small" th:text="${w.url()}">url</td><td th:text="${w.attempts()}">0</td>
+                <td class="code small" th:text="${w.lastError()}">-</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</div>
+</body>
+</html>

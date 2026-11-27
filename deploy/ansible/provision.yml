@@ -1,11 +1,12 @@
 ---
-# Load one provision file into an installation (ProvisionRunner). Used until the admin pages
-# exist. A file that creates an API client stores its credentials encrypted with Ansible Vault.
+# Load one provision file into an installation (ProvisionRunner): the first admin, and setups
+# repeated across installations. A file that creates an API client stores its credentials
+# encrypted with Ansible Vault.
 #   ./deploy.sh <client> <instance> provision.yml -e provision_app=<name>
 #
 # Input (plain, committed): <client_dir>/provision/<instance>/<name>.yml, a `provision` root
-#   with document-types, api-clients, personal-signers, portal-return-urls, api-client-scopes and
-#   totp-resets
+#   with document-types, api-clients, personal-signers, portal-return-urls, api-client-scopes,
+#   totp-resets and admins
 #   (every section present; empty lists allowed). api-clients is empty, or exactly one entry
 #   named <name>.
 # Output, only when api-clients is not empty (Ansible Vault, committed):

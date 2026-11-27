@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Jenis dokumen</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Jenis dokumen</h1>
+    <p class="muted">Kode dipakai aplikasi (<span class="code">documentType</span>) dan tidak dapat diubah. Nama
+        tampil di halaman verifikasi.</p>
+    <section class="card">
+        <p class="muted" th:if="${documentTypes.isEmpty()}">Belum ada jenis dokumen.</p>
+        <form class="inline-form" method="post" th:each="t : ${documentTypes}" th:attr="data-type=${t.code()}"
+              th:action="@{/admin/jenis-dokumen/{code}(code=${t.code()})}">
+            <span class="code" th:text="${t.code()}">KODE</span>
+            <input name="name" class="text-input" th:value="${t.name()}" th:attr="aria-label='Nama ' + ${t.code()}" required>
+            <button type="submit" class="button button-plain">Simpan</button>
+        </form>
+    </section>
+    <form class="card form-grid" method="post" th:action="@{/admin/jenis-dokumen}">
+        <h2 class="form-full">Tambah jenis dokumen</h2>
+        <label for="code">Kode</label>
+        <div>
+            <input id="code" name="code" class="text-input code" pattern="[A-Z][A-Z0-9_]*" required>
+            <p class="hint">Huruf besar, angka, dan garis bawah, misalnya <span class="code">SURAT_AKTIF_KULIAH</span>.</p>
+        </div>
+        <label for="name">Nama</label>
+        <input id="name" name="name" class="text-input" required>
+        <div class="form-full"><button type="submit" class="button">Tambah</button></div>
+    </form>
+</div>
+</body>
+</html>

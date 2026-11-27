@@ -10,4 +10,8 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
     List<WebhookDelivery> findByStatusOrderByCreatedAtAsc(WebhookDelivery.Status status);
 
     List<WebhookDelivery> findByDocumentIdOrderByCreatedAtAsc(UUID documentId);
+
+    List<WebhookDelivery> findTop100ByStatusOrderByCreatedAtDesc(WebhookDelivery.Status status);
+
+    long countByStatus(WebhookDelivery.Status status);
 }

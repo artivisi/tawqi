@@ -166,8 +166,8 @@ This contract supersedes the endpoint table in CLAUDE.md where they differ: veri
 | `POST /documents`, `GET /documents/{id}`, `GET /documents/{id}/signed.pdf`, `POST /documents/{id}/revoke` | Built |
 | `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with HashiCorp Vault 2.2.2 on the same host, before the switch to OpenBao; not re-measured |
 | `POST /batches`, `GET /batches/{id}` | Not built |
-| Webhooks | Built. Admin page listing failed deliveries not built; failures are logged at ERROR |
-| API key issuance | Service only; the admin page (`docs/manual/01-admin.md` §3.2) is not built |
+| Webhooks | Built. Failed deliveries are logged at ERROR and listed on the admin page, which can send them again |
+| API key issuance | Admin page (`docs/manual/01-admin.md` §3.2): key and webhook secret shown once; replacing them invalidates the old key at once |
 | Signer portal (Google login, activation with TOTP and consent, sign, reject, email notices) | Built |
 
 Refinements made during implementation, already reflected above:

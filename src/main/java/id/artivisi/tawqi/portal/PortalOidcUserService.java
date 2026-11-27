@@ -33,7 +33,8 @@ public class PortalOidcUserService extends OidcUserService {
                 google.getClaimAsString("hd"));
         try {
             PortalAccount account = accountService.admit(identity, clientIp());
-            return new PortalUser(account.getId(), account.getEmail(), google.getIdToken(), google.getUserInfo());
+            return new PortalUser(account.getId(), account.getEmail(), PortalAccountService.hasPosition(account),
+                    account.isAdmin(), google.getIdToken(), google.getUserInfo());
         } catch (LoginRefusedException e) {
             throw new OAuth2AuthenticationException(new OAuth2Error(e.reason().name()), e.getMessage());
         }

@@ -163,14 +163,17 @@ public class PortalAccountService {
             auditService.log("PortalAccount", account.getId(), "OIDC_SUBJECT_BOUND", email,
                     Map.of("subject", id.subject(), "hd", id.hostedDomain()), ipAddress);
         }
-        boolean hasPosition = account.getSigners().stream()
-                .anyMatch(s -> s.getType() == SignerType.PERSONAL && s.getDeletedAt() == null);
-        if (!hasPosition) {
-            throw refused(LoginRefusal.NOT_REGISTERED, id, "account has no position");
+        if (!hasPosition(account) && !account.isAdmin()) {
+            throw refused(LoginRefusal.NOT_REGISTERED, id, "account has no position and is not an admin");
         }
         account.recordLogin(Instant.now());
         auditService.log("PortalAccount", account.getId(), "LOGIN", email, Map.of("hd", id.hostedDomain()), ipAddress);
         return account;
+    }
+
+    /** Holds at least one personal signer that has not ended. */
+    public static boolean hasPosition(PortalAccount account) {
+        return account.getSigners().stream().anyMatch(s -> s.getType() == SignerType.PERSONAL && !s.isEnded());
     }
 
     private LoginRefusedException refused(LoginRefusal reason, OidcIdentity id, String detail) {
@@ -178,7 +181,7 @@ public class PortalAccountService {
         return new LoginRefusedException(reason, reason + ": " + detail);
     }
 
-    private void requireAllowedDomain(String email) {
+    void requireAllowedDomain(String email) {
         if (!properties.portal().allowedEmailDomains().contains(domainOf(email))) {
             throw new IllegalArgumentException("Email " + email + " is outside tawqi.portal.allowed-email-domains "
                     + properties.portal().allowedEmailDomains());
