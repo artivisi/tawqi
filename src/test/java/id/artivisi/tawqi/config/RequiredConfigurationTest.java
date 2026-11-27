@@ -24,15 +24,24 @@ class RequiredConfigurationTest {
             "tawqi.hosts.sign=sign.stmik.tazkia.ac.id",
             "tawqi.hosts.verify=verify.stmik.tazkia.ac.id",
             "tawqi.hosts.verify-base-url=https://verify.stmik.tazkia.ac.id/d/",
+            "tawqi.hosts.sign-base-url=https://sign.stmik.tazkia.ac.id/",
             "tawqi.storage.path=/var/lib/tawqi/stmik",
             "tawqi.openbao.pki-mount=pki-stmik",
             "tawqi.openbao.transit-mount=transit-stmik",
             "tawqi.openbao.transit-key-prefix=signer-",
             "tawqi.openbao.webhook-secret-key=webhook-secrets",
+            "tawqi.openbao.totp-secret-key=totp-secrets",
             "tawqi.signing.document-code-prefix=STMIK",
             "tawqi.webhook.timeout-seconds=10",
             "tawqi.webhook.retry-count=3",
-            "tawqi.webhook.retry-delay-seconds=30");
+            "tawqi.webhook.retry-delay-seconds=30",
+            "tawqi.portal.allowed-email-domains=tazkia.ac.id,stmik.tazkia.ac.id",
+            "tawqi.portal.totp-max-failures=5",
+            "tawqi.portal.totp-lockout-minutes=15",
+            "tawqi.mail.from=noreply@tazkia.ac.id",
+            "tawqi.mail.poll-seconds=15",
+            "tawqi.mail.retry-count=5",
+            "tawqi.mail.retry-delay-seconds=60");
 
     @Configuration
     @EnableConfigurationProperties(TawqiProperties.class)
@@ -65,6 +74,17 @@ class RequiredConfigurationTest {
                         .containsAnyOf("field '" + parent + "." + lastSegment(key) + "'", "field '" + parent + "'");
             });
         }
+    }
+
+    @Test
+    void signBaseUrlMustPointToSignHost() {
+        List<String> props = new ArrayList<>(COMPLETE);
+        props.replaceAll(p -> p.startsWith("tawqi.hosts.sign-base-url=")
+                ? "tawqi.hosts.sign-base-url=https://sign.example.ac.id/" : p);
+        runner.withPropertyValues(props.toArray(String[]::new)).run(ctx -> {
+            assertThat(ctx).hasFailed();
+            assertThat(rootMessage(ctx.getStartupFailure())).contains("must point to tawqi.hosts.sign");
+        });
     }
 
     @Test

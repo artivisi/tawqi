@@ -15,5 +15,8 @@ public interface SigningRequestRepository extends JpaRepository<SigningRequest, 
 
     List<SigningRequest> findByWorkflowOrderBySequenceOrderAsc(SigningWorkflow workflow);
 
+    /** Requests addressed to any of {@code signers} (one person's positions), newest first. */
+    List<SigningRequest> findBySignerInOrderByCreatedAtDesc(List<Signer> signers);
+
     Optional<SigningRequest> findByWorkflowAndSigner(SigningWorkflow workflow, Signer signer);
 }

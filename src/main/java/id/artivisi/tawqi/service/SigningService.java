@@ -149,7 +149,10 @@ public class SigningService {
             Signer signer = signerByUsername(a.username(), "signers[" + i + "].username");
             workflow.getSigningRequests().add(newRequest(workflow, signer, i + 1, a.placement(), actor));
         }
-        signingWorkflowRepository.save(workflow);
+        SigningWorkflow savedWorkflow = signingWorkflowRepository.save(workflow);
+        // SINGLE has one request; SEQUENTIAL starts with the first.
+        events.publishEvent(new SignatureRequested(savedWorkflow.getSigningRequests().stream()
+                .filter(r -> r.getSequenceOrder() == 1).findFirst().orElseThrow().getId()));
 
         audit(doc, "SUBMITTED", actor, ipAddress, Map.of(
                 "externalReference", doc.getExternalReference(),
@@ -209,6 +212,11 @@ public class SigningService {
                 "signedSha256", Commands.sha256Hex(signed)));
         if (allSigned) {
             events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null));
+        } else {
+            workflow.getSigningRequests().stream()
+                    .filter(r -> r.getSequenceOrder() == request.getSequenceOrder() + 1)
+                    .findFirst()
+                    .ifPresent(next -> events.publishEvent(new SignatureRequested(next.getId())));
         }
         log.info("Document {} signed by {}", doc.getDocumentCode(), signer.getUsername());
         return doc;
@@ -231,7 +239,8 @@ public class SigningService {
         Instant now = Instant.now();
         audit(doc, "REJECTED", signer.getUsername(), ipAddress, Map.of("signer", signer.getUsername(), "reason", reason));
         events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason));
-        log.info("Document {} rejected by {}: {}", doc.getDocumentCode(), signer.getUsername(), reason);
+        // The reason is free text from the signer; it is in the audit entry, not the log.
+        log.info("Document {} rejected by {}", doc.getDocumentCode(), signer.getUsername());
         return doc;
     }
 
@@ -436,8 +445,9 @@ public class SigningService {
 
     private SignerCertificate activeCertificate(Signer signer) {
         return signerCertificateRepository.findBySignerAndActiveTrue(signer)
-                .orElseThrow(() -> new NotPermittedException("Signer " + signer.getUsername()
-                        + " has no active certificate (not activated, or revoked)"));
+                .orElseThrow(() -> new NotPermittedException("Signer " + signer.getUsername() + " ("
+                        + signer.getDisplayName() + ") has not activated their Tawqi signature, or their "
+                        + "certificate was revoked: no active certificate"));
     }
 
     private static void requireAllowed(Signer signer, DocumentType type) {
@@ -449,8 +459,7 @@ public class SigningService {
 
     private static void requireInTerm(Signer signer) {
         if (signer.getType() == SignerType.PERSONAL) {
-            LocalDate today = LocalDate.now(ZoneOffset.UTC);
-            if (today.isBefore(signer.getTermStart()) || today.isAfter(signer.getTermEnd())) {
+            if (!signer.isInTerm(LocalDate.now(ZoneOffset.UTC))) {
                 throw new NotPermittedException("Signer " + signer.getUsername() + " is outside the term of office "
                         + signer.getTermStart() + " to " + signer.getTermEnd());
             }

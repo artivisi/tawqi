@@ -31,6 +31,10 @@ public class ApiClient extends BaseAuditableEntity {
     @Column(name = "revoked_at")
     private Instant revokedAt;
 
+    /** Portal "back to application" link after an activation started from this client; null for none. */
+    @Column(name = "portal_return_url")
+    private String portalReturnUrl;
+
     @Column(name = "revoked_by")
     private String revokedBy;
 
@@ -73,6 +77,15 @@ public class ApiClient extends BaseAuditableEntity {
     public void revoke(String actor, Instant at) {
         this.revokedAt = at;
         this.revokedBy = actor;
+        setUpdatedBy(actor);
+    }
+
+    public String getPortalReturnUrl() {
+        return portalReturnUrl;
+    }
+
+    public void setPortalReturnUrl(String portalReturnUrl, String actor) {
+        this.portalReturnUrl = portalReturnUrl;
         setUpdatedBy(actor);
     }
 

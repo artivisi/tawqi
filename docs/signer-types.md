@@ -10,7 +10,7 @@ Tawqi has two kinds of signer. Every signer record has exactly one type, set at 
 | Accountable person | The official | The head of the unit named in the SK. The SK, not the key, links the institutional signer to that person |
 | Certificate subject | CN = official's name, title = position, O = institution | CN = unit or service name, OU = unit, O = institution. No personal name |
 | Who triggers a signature | The official, in the portal, per document or per batch | A client application, through `POST /documents/sign-now` |
-| Authentication at signing | Password + TOTP | Application API key bound to this signer |
+| Authentication at signing | Institution Google account (OIDC) + TOTP code per action | Application API key bound to this signer |
 | Identity evidence (UU ITE Art. 11 e) | In-person identity check recorded at onboarding | The SK; the certificate names the unit, not a person |
 | Consent evidence (UU ITE Art. 11 f) | Consent statement at activation, plus an explicit sign action per document or batch | Given in advance by the SK, limited to the allow-listed document types |
 | Scope | Document types the regulation allows for the position | Allow-list of document types (templates); anything else is refused |
@@ -22,7 +22,8 @@ Tawqi has two kinds of signer. Every signer record has exactly one type, set at 
 ## Rules
 
 - **No personal key for unattended use.** An application never signs with a personal signer's key, even with the official's permission. If documents must be signed without an official present, they need an institutional signer and an SK. Otherwise the certificate would claim a person approved a document they never saw.
-- **No institutional key in the portal.** Nobody logs in as an institutional signer. It has no password, no TOTP, and no pending-document list.
+- **No institutional key in the portal.** Nobody logs in as an institutional signer. It has no portal account, no TOTP, and no pending-document list.
+- **One person, one portal account.** A personal signer is one position. An official with two positions has one portal account (Google login, TOTP, identity check) and two signers, each with its own key and certificate.
 - **A unit can have both.** "Bagian Akademik" as an institutional signer (kiosk documents) and the head of Bagian Akademik as a personal signer (letters reviewed one by one) are separate records with separate keys.
 - **Change of official does not touch the institutional signer.** When the head of the unit changes, the SK names the new accountable person; the institutional key and certificate stay. A personal signer, in contrast, is revoked and replaced.
 - **Revocation.** Revoking a personal signer's certificate stops new signatures by that official. Revoking an institutional signer stops every application bound to it; the applications fail with an error and show it to their users.
@@ -33,14 +34,13 @@ Indonesian regulation describes electronic signatures in terms of a signer (*pen
 
 ## Data model
 
-Current `signers` table has `username`, `display_name`, `email` only. Needed:
-
 | Column | Personal | Institutional |
 |---|---|---|
 | `type` | `PERSONAL` | `INSTITUTIONAL` |
 | `position`, `appointment_sk_number`, `appointment_sk_date`, `term_start`, `term_end` | Required | Null |
 | `unit_name`, `authorising_sk_number`, `authorising_sk_date`, `accountable_position` | Null | Required |
-| Identity-check record (separate table) | Required before activation | Not applicable |
-| Allowed document types (separate table) | From the regulation, per position | Allow-list from the SK |
+| `portal_account_id` (email, Google subject, TOTP, identity check in `portal_accounts`) | Required; activation needs the identity check | Null |
+| `consent_accepted_at` | Set at activation | Null |
+| Allowed document types (`signer_document_types`) | From the regulation, per position | Allow-list from the SK |
 
 Enforced with a check constraint per type, not application-side defaults.

@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/portal}">
+<head>
+    <title>Aktivasi</title>
+</head>
+<body>
+<main layout:fragment="content">
+    <section class="status status-valid" th:if="${activated}" data-status="activated">
+        <p class="status-label">Aktivasi selesai</p>
+        <p>Sertifikat tanda tangan elektronik sudah diterbitkan untuk jabatan di bawah ini.</p>
+    </section>
+
+    <th:block th:if="${activationError != null}" th:switch="${activationError}">
+        <section class="status status-invalid" data-error="WRONG_CODE" th:case="'WRONG_CODE'">
+            <p class="status-label">Kode salah</p>
+            <p>Masukkan kode enam digit yang sedang tampil di aplikasi authenticator.</p>
+        </section>
+        <section class="status status-invalid" data-error="LOCKED" th:case="'LOCKED'">
+            <p class="status-label">Kode dikunci sementara</p>
+            <p>Terlalu banyak kode salah. Coba lagi setelah beberapa menit.</p>
+        </section>
+        <section class="status status-invalid" data-error="CONSENT_REQUIRED" th:case="'CONSENT_REQUIRED'">
+            <p class="status-label">Pernyataan belum disetujui</p>
+            <p>Centang pernyataan persetujuan sebelum aktivasi.</p>
+        </section>
+        <section class="status status-invalid" th:case="*" th:attr="data-error=${activationError}">
+            <p class="status-label">Aktivasi tidak dapat diproses</p>
+            <p>Muat ulang halaman ini, lalu coba lagi.</p>
+        </section>
+    </th:block>
+
+    <section class="status status-unknown" th:if="${!state.account().isIdentityChecked()}" data-status="identity-not-checked">
+        <p class="status-label">Menunggu pemeriksaan identitas</p>
+        <p>Aktivasi dibuka setelah admin memeriksa identitas secara langsung (KTP dan SK pengangkatan).
+            Hubungi admin layanan tanda tangan elektronik.</p>
+    </section>
+
+    <section class="card" th:unless="${state.active().isEmpty()}">
+        <h2>Jabatan aktif</h2>
+        <ul class="signers">
+            <li th:each="s : ${state.active()}" data-position="active">
+                <p class="signer-name" th:text="${s.displayName}">Nama</p>
+                <p th:text="${s.position}">Jabatan</p>
+                <p class="muted">SK <span th:text="${s.appointmentSkNumber}">nomor</span>, masa jabatan
+                    <span th:text="${@fmt.date(s.termStart)}">mulai</span>
+                    sampai <span th:text="${@fmt.date(s.termEnd)}">akhir</span></p>
+            </li>
+        </ul>
+        <p th:if="${returnUrl != null}"><a class="button" th:href="${returnUrl}">Kembali ke aplikasi asal</a></p>
+        <p th:if="${state.complete()}"><a th:href="@{/dokumen}">Buka daftar dokumen</a></p>
+    </section>
+
+    <section class="card" th:unless="${state.outOfTerm().isEmpty()}">
+        <h2>Di luar masa jabatan</h2>
+        <ul class="signers">
+            <li th:each="s : ${state.outOfTerm()}">
+                <p th:text="${s.position}">Jabatan</p>
+                <p class="muted">Masa jabatan <span th:text="${@fmt.date(s.termStart)}">mulai</span> sampai
+                    <span th:text="${@fmt.date(s.termEnd)}">akhir</span>. Tidak dapat diaktifkan.</p>
+            </li>
+        </ul>
+    </section>
+
+    <form class="card" method="post" th:action="@{/aktivasi}"
+          th:if="${state.account().isIdentityChecked() and !state.complete()}">
+        <h1 th:text="${state.pending().isEmpty()} ? 'Daftarkan aplikasi authenticator' : 'Aktivasi tanda tangan elektronik'">Aktivasi</h1>
+
+        <th:block th:unless="${state.pending().isEmpty()}">
+        <h2>1. Periksa data sertifikat</h2>
+        <p>Data berikut akan tercantum di sertifikat dan di setiap dokumen yang ditandatangani. Jika ada yang salah,
+            hentikan aktivasi dan hubungi admin.</p>
+        <ul class="signers">
+            <li th:each="s : ${state.pending()}" data-position="pending">
+                <p class="signer-name" th:text="${s.displayName}">Nama</p>
+                <p th:text="${s.position}">Jabatan</p>
+                <p th:text="${institutionName}">Institusi</p>
+                <p class="muted">SK <span th:text="${s.appointmentSkNumber}">nomor</span>
+                    tanggal <span th:text="${@fmt.date(s.appointmentSkDate)}">tanggal</span>,
+                    masa jabatan
+                    <span th:text="${@fmt.date(s.termStart)}">mulai</span>
+                    sampai <span th:text="${@fmt.date(s.termEnd)}">akhir</span></p>
+            </li>
+        </ul>
+        </th:block>
+
+        <th:block th:if="${totpQr != null}">
+            <h2>Daftarkan aplikasi authenticator</h2>
+            <p>Pindai kode QR ini dengan Google Authenticator, Microsoft Authenticator, atau aplikasi sejenis di
+                ponsel.</p>
+            <p class="qr"><img th:src="${totpQr}" width="240" height="240" alt="Kode QR pendaftaran authenticator"></p>
+            <p class="muted">Tanpa kamera, masukkan kunci ini secara manual:
+                <span class="code" data-totp-secret th:text="${totpSecret}">ABCD EFGH</span></p>
+        </th:block>
+
+        <h2>Masukkan kode</h2>
+        <label for="kode">Kode enam digit dari aplikasi authenticator</label>
+        <input id="kode" name="kode" class="code-input" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]{6}" maxlength="6" required>
+
+        <th:block th:unless="${state.pending().isEmpty()}">
+        <h2>Pernyataan persetujuan</h2>
+        <blockquote th:text="${consentStatement}">Pernyataan</blockquote>
+        <label class="check"><input type="checkbox" name="setuju" value="true" required>
+            Saya menyetujui pernyataan di atas.</label>
+        <p class="muted">Persetujuan dicatat beserta waktunya sebagai bukti persetujuan penanda tangan (UU ITE Pasal 11
+            huruf f).</p>
+        </th:block>
+
+        <button type="submit" class="button" th:text="${state.pending().isEmpty()} ? 'Simpan' : 'Aktifkan'">Aktifkan</button>
+    </form>
+</main>
+</body>
+</html>

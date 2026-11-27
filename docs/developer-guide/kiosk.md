@@ -25,4 +25,4 @@ STMIK Tazkia's kiosk (`github.com/idtazkia/kiosk-app`) prints academic documents
 
 ## Open
 
-- Timeout for `sign-now`. Measured: 16 ms median, 25 ms max for a 2-page PDF with HashiCorp OpenBao 2.2.2 on the same host, before the switch to OpenBao (same Transit operations; not re-measured); production adds the network round-trips to OpenBao. Set by the Kiosk API within the "about one minute" target from login to printed document.
+- Timeout for `sign-now`. Measured: 16 ms median, 25 ms max for a 2-page PDF with HashiCorp Vault 2.2.2 on the same host, before the switch to OpenBao (same Transit operations; not re-measured); production adds the network round-trips to OpenBao. Set by the Kiosk API within the "about one minute" target from login to printed document.

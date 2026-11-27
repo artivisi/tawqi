@@ -1,0 +1,62 @@
+---
+# Bring one installation's OpenBao keys and policy up to date after an upgrade that adds them
+# (institution.sh update). Idempotent; existing keys are kept.
+#   ./deploy.sh <client> <instance> openbao-update.yml
+
+- name: Update an institution's OpenBao keys and policy
+  hosts: tawqi
+  become: true
+  vars_files:
+    - vars/layout.yml
+    - vars/instance.yml
+  vars:
+    update_scripts_dir: "{{ playbook_dir }}/../../docker/openbao"
+    update_root_token: "{{ (lookup('ansible.builtin.file', client_dir ~ '/secrets/openbao-init.json') | from_json).root_token }}"
+
+  pre_tasks:
+    - name: Validate settings
+      ansible.builtin.include_tasks: tasks/require-vars.yml
+      vars:
+        required_vars:
+          - client_dir
+          - tawqi_code
+
+  tasks:
+    - name: Update keys and policy
+      block:
+        - name: Create a private working directory
+          ansible.builtin.tempfile:
+            state: directory
+            prefix: "tawqi-openbao-update-{{ tawqi_code }}-"
+          register: update_tmp
+
+        - name: Upload institution.sh
+          ansible.builtin.copy:
+            src: "{{ update_scripts_dir }}/institution.sh"
+            dest: "{{ update_tmp.path }}/institution.sh"
+            owner: root
+            group: root
+            mode: "0700"
+
+        - name: Run institution.sh update
+          ansible.builtin.command:
+            argv:
+              - sh
+              - "{{ update_tmp.path }}/institution.sh"
+              - update
+              - "{{ tawqi_code }}"
+          environment:
+            BAO_ADDR: "{{ openbao_addr }}"
+            BAO_TOKEN: "{{ update_root_token }}"
+          register: update_result
+          changed_when: true
+      always:
+        - name: Remove the working directory
+          ansible.builtin.file:
+            path: "{{ update_tmp.path }}"
+            state: absent
+          when: update_tmp.path is defined
+
+    - name: Report
+      ansible.builtin.debug:
+        msg: "{{ update_result.stdout_lines | last }}"

@@ -1,6 +1,7 @@
 # Settings shared by every installation. Installation-specific settings
 # (tawqi.institution, tawqi.hosts, tawqi.storage, tawqi.openbao, tawqi.signing,
-# datasource, OpenBao connection under spring.cloud.vault) have no value here and must be provided per
+# tawqi.portal.allowed-email-domains, tawqi.mail.from, datasource, OpenBao connection under
+# spring.cloud.vault, Google OAuth client, SMTP host) have no value here and must be provided per
 # installation; startup fails naming any that is missing (docs/deployment.md).
 spring:
   application:
@@ -24,6 +25,13 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            # Portal login. client-id and client-secret are per installation.
+            scope: openid,email,profile
   servlet:
     multipart:
       max-file-size: 20MB
@@ -54,8 +62,11 @@ management:
 server:
   servlet:
     session:
+      # Lax, not Strict: the browser must send the session cookie on the redirect back from
+      # Google (login) and when an official opens the link in a notification email.
+      timeout: 30m
       cookie:
-        same-site: strict
+        same-site: lax
         http-only: true
   # Client IP and host from the TLS reverse proxy (X-Forwarded-*), trusted only from internal addresses.
   forward-headers-strategy: native
@@ -65,3 +76,10 @@ tawqi:
     timeout-seconds: 10
     retry-count: 3
     retry-delay-seconds: 30
+  portal:
+    totp-max-failures: 5
+    totp-lockout-minutes: 15
+  mail:
+    poll-seconds: 15
+    retry-count: 5
+    retry-delay-seconds: 60

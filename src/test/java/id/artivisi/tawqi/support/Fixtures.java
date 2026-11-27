@@ -9,9 +9,11 @@ import com.google.zxing.NotFoundException;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import id.artivisi.tawqi.domain.DocumentType;
+import id.artivisi.tawqi.domain.PortalAccount;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
+import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.service.SignerService;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -39,10 +41,13 @@ public class Fixtures {
 
     private final DocumentTypeRepository documentTypeRepository;
     private final SignerService signerService;
+    private final PortalAccountRepository portalAccountRepository;
 
-    public Fixtures(DocumentTypeRepository documentTypeRepository, SignerService signerService) {
+    public Fixtures(DocumentTypeRepository documentTypeRepository, SignerService signerService,
+                    PortalAccountRepository portalAccountRepository) {
         this.documentTypeRepository = documentTypeRepository;
         this.signerService = signerService;
+        this.portalAccountRepository = portalAccountRepository;
     }
 
     public String documentType(String code, String name) {
@@ -53,7 +58,8 @@ public class Fixtures {
 
     public Signer activePersonalSigner(String displayName, String position, Set<String> documentTypes) {
         String username = "p-" + UUID.randomUUID().toString().substring(0, 8);
-        Signer signer = signerService.create(Signer.personal(username, displayName, username + "@test.local",
+        PortalAccount account = portalAccountRepository.save(PortalAccount.create(username + "@test.local", "test"));
+        Signer signer = signerService.create(Signer.personal(username, displayName, account,
                 position, "SK-001/2026", LocalDate.of(2026, 1, 2),
                 LocalDate.now().minusYears(1), LocalDate.now().plusYears(3), "test"), documentTypes, "test");
         signerService.issueCertificate(signer, "test");

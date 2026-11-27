@@ -14,6 +14,7 @@ import java.util.Base64;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -75,6 +76,23 @@ public class ApiClientService {
                 "name", name, "keyPrefix", saved.getKeyPrefix(),
                 "documentTypes", documentTypeCodes, "signers", signerUsernames), null);
         return new IssuedCredentials(saved, apiKey, webhookSecret);
+    }
+
+    /** Replaces the document types {@code name} may submit; documents already submitted are unaffected. */
+    @Transactional
+    public void replaceDocumentTypes(String name, Set<String> documentTypeCodes, String actor) {
+        ApiClient client = apiClientRepository.findByName(name)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown API client: " + name));
+        Set<String> before = new TreeSet<>();
+        client.getDocumentTypes().forEach(t -> before.add(t.getCode()));
+        client.getDocumentTypes().clear();
+        for (String code : documentTypeCodes) {
+            client.getDocumentTypes().add(documentTypeRepository.findById(code)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown document type: " + code)));
+        }
+        client.setUpdatedBy(actor);
+        auditService.log("ApiClient", client.getId(), "DOCUMENT_TYPES_REPLACED", actor,
+                Map.of("before", before, "after", new TreeSet<>(documentTypeCodes)), null);
     }
 
     @Transactional

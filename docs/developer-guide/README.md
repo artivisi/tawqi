@@ -28,11 +28,15 @@ Pattern A uses personal signers, pattern B institutional signers; see `docs/sign
 The application generates the PDF; an official reviews and signs it in the Tawqi portal.
 
 1. Application submits the PDF with its signers and verification fields (`POST /documents`). Tawqi returns the document ID with status `PENDING`.
-2. The official signs or rejects in the portal (`docs/manual/02-penanda-tangan.md`).
+2. Tawqi emails the official whose turn it is a link to `https://<sign-host>/dokumen/<document id>` (for `SEQUENTIAL`, the next official after each signature). The official signs or rejects in the portal after a Google login and a TOTP code (`docs/manual/02-penanda-tangan.md`). The application sends no notice of its own.
 3. Tawqi calls the application's webhook with the outcome.
 4. Application downloads the signed PDF (`GET /documents/{id}/signed.pdf`) and makes it available to its user.
 
 Until step 4 succeeds, the application shows the document as "waiting for signature" and does not hand out the unsigned PDF as the final document.
+
+### Activating officials from the application
+
+Officials activate their signature in the portal once per position. An application can link to `https://<sign-host>/aktivasi?client=<api-client-name>` from its own pages, e.g. a "Setup tanda tangan Tawqi" button shown to users who are registered signers. The link carries no identity: the official signs in to Tawqi with Google. After activation the portal offers a link back to the application; that URL is set per API client at provisioning (`portal-return-urls`), never taken from the request. Until an official has activated, `POST /documents` naming them returns `403` with a detail naming the signer.
 
 ### B. Unattended institutional signing (synchronous)
 
@@ -160,10 +164,11 @@ This contract supersedes the endpoint table in CLAUDE.md where they differ: veri
 | Endpoint / feature | Status |
 |---|---|
 | `POST /documents`, `GET /documents/{id}`, `GET /documents/{id}/signed.pdf`, `POST /documents/{id}/revoke` | Built |
-| `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with HashiCorp OpenBao 2.2.2 on the same host, before the switch to OpenBao; not re-measured |
+| `POST /documents/sign-now` | Built. Measured 16 ms median, 25 ms max for a 2-page PDF with HashiCorp Vault 2.2.2 on the same host, before the switch to OpenBao; not re-measured |
 | `POST /batches`, `GET /batches/{id}` | Not built |
 | Webhooks | Built. Admin page listing failed deliveries not built; failures are logged at ERROR |
 | API key issuance | Service only; the admin page (`docs/manual/01-admin.md` §3.2) is not built |
+| Signer portal (Google login, activation with TOTP and consent, sign, reject, email notices) | Built |
 
 Refinements made during implementation, already reflected above:
 

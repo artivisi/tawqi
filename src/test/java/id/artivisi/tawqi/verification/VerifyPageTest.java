@@ -181,7 +181,8 @@ class VerifyPageTest {
         Matcher m = Pattern.compile("name=\"_csrf\" value=\"([^\"]+)\"").matcher(form.getBody());
         assertThat(m.find()).as("CSRF token on the upload form").isTrue();
         String setCookie = form.getHeaders().getFirst(HttpHeaders.SET_COOKIE);
-        assertThat(setCookie).contains("SameSite=Strict", "HttpOnly");
+        // Lax: the portal's Google login and email links need the cookie on top-level navigation.
+        assertThat(setCookie).contains("SameSite=Lax", "HttpOnly");
         String cookie = setCookie.split(";")[0];
 
         HttpHeaders pdfHeaders = new HttpHeaders();

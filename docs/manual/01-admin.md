@@ -8,9 +8,21 @@ Semua langkah dijalankan di `sign.<domain institusi>`.
 
 Dasar pendaftaran adalah SK pengangkatan pejabat dan peraturan institusi tentang tanda tangan elektronik, yang menetapkan jabatan mana yang boleh menandatangani dokumen jenis apa.
 
-### 1.1 Membuat akun
+> **[Belum ada di aplikasi]** Halaman admin. Sampai halaman admin tersedia, pendaftaran dijalankan pengelola server dengan berkas _provisioning_ (`deploy/ansible/README.md`, bagian _Provisioning_). Data dan urutan langkahnya sama.
 
-Isi data berikut:
+### 1.1 Memeriksa identitas secara langsung
+
+Pejabat datang langsung ke admin dengan membawa KTP asli dan salinan SK pengangkatan.
+
+1. Cocokkan nama dan foto di KTP dengan pejabat yang hadir.
+2. Cocokkan nama, jabatan, dan nomor SK dengan data pendaftaran.
+3. Catat pemeriksaan: waktu, nama admin, dan dokumen yang diperiksa.
+
+Pemeriksaan ini menjadi bukti identitas penanda tangan (UU ITE Pasal 11 huruf e), karena sertifikat Tawqi tidak diterbitkan oleh PSrE. Pejabat tidak dapat mengaktifkan tanda tangan sebelum pemeriksaan tercatat.
+
+### 1.2 Mendaftarkan jabatan
+
+Satu pendaftaran untuk satu jabatan. Pejabat dengan dua jabatan didaftarkan dua kali dengan email yang sama.
 
 | Data | Sumber |
 |---|---|
@@ -18,32 +30,18 @@ Isi data berikut:
 | Jabatan | SK pengangkatan |
 | Nomor dan tanggal SK pengangkatan | SK pengangkatan |
 | Masa jabatan (mulai dan berakhir) | SK pengangkatan |
-| Email institusi | Data kepegawaian |
+| Email Google institusi | Data kepegawaian |
 | Jenis dokumen yang boleh ditandatangani | Peraturan institusi tentang tanda tangan elektronik |
+| Aplikasi yang boleh mengirim dokumen untuk jabatan ini | Keputusan pengelola layanan |
+| Catatan pemeriksaan identitas | Bagian 1.1 |
 
-> **[Tangkapan layar]** Formulir akun penanda tangan.
+Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). Tawqi mengirim email undangan aktivasi ke alamat tersebut. Langkah berikutnya dijalankan pejabat sendiri (`02-penanda-tangan.md`, bagian 2).
 
-Akun baru berstatus _menunggu verifikasi identitas_ dan belum dapat menandatangani.
+Jabatan aktif setelah pejabat menyelesaikan aktivasi. Pada saat itu OpenBao membuat _key_ penandatanganan dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
 
-### 1.2 Memeriksa identitas secara langsung
+### 1.3 Ponsel pejabat hilang atau diganti
 
-Pejabat datang langsung ke admin dengan membawa KTP asli dan salinan SK pengangkatan.
-
-1. Cocokkan nama dan foto di KTP dengan pejabat yang hadir.
-2. Cocokkan nama, jabatan, dan nomor SK dengan data akun.
-3. Catat pemeriksaan: tanggal, nama admin, dan dokumen yang diperiksa. Unggah pindaian SK pengangkatan.
-
-> **[Tangkapan layar]** Formulir catatan pemeriksaan identitas.
-
-> **[Belum ada di aplikasi]** Catatan pemeriksaan identitas (`docs/legal-and-usage.md`, persyaratan produk 6).
-
-Pemeriksaan ini menjadi bukti identitas penanda tangan (UU ITE Pasal 11 butir e), karena sertifikat Tawqi tidak diterbitkan oleh PSrE.
-
-### 1.3 Mengirim undangan aktivasi
-
-Setelah pemeriksaan tercatat, kirim undangan aktivasi ke email institusi pejabat. Undangan berlaku 72 jam. Langkah berikutnya dijalankan pejabat sendiri (`02-penanda-tangan.md`, bagian 1).
-
-Akun aktif setelah pejabat menyelesaikan aktivasi. Pada saat itu OpenBao membuat _key_ penandatanganan pejabat dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
+Periksa identitas pejabat seperti bagian 1.1, lalu hapus pendaftaran _authenticator_ pejabat tersebut (_provisioning_ `totp-resets`). Pejabat mendaftarkan ponsel baru di halaman aktivasi. Sertifikat jabatan tidak berubah.
 
 ## 2. Menghentikan penanda tangan
 

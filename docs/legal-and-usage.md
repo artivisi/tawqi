@@ -18,7 +18,7 @@ A Tawqi deployment runs its own CA (OpenBao PKI), so its signatures are **uncert
 | # | Requirement | How Tawqi meets it | Status |
 |---|---|---|---|
 | 1 | Signature-creation data is linked only to the signer | One Transit key and one certificate per signer (`transit-key-prefix` + signer); no shared personal keys | Designed |
-| 2 | Signature-creation data is under the signer's sole control at signing time | Private key never leaves OpenBao; signing requires the signer's SSO session plus a per-action passphrase. Second factor (TOTP) recommended | Passphrase designed; TOTP not designed |
+| 2 | Signature-creation data is under the signer's sole control at signing time | Private key never leaves OpenBao; signing requires the signer's institutional Google login plus a TOTP code per sign action, each code accepted once, five wrong codes lock signing for 15 minutes | Implemented |
 | 3 | Changes to the signature after signing are detectable | CMS/PKCS#7 signature over the PDF byte range (PAdES-B-B) | Implemented |
 | 4 | Changes to the signed document after signing are detectable | Same byte-range signature; verification page serves the original signed PDF | Signature implemented; original-PDF view not designed |
 | 5 | A method exists to identify the signer | Signer certificate (subject = signer identity, O = institution) issued by the institution CA after an in-person identity check recorded at onboarding; CRL published by Tawqi Verify | Certificate designed; onboarding record not designed |
@@ -77,7 +77,7 @@ Self-service systems (e.g. a document kiosk) need documents signed at request ti
 
 ### 5. Second factor for personal signers
 
-Passphrase per action covers requirement 2 weakly. Add TOTP as a second factor on the sign action.
+Implemented: TOTP (RFC 6238) on every sign action, after the Google login. The TOTP secret is stored encrypted by OpenBao Transit.
 
 ### 6. Signer onboarding record
 

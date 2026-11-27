@@ -17,6 +17,22 @@ spring:
       uri: http://localhost:8200
       token: dev-root-token
       authentication: TOKEN
+  # Portal login against the dev OIDC server in docker-compose (any username; put the claims
+  # email, email_verified and hd in the login form's JSON box).
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: tawqi-dev
+            client-secret: tawqi-dev
+        provider:
+          google:
+            issuer-uri: http://localhost:8090/default
+  # Mailpit in docker-compose; messages at http://localhost:8025
+  mail:
+    host: localhost
+    port: 1025
 
 logging:
   level:
@@ -32,6 +48,7 @@ tawqi:
     sign: sign.localhost
     verify: verify.localhost
     verify-base-url: http://verify.localhost:8080/d/
+    sign-base-url: http://sign.localhost:8080/
   storage:
     path: ./data/documents
   openbao:
@@ -39,5 +56,11 @@ tawqi:
     transit-mount: transit-dev
     transit-key-prefix: signer-
     webhook-secret-key: webhook-secrets
+    totp-secret-key: totp-secrets
   signing:
     document-code-prefix: DEV
+  portal:
+    # demo.invalid: the officials in the demo seed pack
+    allowed-email-domains: tazkia.ac.id,stmik.tazkia.ac.id,demo.invalid
+  mail:
+    from: Tawqi Dev <noreply@tazkia.ac.id>

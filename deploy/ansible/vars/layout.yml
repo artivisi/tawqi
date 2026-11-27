@@ -14,9 +14,10 @@ openbao_config_dir: /etc/openbao
 openbao_audit_dir: /var/log/openbao
 openbao_download_dir: /var/cache/tawqi-openbao
 
-# institution.sh creates transit-<code> with key webhook-secrets and signer keys signer-*.
+# institution.sh creates transit-<code> with keys webhook-secrets, totp-secrets and signer keys signer-*.
 tawqi_transit_key_prefix: signer-
 tawqi_webhook_secret_key: webhook-secrets
+tawqi_totp_secret_key: totp-secrets
 
 tawqi_storage_root: /var/lib/tawqi
 tawqi_backup_root: /var/backups/tawqi

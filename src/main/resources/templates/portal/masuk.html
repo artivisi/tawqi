@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/portal}">
+<head>
+    <title>Masuk</title>
+</head>
+<body>
+<main layout:fragment="content">
+    <th:block th:if="${refusal != null}" th:switch="${refusal}">
+        <section class="status status-invalid" data-refusal="EMAIL_NOT_VERIFIED" th:case="'EMAIL_NOT_VERIFIED'">
+            <p class="status-label">Login ditolak</p>
+            <p>Email akun Google ini belum diverifikasi Google.</p>
+        </section>
+        <section class="status status-invalid" data-refusal="DOMAIN_NOT_ALLOWED" th:case="'DOMAIN_NOT_ALLOWED'">
+            <p class="status-label">Login ditolak</p>
+            <p>Gunakan akun Google institusi dengan alamat
+                <th:block th:each="d, s : ${allowedDomains}"><strong th:text="'@' + ${d}">@institusi.ac.id</strong><span
+                        th:unless="${s.last}">, </span></th:block>.</p>
+        </section>
+        <section class="status status-invalid" data-refusal="NOT_REGISTERED" th:case="'NOT_REGISTERED'">
+            <p class="status-label">Belum terdaftar</p>
+            <p>Akun Google ini tidak terdaftar sebagai penanda tangan. Hubungi admin layanan tanda tangan elektronik.</p>
+        </section>
+        <section class="status status-invalid" data-refusal="SUBJECT_MISMATCH" th:case="'SUBJECT_MISMATCH'">
+            <p class="status-label">Login ditolak</p>
+            <p>Akun Google ini tidak cocok dengan akun penanda tangan yang terdaftar. Hubungi admin.</p>
+        </section>
+        <section class="status status-invalid" data-refusal="LOGIN_FAILED" th:case="*">
+            <p class="status-label">Login gagal</p>
+            <p>Login dengan Google tidak selesai. Coba lagi.</p>
+        </section>
+    </th:block>
+
+    <section class="notice" th:if="${param.keluar != null}">
+        <p>Sesi sudah ditutup.</p>
+    </section>
+
+    <section class="card">
+        <h1>Masuk</h1>
+        <p>Halaman ini untuk pejabat penanda tangan dokumen elektronik
+            <span th:text="${institutionName}">institusi</span>. Login dengan akun Google institusi.</p>
+        <a class="button" th:href="@{/oauth2/authorization/google}">Masuk dengan Google</a>
+    </section>
+</main>
+</body>
+</html>

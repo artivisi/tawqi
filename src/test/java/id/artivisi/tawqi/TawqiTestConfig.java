@@ -12,7 +12,8 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.wait.strategy.Wait;
 
 /**
- * Shared containers. OpenBao is bootstrapped with the same scripts as dev and production
+ * Shared containers: PostgreSQL, OpenBao, an OIDC provider for portal login, and Mailpit.
+ * OpenBao is bootstrapped with the same scripts as dev and production
  * (docker/openbao), and the application authenticates with the installation's AppRole,
  * so tests run under the per-institution policy.
  */
@@ -24,6 +25,10 @@ public class TawqiTestConfig {
     public static final String OTHER_INSTITUTION_CODE = "other";
 
     public static final GenericContainer<?> OPENBAO;
+    /** Stands in for Google: an OIDC provider whose login form takes any subject and the claims as JSON. */
+    public static final GenericContainer<?> OIDC;
+    /** SMTP server with an HTTP API to read what Tawqi sent. */
+    public static final GenericContainer<?> MAILPIT;
 
     static {
         // Before the application context: Tawqi's webhook client trusts the receiver's certificate.
@@ -56,6 +61,28 @@ public class TawqiTestConfig {
         System.setProperty("spring.cloud.vault.app-role.role-id", roleId);
         System.setProperty("spring.cloud.vault.app-role.secret-id", secretId);
         System.setProperty("spring.cloud.vault.enabled", "true");
+
+        OIDC = new GenericContainer<>("ghcr.io/navikt/mock-oauth2-server:2.1.10")
+                .withEnv("JSON_CONFIG", "{\"interactiveLogin\":true}")
+                .withExposedPorts(8080)
+                .waitingFor(Wait.forHttp("/default/.well-known/openid-configuration").forStatusCode(200));
+        OIDC.start();
+        System.setProperty("spring.security.oauth2.client.provider.google.issuer-uri", oidcIssuer());
+
+        MAILPIT = new GenericContainer<>("axllent/mailpit:v1.27")
+                .withExposedPorts(1025, 8025)
+                .waitingFor(Wait.forHttp("/api/v1/info").forPort(8025).forStatusCode(200));
+        MAILPIT.start();
+        System.setProperty("test.mailpit.port", String.valueOf(MAILPIT.getMappedPort(1025)));
+    }
+
+    /** Issuer as both the browser and Tawqi reach it. */
+    public static String oidcIssuer() {
+        return "http://" + OIDC.getHost() + ":" + OIDC.getMappedPort(8080) + "/default";
+    }
+
+    public static String mailpitApi() {
+        return "http://" + MAILPIT.getHost() + ":" + MAILPIT.getMappedPort(8025) + "/api/v1";
     }
 
     public static String openBaoUri() {

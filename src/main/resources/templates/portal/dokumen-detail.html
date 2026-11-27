@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/portal}">
+<head>
+    <title th:text="${item.title()}">Dokumen</title>
+</head>
+<body>
+<main layout:fragment="content">
+    <section class="status status-valid" th:if="${signed}" data-status="signed">
+        <p class="status-label">Ditandatangani</p>
+        <p>Tanda tangan elektronik sudah ditambahkan ke dokumen.</p>
+    </section>
+    <section class="status status-revoked" th:if="${rejected}" data-status="rejected">
+        <p class="status-label">Ditolak</p>
+        <p>Alasan penolakan diteruskan ke aplikasi pengirim.</p>
+    </section>
+
+    <th:block th:if="${signError != null}" th:switch="${signError}">
+        <section class="status status-invalid" data-error="TOTP_WRONG" th:case="'TOTP_WRONG'">
+            <p class="status-label">Kode salah</p>
+            <p>Masukkan kode enam digit yang sedang tampil di aplikasi authenticator. Satu kode hanya berlaku satu kali.</p>
+        </section>
+        <section class="status status-invalid" data-error="TOTP_LOCKED" th:case="'TOTP_LOCKED'">
+            <p class="status-label">Kode dikunci sementara</p>
+            <p>Terlalu banyak kode salah. Coba lagi setelah beberapa menit.</p>
+        </section>
+        <section class="status status-invalid" data-error="NOT_CONFIRMED" th:case="'NOT_CONFIRMED'">
+            <p class="status-label">Belum dikonfirmasi</p>
+            <p>Centang konfirmasi bahwa dokumen sudah dibaca.</p>
+        </section>
+        <section class="status status-invalid" th:case="*" th:attr="data-error=${signError}">
+            <p class="status-label">Tidak dapat ditandatangani</p>
+            <p th:text="${signErrorDetail != null} ? ${signErrorDetail} : 'Dokumen ini tidak sedang menunggu tanda tangan.'">Alasan</p>
+        </section>
+    </th:block>
+    <section class="status status-invalid" th:if="${rejectError != null}" th:attr="data-error=${rejectError}">
+        <p class="status-label">Tidak dapat ditolak</p>
+        <p th:text="${rejectError == 'REASON_REQUIRED'} ? 'Isi alasan penolakan.' : 'Dokumen ini tidak sedang menunggu tanda tangan.'">Alasan</p>
+    </section>
+
+    <section class="card">
+        <h1 th:text="${item.title()}">Judul</h1>
+        <dl class="fields">
+            <dt>Jenis dokumen</dt>
+            <dd th:text="${item.documentTypeName()}">Jenis</dd>
+            <dt>Kode dokumen</dt>
+            <dd class="code" th:text="${item.documentCode()}">KODE</dd>
+            <dt>Atas nama</dt>
+            <dd><span th:text="${item.subjectName()}">Nama</span><span th:if="${item.subjectIdentifier() != null}"
+                    th:text="' (' + ${item.subjectIdentifierLabel()} + ' ' + ${item.subjectIdentifier()} + ')'"></span></dd>
+            <dt>Tanggal terbit</dt>
+            <dd th:text="${@fmt.date(item.issueDate())}">Tanggal</dd>
+            <dt>Dikirim oleh</dt>
+            <dd th:text="${item.sentBy()}">Aplikasi</dd>
+            <dt>Ditandatangani sebagai</dt>
+            <dd><span th:text="${item.signerDisplayName()}">Nama</span>, <span th:text="${item.position()}">Jabatan</span></dd>
+        </dl>
+    </section>
+
+    <section class="card">
+        <h2>Penanda tangan</h2>
+        <ol class="signers">
+            <li th:each="s : ${item.signers()}">
+                <p class="signer-name" th:text="${s.displayName()}">Nama</p>
+                <p th:text="${s.position()}">Jabatan</p>
+                <p class="muted" th:switch="${s.status().name()}">
+                    <span th:case="'SIGNED'">Ditandatangani <span th:text="${@fmt.dateTime(s.signedAt())}">waktu</span></span>
+                    <span th:case="'REJECTED'">Ditolak</span>
+                    <span th:case="*">Belum ditandatangani</span>
+                </p>
+            </li>
+        </ol>
+    </section>
+
+    <section class="card">
+        <h2>Isi dokumen</h2>
+        <p><a th:href="@{/dokumen/{id}/pdf(id=${item.documentId()})}" target="_blank" rel="noopener">Buka PDF</a></p>
+        <figure class="page" th:each="n : ${#numbers.sequence(1, pages)}">
+            <img th:src="@{/dokumen/{id}/halaman/{n}(id=${item.documentId()},n=${n})}"
+                 th:alt="'Halaman ' + ${n} + ' dari ' + ${pages}" th:attr="loading=${n > 1} ? 'lazy' : 'eager'">
+            <figcaption class="muted" th:text="'Halaman ' + ${n} + ' dari ' + ${pages}">Halaman</figcaption>
+        </figure>
+    </section>
+
+    <form class="card" method="post" th:if="${item.stage().name() == 'YOUR_TURN'}"
+          th:action="@{/dokumen/{id}/tandatangan(id=${item.documentId()})}">
+        <h2>Tanda tangani</h2>
+        <label class="check"><input type="checkbox" name="setuju" value="true" required>
+            Saya sudah membaca seluruh isi dokumen ini dan menyetujuinya.</label>
+        <label for="kode">Kode enam digit dari aplikasi authenticator</label>
+        <input id="kode" name="kode" class="code-input" inputmode="numeric" autocomplete="one-time-code"
+               pattern="[0-9]{6}" maxlength="6" required>
+        <button type="submit" class="button">Tanda tangani</button>
+    </form>
+
+    <form class="card" method="post"
+          th:if="${item.stage().name() == 'YOUR_TURN' or item.stage().name() == 'WAITING_FOR_EARLIER'}"
+          th:action="@{/dokumen/{id}/tolak(id=${item.documentId()})}">
+        <h2>Tolak</h2>
+        <p class="muted">Tolak dokumen yang isinya salah atau di luar kewenangan jabatan. Alasan diteruskan ke aplikasi
+            pengirim.</p>
+        <label for="alasan">Alasan penolakan</label>
+        <textarea id="alasan" name="alasan" rows="3" required></textarea>
+        <button type="submit" class="button button-secondary">Tolak dokumen</button>
+    </form>
+
+    <p class="aside"><a th:href="@{/dokumen}">Kembali ke daftar dokumen</a></p>
+</main>
+</body>
+</html>

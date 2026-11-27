@@ -10,4 +10,6 @@ public interface ApiClientRepository extends JpaRepository<ApiClient, UUID> {
     Optional<ApiClient> findByKeyHash(String keyHash);
 
     boolean existsByName(String name);
+
+    Optional<ApiClient> findByName(String name);
 }

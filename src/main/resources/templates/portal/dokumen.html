@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/portal}">
+<head>
+    <title>Dokumen</title>
+</head>
+<body>
+<main layout:fragment="content">
+    <section class="notice" th:if="${activationPending}">
+        <p>Ada jabatan yang belum diaktifkan. <a th:href="@{/aktivasi}">Buka aktivasi</a>.</p>
+    </section>
+
+    <section class="card">
+        <h1>Menunggu tanda tangan</h1>
+        <p class="muted" th:if="${waiting.isEmpty()}" data-empty="waiting">Tidak ada dokumen yang menunggu tanda tangan.</p>
+        <ul class="doc-list" th:unless="${waiting.isEmpty()}">
+            <li th:each="i : ${waiting}" data-stage="YOUR_TURN">
+                <a th:href="@{/dokumen/{id}(id=${i.documentId()})}" class="doc-title" th:text="${i.title()}">Judul</a>
+                <p th:text="${i.documentTypeName()} + ' · ' + ${i.subjectName()}">Jenis · Atas nama</p>
+                <p class="muted">Sebagai <span th:text="${i.position()}">jabatan</span> · dikirim
+                    <span th:text="${i.sentBy()}">aplikasi</span>, <span th:text="${@fmt.dateTime(i.receivedAt())}">waktu</span></p>
+            </li>
+        </ul>
+    </section>
+
+    <section class="card" th:unless="${upcoming.isEmpty()}">
+        <h2>Menunggu penanda tangan sebelumnya</h2>
+        <ul class="doc-list">
+            <li th:each="i : ${upcoming}" data-stage="WAITING_FOR_EARLIER">
+                <a th:href="@{/dokumen/{id}(id=${i.documentId()})}" class="doc-title" th:text="${i.title()}">Judul</a>
+                <p th:text="${i.documentTypeName()} + ' · ' + ${i.subjectName()}">Jenis · Atas nama</p>
+            </li>
+        </ul>
+    </section>
+
+    <section class="card" th:unless="${history.isEmpty()}">
+        <h2>Riwayat</h2>
+        <ul class="doc-list">
+            <li th:each="i : ${history}" th:attr="data-stage=${i.stage().name()}">
+                <a th:href="@{/dokumen/{id}(id=${i.documentId()})}" class="doc-title" th:text="${i.title()}">Judul</a>
+                <p th:text="${i.documentTypeName()} + ' · ' + ${i.subjectName()}">Jenis · Atas nama</p>
+                <p class="muted" th:switch="${i.stage().name()}">
+                    <span th:case="'SIGNED_BY_YOU'">Ditandatangani <span th:text="${@fmt.dateTime(i.signedAt())}">waktu</span></span>
+                    <span th:case="'REJECTED_BY_YOU'">Ditolak</span>
+                    <span th:case="*">Ditutup sebelum ditandatangani</span>
+                </p>
+            </li>
+        </ul>
+    </section>
+</main>
+</body>
+</html>

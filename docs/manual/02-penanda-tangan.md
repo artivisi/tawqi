@@ -1,50 +1,68 @@
 # Panduan Penanda Tangan
 
-Untuk pejabat yang sudah didaftarkan admin. Semua langkah dijalankan di `sign.<domain institusi>`.
+Untuk pejabat yang sudah didaftarkan admin. Semua langkah dijalankan di `sign.<domain institusi>`, misalnya `sign.stmik.tazkia.ac.id`, dari komputer atau ponsel.
 
-## 1. Aktivasi akun
+Yang perlu disiapkan:
 
-Dijalankan satu kali, setelah identitas diperiksa admin dan undangan aktivasi diterima di email institusi.
+- Akun Google institusi, misalnya `nama@tazkia.ac.id`. Akun Google pribadi (`@gmail.com`) ditolak.
+- Aplikasi _authenticator_ di ponsel, misalnya Google Authenticator atau Microsoft Authenticator.
 
-1. Buka tautan di email undangan. Tautan berlaku 72 jam; jika kedaluwarsa, minta undangan baru ke admin.
-2. Buat kata sandi.
-3. Daftarkan aplikasi _authenticator_ di ponsel (Google Authenticator, Microsoft Authenticator, atau sejenisnya) dengan memindai kode QR di layar, lalu masukkan kode enam digit dari aplikasi tersebut.
-4. Periksa data yang akan tercantum di sertifikat: nama, jabatan, institusi, masa jabatan. Jika ada yang salah, hentikan aktivasi dan hubungi admin.
-5. Baca dan setujui pernyataan berikut:
+## 1. Login
+
+Buka `sign.<domain institusi>`, tautan di email dari Tawqi, atau tombol "Setup tanda tangan Tawqi" di aplikasi kampus seperti SILINCAH. Pilih **Masuk dengan Google**, lalu pilih akun Google institusi.
+
+![Halaman masuk](screenshots/penanda-tangan/masuk.png)
+
+Login ditolak jika akun Google tersebut tidak terdaftar sebagai penanda tangan. Hubungi admin untuk pendaftaran.
+
+![Akun yang belum terdaftar](screenshots/penanda-tangan/belum-terdaftar.png)
+
+## 2. Aktivasi
+
+Dijalankan satu kali untuk setiap jabatan, setelah admin memeriksa identitas secara langsung (KTP dan SK pengangkatan). Email undangan aktivasi dikirim saat admin mendaftarkan jabatan. Sebelum pemeriksaan identitas tercatat, halaman aktivasi hanya menampilkan pemberitahuan untuk menghubungi admin.
+
+1. Periksa data yang akan tercantum di sertifikat: nama, jabatan, institusi, nomor dan tanggal SK, masa jabatan. Jika ada yang salah, hentikan aktivasi dan hubungi admin.
+2. Pindai kode QR dengan aplikasi _authenticator_. Tanpa kamera, masukkan kunci yang tertulis di bawah kode QR.
+3. Masukkan kode enam digit dari aplikasi _authenticator_.
+4. Baca dan setujui pernyataan berikut:
 
    > Saya menyatakan bahwa setiap dokumen yang saya tandatangani melalui Tawqi saya setujui isinya, dan tanda tangan elektronik tersebut memiliki maksud yang sama dengan tanda tangan basah saya.
 
-   Persetujuan ini dicatat beserta waktunya dan menjadi bukti persetujuan penanda tangan (UU ITE Pasal 11 butir f).
+5. Pilih **Aktifkan**. Tawqi membuat _key_ penandatanganan di OpenBao dan menerbitkan sertifikat untuk jabatan tersebut.
 
-6. Unggah gambar tanda tangan atau paraf, jika institusi menampilkannya pada dokumen. Gambar ini hanya tampilan; keabsahan dokumen ditentukan tanda tangan elektronik di dalam PDF.
+![Halaman aktivasi](screenshots/penanda-tangan/aktivasi.png)
 
-> **[Tangkapan layar]** Langkah 3, 4, dan 5.
+Persetujuan dicatat beserta waktunya dan menjadi bukti persetujuan penanda tangan (UU ITE Pasal 11 huruf f). Jika aktivasi dibuka dari aplikasi kampus, halaman selesai aktivasi menampilkan tombol untuk kembali ke aplikasi tersebut.
 
-> **[Belum ada di aplikasi]** Aktivasi akun, TOTP, dan pernyataan persetujuan (`docs/legal-and-usage.md`, persyaratan produk 5 dan 6).
+Pejabat dengan dua jabatan, misalnya Wakil Ketua I dan Ketua Program Studi, memakai satu akun Google dan satu aplikasi _authenticator_. Setiap jabatan memiliki sertifikat sendiri.
 
-## 2. Menandatangani dokumen
+## 3. Menandatangani dokumen
 
-1. Login dengan email institusi dan kata sandi.
-2. Buka daftar dokumen yang menunggu tanda tangan.
-3. Baca dokumen di pratinjau sampai halaman terakhir.
-4. Pilih tanda tangan, lalu masukkan kode enam digit dari aplikasi _authenticator_.
-5. Tawqi menandatangani PDF, menambahkan kode QR verifikasi, dan meneruskan dokumen ke penanda tangan berikutnya atau ke pemohon.
+Saat sebuah dokumen menunggu tanda tangan, Tawqi mengirim email berisi jenis dokumen, judul, nama pemilik dokumen, aplikasi pengirim, dan tautan ke dokumen. Pada alur berurutan, email dikirim setelah penanda tangan sebelumnya selesai.
 
-> **[Tangkapan layar]** Daftar dokumen, pratinjau, dan dialog kode.
+1. Buka tautan di email, atau buka menu **Dokumen**.
 
-Untuk banyak dokumen sejenis, misalnya surat tugas satu kegiatan, tanda tangan sekaligus tersedia setelah memeriksa contoh dokumen dan daftar penerimanya. Kode dari aplikasi _authenticator_ diminta satu kali untuk satu kelompok dokumen.
+   ![Daftar dokumen](screenshots/penanda-tangan/daftar-dokumen.png)
 
-## 3. Menolak dokumen
+2. Baca seluruh halaman dokumen. **Buka PDF** menampilkan PDF utuh.
+3. Centang konfirmasi bahwa dokumen sudah dibaca, masukkan kode enam digit dari aplikasi _authenticator_, lalu pilih **Tanda tangani**.
 
-Tolak dokumen yang isinya salah atau tidak sesuai kewenangan. Isi alasan penolakan; pembuat dokumen menerima alasan tersebut dan dapat mengajukan dokumen yang sudah diperbaiki.
+   ![Halaman dokumen](screenshots/penanda-tangan/dokumen.png)
 
-## 4. Ponsel hilang atau ganti ponsel
+4. Tawqi menandatangani PDF, menambahkan kode QR verifikasi, lalu meneruskan dokumen ke penanda tangan berikutnya atau ke aplikasi pengirim.
 
-Kode dari aplikasi _authenticator_ hanya ada di ponsel yang didaftarkan.
+   ![Dokumen sudah ditandatangani](screenshots/penanda-tangan/ditandatangani.png)
 
-- Ganti ponsel: login di ponsel lama masih memungkinkan, pindahkan pendaftaran dari halaman profil.
-- Ponsel hilang: segera hubungi admin. Admin menonaktifkan akun sementara, lalu pejabat mendaftarkan ponsel baru setelah identitas diperiksa ulang.
+Satu kode hanya berlaku untuk satu tindakan. Untuk tanda tangan berikutnya, tunggu kode baru di aplikasi _authenticator_. Lima kode salah berturut-turut mengunci tanda tangan selama 15 menit.
 
-## 5. Masa jabatan berakhir
+## 4. Menolak dokumen
 
-Admin mencabut sertifikat pada tanggal masa jabatan berakhir. Dokumen yang ditandatangani sebelum tanggal tersebut tetap sah.
+Tolak dokumen yang isinya salah atau di luar kewenangan jabatan. Isi alasan penolakan di halaman dokumen, lalu pilih **Tolak dokumen**. Aplikasi pengirim menerima alasan tersebut dan dapat mengirim dokumen yang sudah diperbaiki.
+
+## 5. Ponsel hilang atau ganti ponsel
+
+Kode dari aplikasi _authenticator_ hanya ada di ponsel yang didaftarkan. Jika ponsel hilang atau diganti, hubungi admin. Admin memeriksa identitas ulang, lalu menghapus pendaftaran _authenticator_. Setelah itu buka **Aktivasi** dan daftarkan aplikasi _authenticator_ di ponsel baru. Sertifikat jabatan tidak berubah.
+
+## 6. Masa jabatan berakhir
+
+Jabatan yang masa jabatannya berakhir tidak dapat dipakai menandatangani. Admin mencabut sertifikat jabatan tersebut. Dokumen yang ditandatangani sebelumnya tetap sah.

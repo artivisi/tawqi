@@ -80,16 +80,34 @@ Every installation-specific value is required. The application refuses to start,
 | `tawqi.hosts.sign` | `sign.stmik.tazkia.ac.id` |
 | `tawqi.hosts.verify` | `verify.stmik.tazkia.ac.id` |
 | `tawqi.hosts.verify-base-url` (QR prefix, must be on the verify host) | `https://verify.stmik.tazkia.ac.id/d/` |
+| `tawqi.hosts.sign-base-url` (portal links in emails, must be on the sign host) | `https://sign.stmik.tazkia.ac.id/` |
 | `tawqi.signing.document-code-prefix` | `STMIK` |
 | `tawqi.openbao.pki-mount` | `pki-stmik` |
 | `tawqi.openbao.transit-mount`, `transit-key-prefix` | `transit-stmik`, `signer-` |
-| `tawqi.openbao.webhook-secret-key` | `webhook-secrets` |
+| `tawqi.openbao.webhook-secret-key`, `totp-secret-key` | `webhook-secrets`, `totp-secrets` |
+| `tawqi.portal.allowed-email-domains` (portal login: Google `hd` and email domain, exact match) | `tazkia.ac.id,stmik.tazkia.ac.id,nplecturer.tazkia.ac.id` |
+| Google OAuth client, type Web application, user type Internal (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); redirect URI `https://<sign-host>/login/oauth2/code/google` | client `tawqi-stmik` in project `tawqi` |
+| SMTP relay (`SMTP_HOST`, `SMTP_PORT`; STARTTLS required, no SMTP login) and sender `tawqi.mail.from` | `smtp-relay.gmail.com`, `587`, `noreply@tazkia.ac.id` |
 | `tawqi.storage.path` | `/var/lib/tawqi/stmik` |
 | Database URL and credentials | `tawqi_stmik` |
 | OpenBao AppRole | `tawqi-stmik` |
 | `server.port`, `management.server.port` (`TAWQI_SERVER_PORT`, `TAWQI_MANAGEMENT_PORT`) | distinct per installation on one host; management binds to 127.0.0.1 and serves `/actuator/health` (OpenBao sealed = DOWN) |
 
-`application-prod.yml` reads each from an environment variable (`TAWQI_INSTITUTION_NAME`, `TAWQI_SIGN_HOST`, …) with no fallback. `tawqi.webhook.timeout-seconds` and `retry-count` are the same for every installation and are set in `application.yml`.
+`application-prod.yml` reads each from an environment variable (`TAWQI_INSTITUTION_NAME`, `TAWQI_SIGN_HOST`, …) with no fallback. `tawqi.webhook.*`, `tawqi.portal.totp-max-failures`, `totp-lockout-minutes` and `tawqi.mail.poll-seconds`, `retry-count`, `retry-delay-seconds` are the same for every installation and are set in `application.yml`.
+
+### Portal login
+
+Officials sign in to the portal with Google (OIDC). Spring Security validates the ID token (signature, issuer, audience, expiry, nonce). Tawqi then admits the login only when all of these hold:
+
+- `email_verified` is true.
+- `hd` is present and listed in `tawqi.portal.allowed-email-domains`, and so is the email's domain. Listing every domain (primary and secondary) covers both readings of `hd` for a secondary-domain user.
+- The email belongs to a registered portal account with at least one position. A login never creates an account.
+
+The first login binds the account to the Google `sub`; later logins are matched by `sub`, and a different `sub` with the same email is refused. Signing additionally needs a TOTP code per action. In one Workspace organisation an Internal OAuth client already limits Google's side to that organisation; the checks above still apply, because two installations (for example STMIK and Univ) share the organisation and each admits only its own registered officials.
+
+### Email
+
+Activation invitations and "waiting for your signature" notices go through an outbox table, written in the transaction that causes them and sent by a poller with retries. A failed send never blocks a submission or a signature; after the last retry the message stays `FAILED` and is logged at ERROR. With the Google Workspace SMTP relay, the relay rule admits the server's IP and senders in the institution's domain.
 
 ## OpenBao bootstrap
 
@@ -98,7 +116,9 @@ Scripts in `docker/openbao/`:
 1. Once per cluster, on the **offline** OpenBao: `root-ca.sh init "<root CN>"`. The root key never enters the production cluster.
 2. Per institution, on the production cluster: `institution.sh csr <code> "<name>" <file.csr>`.
 3. On the offline OpenBao: `root-ca.sh sign <file.csr> <file.pem>`.
-4. On the production cluster: `institution.sh import <code> "<name>" <file.pem> <verify-host>`. Creates the issuing CA `pki-<code>` (O = institution name, CRL distribution point `https://<verify-host>/crl`), the `signer-cert` role, Transit mount `transit-<code>` with key `webhook-secrets`, policy `tawqi-<code>` limited to those two mounts, and AppRole `tawqi-<code>`.
+4. On the production cluster: `institution.sh import <code> "<name>" <file.pem> <verify-host>`. Creates the issuing CA `pki-<code>` (O = institution name, CRL distribution point `https://<verify-host>/crl`), the `signer-cert` role, Transit mount `transit-<code>` with keys `webhook-secrets` and `totp-secrets`, policy `tawqi-<code>` limited to those two mounts, and AppRole `tawqi-<code>`.
+
+After an upgrade that adds keys or policy paths, `institution.sh update <code>` creates missing keys and rewrites the policy of an existing institution (`deploy/ansible/openbao-update.yml`).
 
 With the openssl root, `deploy/ansible/institution.yml` runs steps 2 to 4 and writes the installation's secrets file.
 

@@ -7,6 +7,7 @@ tawqi:
     sign: sign.test.local
     verify: verify.test.local
     verify-base-url: https://verify.test.local/d/
+    sign-base-url: http://sign.test.local/
   storage:
     path: ${java.io.tmpdir}/tawqi-test-${random.uuid}
   openbao:
@@ -14,7 +15,29 @@ tawqi:
     transit-mount: transit-test
     transit-key-prefix: signer-
     webhook-secret-key: webhook-secrets
+    totp-secret-key: totp-secrets
   signing:
     document-code-prefix: TQ
   webhook:
     retry-delay-seconds: 1
+  portal:
+    allowed-email-domains: test.local,staff.test.local
+  mail:
+    from: Tawqi Test <noreply@test.local>
+    poll-seconds: 1
+    retry-delay-seconds: 1
+
+# Google client and SMTP point at the containers in TawqiTestConfig (system properties).
+spring:
+  # The host is literal: MailSenderAutoConfiguration's condition reads it before TawqiTestConfig
+  # starts the container. The port is bound later, when the container is up.
+  mail:
+    host: localhost
+    port: ${test.mailpit.port}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: tawqi-test
+            client-secret: tawqi-test

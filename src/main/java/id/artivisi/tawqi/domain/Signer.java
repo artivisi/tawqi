@@ -4,9 +4,11 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.JoinTable;
 import jakarta.persistence.ManyToMany;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -36,8 +38,14 @@ public class Signer extends BaseAuditableEntity {
     @Column(name = "display_name", nullable = false)
     private String displayName;
 
-    @Column(name = "email")
-    private String email;
+    /** Personal: the person holding this position. Institutional: null. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "portal_account_id")
+    private PortalAccount portalAccount;
+
+    /** Personal: when the consent statement was accepted at this position's activation. */
+    @Column(name = "consent_accepted_at")
+    private Instant consentAcceptedAt;
 
     // Personal
     @Column(name = "position")
@@ -83,14 +91,14 @@ public class Signer extends BaseAuditableEntity {
     protected Signer() {
     }
 
-    public static Signer personal(String username, String displayName, String email, String position,
+    public static Signer personal(String username, String displayName, PortalAccount account, String position,
                                   String appointmentSkNumber, LocalDate appointmentSkDate,
                                   LocalDate termStart, LocalDate termEnd, String actor) {
         Signer s = new Signer();
         s.type = SignerType.PERSONAL;
         s.username = username;
         s.displayName = displayName;
-        s.email = email;
+        s.portalAccount = account;
         s.position = position;
         s.appointmentSkNumber = appointmentSkNumber;
         s.appointmentSkDate = appointmentSkDate;
@@ -141,8 +149,25 @@ public class Signer extends BaseAuditableEntity {
         return displayName;
     }
 
-    public String getEmail() {
-        return email;
+    public PortalAccount getPortalAccount() {
+        return portalAccount;
+    }
+
+    public Instant getConsentAcceptedAt() {
+        return consentAcceptedAt;
+    }
+
+    public void acceptConsent(Instant at) {
+        if (type != SignerType.PERSONAL) {
+            throw new IllegalStateException("Consent applies to personal signers only: " + username);
+        }
+        this.consentAcceptedAt = at;
+        setUpdatedBy(portalAccount.getEmail());
+    }
+
+    /** Within the term of office from the appointment SK, on {@code date} (personal only). */
+    public boolean isInTerm(LocalDate date) {
+        return !date.isBefore(termStart) && !date.isAfter(termEnd);
     }
 
     public String getPosition() {

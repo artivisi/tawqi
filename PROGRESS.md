@@ -92,26 +92,22 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | `POST /api/v1/documents/sign-now` | API key | DONE |
 | `POST /api/v1/batches`, `GET /api/v1/batches/{id}` | API key | NOT STARTED |
 | `POST /api/v1/verify`, `GET /api/v1/verify/{token}` | Public, verify host | NOT STARTED |
-| Sign / reject | Portal (session + TOTP), not API | Service done; portal NOT STARTED |
+| Sign / reject | Portal (Google login + TOTP), not API | DONE |
 
-### Web Controllers (Thymeleaf) — NOT STARTED
+### Web Controllers (Thymeleaf) — PARTIAL
 
 | Item | Status | Notes |
 |------|--------|-------|
-| `PortalController.java` | NOT STARTED | Signer dashboard, creator UI, HTMX fragments |
+| `portal/PortalController.java` | DONE | `/masuk` (Google OIDC), `/aktivasi` (TOTP enrollment, consent, certificate), `/dokumen` (waiting, upcoming, history), `/dokumen/{id}` (fields, page previews, sign with TOTP, reject). Creator upload UI not built |
 | `AdminController.java` | NOT STARTED | PKI admin panel |
 | `VerifyController.java` | DONE | `/d/{token}`, `/d/{token}/dokumen.pdf`, `/verify`, `/crl`, `/ca.pem` |
 
-### Thymeleaf Templates — NOT STARTED
+### Thymeleaf Templates — PARTIAL
 
 | Template | Status |
 |----------|--------|
-| `layout/default.html` | NOT STARTED |
-| `portal/dashboard.html` | NOT STARTED |
-| `portal/pending.html` | NOT STARTED |
-| `portal/sign.html` | NOT STARTED |
-| `portal/upload.html` | NOT STARTED |
-| `portal/history.html` | NOT STARTED |
+| `layout/portal.html`, `portal/masuk.html`, `portal/aktivasi.html`, `portal/dokumen.html`, `portal/dokumen-detail.html` | DONE |
+| `portal/upload.html` (document creator) | NOT STARTED |
 | `admin/certificates.html` | NOT STARTED |
 | `admin/audit.html` | NOT STARTED |
 | `admin/health.html` | NOT STARTED |
@@ -205,8 +201,10 @@ Source: `docs/legal-and-usage.md`, `docs/deployment.md`.
 | Verify page shows document content + original PDF | DONE | Fields, signers, revocation, fresh signature check, inline PDF, PDF upload check, CRL, CA |
 | Document revocation (`REVOKED`, reason, timestamp, API, audit) | PARTIAL | Done except the verify page display and admin page |
 | Institutional signer + unattended signing API | DONE | Admin page for creating institutional signers pending |
-| TOTP second factor on sign action | NOT STARTED | |
-| Signer onboarding: identity-check record, consent statement, term of office | NOT STARTED | Procedure in `docs/manual/01-admin.md` |
+| TOTP second factor on sign action | DONE | RFC 6238, secret encrypted by Transit key `totp-secrets`, replay refused, lockout after 5 failures |
+| Signer onboarding: identity-check record, consent statement, term of office | DONE | `portal_accounts` identity check (recorded through provisioning until the admin page exists), consent per position at activation, term enforced at signing |
+| Portal login: Google Workspace OIDC, domain allow-list, registered accounts only, `sub` binding | DONE | `PortalAccountService.admit` |
+| Email notices (activation invitation, document waiting) | DONE | `mail_outbox` + poller with retries; admin page for FAILED rows pending |
 | Signer type `PERSONAL` / `INSTITUTIONAL` with per-type columns and check constraint | DONE | Type immutable via trigger |
 | Required config, no defaults (`TawqiProperties`, `application.yml`) | DONE | Validated record; startup fails naming the property |
 | Institution identity in config (name, code, certificate O=) | DONE | Certificates via `sign-verbatim` with Tawqi-built subject |

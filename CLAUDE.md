@@ -165,7 +165,7 @@ tawqi/
 
 1. Document submitted via API or Portal upload → stored as `DRAFT`
 2. Signer assigned (single or sequential) → status becomes `PENDING`
-3. Signer authenticates with passphrase → Service retrieves signing key from OpenBao
+3. Signer signs in with the institution's Google account and enters a TOTP code → Service signs with the signer's key in OpenBao
 4. PDFBox embeds PKCS#7 signature with byte-range dictionary into PDF
 5. QR code generated and embedded as visible signature annotation
 6. Signed PDF stored → status becomes `SIGNED`
@@ -179,7 +179,7 @@ tawqi/
 - Verify page shows document content and the original signed PDF, not only signature validity
 - Documents can be revoked (`REVOKED` status, reason, timestamp) independently of certificate revocation
 - Unattended signing by institutional signers, restricted to an allow-list of template types per signer
-- TOTP second factor on the personal sign action
+- TOTP second factor on the personal sign action (implemented, `PortalAccountService`)
 
 ### OpenBao PKI Integration
 
@@ -194,7 +194,7 @@ tawqi/
 | User | Auth Method |
 |---|---|
 | API consumers (campus apps) | API key in `X-API-Key` header |
-| Signers | SSO (campus credentials) + passphrase per signing action |
+| Signers | Google Workspace login (OIDC, domain allow-list, registered accounts only) + TOTP code per signing action |
 | Document creators | SSO (campus credentials) |
 | PKI admins | OpenBao token + MFA |
 | Verifiers (public) | None required |

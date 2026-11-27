@@ -17,6 +17,12 @@
       - tawqi_db_password
       - tawqi_openbao_role_id
       - tawqi_openbao_secret_id
+      - tawqi_portal_allowed_email_domains
+      - tawqi_mail_from
+      - tawqi_smtp_host
+      - tawqi_smtp_port
+      - tawqi_google_client_id
+      - tawqi_google_client_secret
       - nginx_verify_rate
       - nginx_verify_burst
 

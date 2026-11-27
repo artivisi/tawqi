@@ -1,7 +1,14 @@
 package id.artivisi.tawqi.config;
 
+import id.artivisi.tawqi.portal.PortalOidcUserService;
+import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.ApiClientService;
+import id.artivisi.tawqi.service.PortalAccountService;
 import jakarta.servlet.http.HttpServletResponse;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnWebApplication;
 import org.springframework.boot.web.servlet.FilterRegistrationBean;
 import org.springframework.context.annotation.Bean;
@@ -10,6 +17,7 @@ import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AnonymousAuthenticationFilter;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
@@ -49,18 +57,45 @@ public class SecurityConfig {
     }
 
     /**
-     * Portal, admin and public pages. Login for the sign host is added with the portal.
-     * Pages carry no JavaScript yet; the CSP allows none.
+     * Signer portal (sign host) and public pages (verify host; HostRoutingFilter keeps each
+     * host to its own paths). Portal pages need a Google login admitted by
+     * {@link PortalOidcUserService}; public pages and static assets are open. Pages carry no
+     * JavaScript; the CSP allows none.
      */
     @Bean
     @Order(2)
-    public SecurityFilterChain webFilterChain(HttpSecurity http) throws Exception {
-        http.authorizeHttpRequests(auth -> auth.anyRequest().permitAll())
+    public SecurityFilterChain webFilterChain(HttpSecurity http, PortalAccountService portalAccountService)
+            throws Exception {
+        List<String> open = new ArrayList<>(List.of("/error", "/masuk"));
+        for (String p : concat(HostRoutingFilter.PUBLIC_PREFIXES, HostRoutingFilter.SHARED_PREFIXES)) {
+            open.add(p.endsWith("/") ? p + "**" : p);
+        }
+        http.authorizeHttpRequests(auth -> auth
+                        .requestMatchers(open.toArray(String[]::new)).permitAll()
+                        .anyRequest().hasAuthority(PortalUser.ROLE))
+                .oauth2Login(o -> o
+                        .loginPage("/masuk")
+                        .userInfoEndpoint(u -> u.oidcUserService(new PortalOidcUserService(portalAccountService)))
+                        .failureHandler((req, res, ex) -> {
+                            String code = ex instanceof OAuth2AuthenticationException oae
+                                    ? oae.getError().getErrorCode() : "LOGIN_FAILED";
+                            res.sendRedirect(req.getContextPath() + "/masuk?ditolak="
+                                    + URLEncoder.encode(code, StandardCharsets.UTF_8));
+                        }))
+                .logout(l -> l
+                        .logoutUrl("/keluar")
+                        .logoutSuccessUrl("/masuk?keluar"))
                 .headers(h -> h
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
                                 "default-src 'none'; style-src 'self'; img-src 'self' data:; "
                                         + "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"))
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         return http.build();
+    }
+
+    private static List<String> concat(List<String> a, List<String> b) {
+        List<String> all = new ArrayList<>(a);
+        all.addAll(b);
+        return all;
     }
 }

@@ -1,13 +1,13 @@
 # Panduan Pengguna Tawqi (draf)
 
-Draf panduan untuk institusi pengguna Tawqi. Halaman verifikasi publik sudah tersedia, dan tangkapan layarnya diambil otomatis oleh _functional test_. Halaman lain belum memiliki antarmuka, sehingga panduannya ditulis pada tingkat langkah kerja: apa yang dilakukan, oleh siapa, dan data apa yang dicatat. Nama tombol dan menu diisi setelah antarmuka tersedia.
+Draf panduan untuk institusi pengguna Tawqi. Halaman verifikasi publik dan portal penanda tangan sudah tersedia, dan tangkapan layarnya diambil otomatis oleh _functional test_. Halaman admin belum memiliki antarmuka, sehingga panduan admin ditulis pada tingkat langkah kerja: apa yang dilakukan, oleh siapa, dan data apa yang dicatat.
 
 Panduan ini sekaligus menjadi acuan antarmuka. Setiap langkah di sini harus dapat dijalankan di aplikasi, dan setiap catatan yang disebut harus tersimpan.
 
 | Bagian | Pembaca |
 |---|---|
 | [01-admin.md](01-admin.md) | Admin Tawqi institusi: pendaftaran dan pencabutan penanda tangan, _key_ institusi untuk aplikasi |
-| [02-penanda-tangan.md](02-penanda-tangan.md) | Pejabat penanda tangan: login pertama, menandatangani, menolak dokumen |
+| [02-penanda-tangan.md](02-penanda-tangan.md) | Pejabat penanda tangan: login dengan Google, aktivasi, menandatangani, menolak dokumen |
 | [03-verifikasi.md](03-verifikasi.md) | Penerima dokumen di luar institusi: memeriksa keaslian dokumen |
 
 ## Jenis penanda tangan

@@ -2,6 +2,10 @@
 # variable fails startup with "Could not resolve placeholder".
 server:
   port: ${TAWQI_SERVER_PORT}
+  servlet:
+    session:
+      cookie:
+        secure: true
 
 # Actuator on its own port, loopback only: not reachable through the sign/verify hosts.
 management:
@@ -21,6 +25,23 @@ spring:
       app-role:
         role-id: ${OPENBAO_ROLE_ID}
         secret-id: ${OPENBAO_SECRET_ID}
+  security:
+    oauth2:
+      client:
+        registration:
+          google:
+            client-id: ${GOOGLE_CLIENT_ID}
+            client-secret: ${GOOGLE_CLIENT_SECRET}
+  # Google Workspace SMTP relay: admitted by the server's IP, STARTTLS, no SMTP login.
+  mail:
+    host: ${SMTP_HOST}
+    port: ${SMTP_PORT}
+    properties:
+      mail.smtp.starttls.enable: true
+      mail.smtp.starttls.required: true
+      mail.smtp.connectiontimeout: 10000
+      mail.smtp.timeout: 10000
+      mail.smtp.writetimeout: 10000
 
 tawqi:
   institution:
@@ -31,6 +52,7 @@ tawqi:
     sign: ${TAWQI_SIGN_HOST}
     verify: ${TAWQI_VERIFY_HOST}
     verify-base-url: ${TAWQI_VERIFY_BASE_URL}
+    sign-base-url: ${TAWQI_SIGN_BASE_URL}
   storage:
     path: ${TAWQI_STORAGE_PATH}
   openbao:
@@ -38,5 +60,11 @@ tawqi:
     transit-mount: ${TAWQI_OPENBAO_TRANSIT_MOUNT}
     transit-key-prefix: ${TAWQI_OPENBAO_TRANSIT_KEY_PREFIX}
     webhook-secret-key: ${TAWQI_OPENBAO_WEBHOOK_SECRET_KEY}
+    totp-secret-key: ${TAWQI_OPENBAO_TOTP_SECRET_KEY}
   signing:
     document-code-prefix: ${TAWQI_DOCUMENT_CODE_PREFIX}
+  portal:
+    # Comma-separated, e.g. tazkia.ac.id,stmik.tazkia.ac.id
+    allowed-email-domains: ${TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS}
+  mail:
+    from: ${TAWQI_MAIL_FROM}

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title layout:title-pattern="$CONTENT_TITLE · $LAYOUT_TITLE" th:text="${institutionName}">Institusi</title>
+    <link rel="stylesheet" th:href="@{/css/tawqi.css}">
+</head>
+<body class="portal">
+<header class="site-header">
+    <div class="wrap site-header-row">
+        <div>
+            <p class="site-institution" th:text="${institutionName}">Institusi</p>
+            <p class="site-service">Tanda Tangan Elektronik</p>
+        </div>
+        <form th:if="${userEmail != null}" method="post" th:action="@{/keluar}" class="site-account">
+            <span th:text="${userEmail}">nama@institusi.ac.id</span>
+            <button type="submit" class="link-button">Keluar</button>
+        </form>
+    </div>
+</header>
+<nav class="site-nav" th:if="${userEmail != null}">
+    <div class="wrap">
+        <a th:href="@{/dokumen}">Dokumen</a>
+        <a th:href="@{/aktivasi}">Aktivasi</a>
+    </div>
+</nav>
+<main class="wrap" layout:fragment="content"></main>
+</body>
+</html>

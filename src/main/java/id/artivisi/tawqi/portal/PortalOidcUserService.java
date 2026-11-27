@@ -1,0 +1,47 @@
+package id.artivisi.tawqi.portal;
+
+import id.artivisi.tawqi.domain.PortalAccount;
+import id.artivisi.tawqi.service.PortalAccountService;
+import id.artivisi.tawqi.service.PortalAccountService.LoginRefusedException;
+import id.artivisi.tawqi.service.PortalAccountService.OidcIdentity;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserRequest;
+import org.springframework.security.oauth2.client.oidc.userinfo.OidcUserService;
+import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
+import org.springframework.security.oauth2.core.OAuth2Error;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
+
+/**
+ * Admits a Google login to the portal. Spring Security has already validated the ID token
+ * (signature, issuer, audience, expiry, nonce); the claims are then checked by
+ * {@link PortalAccountService#admit}. A refusal carries its reason as the OAuth2 error code.
+ */
+public class PortalOidcUserService extends OidcUserService {
+
+    private final PortalAccountService accountService;
+
+    public PortalOidcUserService(PortalAccountService accountService) {
+        this.accountService = accountService;
+    }
+
+    @Override
+    public OidcUser loadUser(OidcUserRequest userRequest) {
+        OidcUser google = super.loadUser(userRequest);
+        OidcIdentity identity = new OidcIdentity(google.getSubject(), google.getEmail(), google.getEmailVerified(),
+                google.getClaimAsString("hd"));
+        try {
+            PortalAccount account = accountService.admit(identity, clientIp());
+            return new PortalUser(account.getId(), account.getEmail(), google.getIdToken(), google.getUserInfo());
+        } catch (LoginRefusedException e) {
+            throw new OAuth2AuthenticationException(new OAuth2Error(e.reason().name()), e.getMessage());
+        }
+    }
+
+    private static String clientIp() {
+        HttpServletRequest request = ((ServletRequestAttributes) RequestContextHolder.currentRequestAttributes())
+                .getRequest();
+        return request.getRemoteAddr();
+    }
+}

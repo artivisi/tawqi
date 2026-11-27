@@ -23,6 +23,7 @@ to be a false positive, with a comment stating which.
             <Package name="id.artivisi.tawqi.web"/>
             <Package name="id.artivisi.tawqi.demo"/>
             <Package name="id.artivisi.tawqi.provision"/>
+            <Package name="id.artivisi.tawqi.portal"/>
         </Or>
         <Bug pattern="EI_EXPOSE_REP,EI_EXPOSE_REP2"/>
     </Match>
@@ -37,6 +38,32 @@ to be a false positive, with a comment stating which.
         <Class name="id.artivisi.tawqi.config.SecurityConfig"/>
         <Method name="~.*apiFilterChain.*"/>
         <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
+    </Match>
+
+    <!--
+    EQ_DOESNT_OVERRIDE_EQUALS on PortalUser. It adds the portal account id to Spring's
+    DefaultOidcUser, whose equals compares the ID token, user info and authorities. Two
+    principals with the same ID token belong to the same account (the account is looked up
+    from the token's subject), so the inherited equality is correct.
+    -->
+    <Match>
+        <Class name="id.artivisi.tawqi.portal.PortalUser"/>
+        <Bug pattern="EQ_DOESNT_OVERRIDE_EQUALS"/>
+    </Match>
+
+    <!--
+    CRLF_INJECTION_LOGS in PortalController.sign and reject. The logged values are a
+    java.util.UUID bound from the path, the portal account's UUID, and an exception class's
+    simple name; none can contain CR or LF. Free text (rejection reason, exception message)
+    is not logged.
+    -->
+    <Match>
+        <Class name="id.artivisi.tawqi.portal.PortalController"/>
+        <Or>
+            <Method name="sign"/>
+            <Method name="reject"/>
+        </Or>
+        <Bug pattern="CRLF_INJECTION_LOGS"/>
     </Match>
 
 </FindBugsFilter>

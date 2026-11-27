@@ -4,10 +4,12 @@ import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentType;
+import id.artivisi.tawqi.domain.PortalAccount;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
+import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.SignerService;
@@ -18,6 +20,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -58,10 +61,12 @@ public class DemoSeeder implements ApplicationRunner {
     private final SignerService signerService;
     private final ApiClientService apiClientService;
     private final SigningService signingService;
+    private final PortalAccountRepository portalAccountRepository;
 
     public DemoSeeder(DemoProperties demo, TawqiProperties properties, DocumentTypeRepository documentTypeRepository,
                       SignerService signerService, ApiClientService apiClientService,
-                      SigningService signingService) {
+                      SigningService signingService, PortalAccountRepository portalAccountRepository) {
+        this.portalAccountRepository = portalAccountRepository;
         this.demo = demo;
         this.properties = properties;
         this.documentTypeRepository = documentTypeRepository;
@@ -172,12 +177,20 @@ public class DemoSeeder implements ApplicationRunner {
         return new Commands.Subject(d.subject().name(), d.subject().identifier(), d.subject().identifierLabel());
     }
 
-    private static Signer toSigner(DemoSeed.SignerSeed s) {
-        return s.type() == SignerType.PERSONAL
-                ? Signer.personal(s.username(), s.displayName(), s.email(), s.position(), s.appointmentSkNumber(),
-                        s.appointmentSkDate(), s.termStart(), s.termEnd(), ACTOR)
-                : Signer.institutional(s.username(), s.displayName(), s.unitName(), s.authorisingSkNumber(),
-                        s.authorisingSkDate(), s.accountablePosition(), ACTOR);
+    /** Demo officials get an identity-checked account; they enroll TOTP at their first portal login. */
+    private Signer toSigner(DemoSeed.SignerSeed s) {
+        if (s.type() == SignerType.PERSONAL) {
+            PortalAccount account = portalAccountRepository.findByEmail(PortalAccount.normalizeEmail(s.email()))
+                    .orElseGet(() -> {
+                        PortalAccount a = PortalAccount.create(s.email(), ACTOR);
+                        a.recordIdentityCheck(Instant.now(), ACTOR, "demo data, no identity check", ACTOR);
+                        return portalAccountRepository.save(a);
+                    });
+            return Signer.personal(s.username(), s.displayName(), account, s.position(), s.appointmentSkNumber(),
+                    s.appointmentSkDate(), s.termStart(), s.termEnd(), ACTOR);
+        }
+        return Signer.institutional(s.username(), s.displayName(), s.unitName(), s.authorisingSkNumber(),
+                s.authorisingSkDate(), s.accountablePosition(), ACTOR);
     }
 
     static DemoSeed load(String pack) {

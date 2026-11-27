@@ -21,6 +21,7 @@ import org.springframework.test.context.TestPropertySource;
 /** DAST of the REST API on the sign host, authenticated with an API key. */
 @TestPropertySource(properties = {
         "tawqi.hosts.sign=" + ZapDastTestBase.TARGET_HOST,
+        "tawqi.hosts.sign-base-url=http://" + ZapDastTestBase.TARGET_HOST + "/",
         "tawqi.hosts.verify=verify.dast.local",
         "tawqi.hosts.verify-base-url=https://verify.dast.local/d/"})
 class ApiDastTest extends ZapDastTestBase {

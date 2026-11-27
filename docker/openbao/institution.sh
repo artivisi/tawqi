@@ -6,14 +6,17 @@
 #   (offline)  root-ca.sh sign <intermediate.csr> <intermediate.pem>
 #   institution.sh import <code> "<institution name>" <intermediate.pem> <verify-host>
 #
+# On an existing institution, after an upgrade that adds keys or policy paths:
+#   institution.sh update <code>
+#
 # Creates, for institution <code>:
 #   pki-<code>                    issuing CA (O = institution name), role signer-cert
-#   transit-<code>                signer keys (signer-*) and key webhook-secrets
+#   transit-<code>                signer keys (signer-*), keys webhook-secrets and totp-secrets
 #   policy tawqi-<code>           limited to the two mounts above
 #   approle auth/approle/role/tawqi-<code>
 #
 # Installation config: tawqi.openbao.pki-mount=pki-<code>, transit-mount=transit-<code>,
-# transit-key-prefix=signer-, webhook-secret-key=webhook-secrets.
+# transit-key-prefix=signer-, webhook-secret-key=webhook-secrets, totp-secret-key=totp-secrets.
 #
 # Requires BAO_ADDR and BAO_TOKEN.
 set -eu
@@ -21,8 +24,35 @@ set -eu
 : "${BAO_TOKEN:?BAO_TOKEN is required}"
 
 usage() {
-    sed -n '2,20p' "$0" >&2
+    sed -n '2,23p' "$0" >&2
     exit 2
+}
+
+# Encryption keys for application secrets; existing keys are left as they are.
+ensure_keys() {
+    for key in webhook-secrets totp-secrets; do
+        if ! bao read -format=json "$1/keys/$key" > /dev/null 2>&1; then
+            bao write -f "$1/keys/$key" type=aes256-gcm96
+        fi
+    done
+}
+
+write_policy() {
+    pki="pki-$1"
+    transit="transit-$1"
+    bao policy write "tawqi-$1" - <<EOF
+path "$pki/sign-verbatim/signer-cert" { capabilities = ["update"] }
+path "$pki/revoke"                    { capabilities = ["update"] }
+path "$pki/cert/ca"                   { capabilities = ["read"] }
+path "$pki/cert/ca_chain"             { capabilities = ["read"] }
+path "$pki/cert/crl"                  { capabilities = ["read"] }
+path "$transit/keys/signer-*"         { capabilities = ["create", "read", "update"] }
+path "$transit/sign/signer-*"         { capabilities = ["update"] }
+path "$transit/encrypt/webhook-secrets" { capabilities = ["update"] }
+path "$transit/decrypt/webhook-secrets" { capabilities = ["update"] }
+path "$transit/encrypt/totp-secrets"  { capabilities = ["update"] }
+path "$transit/decrypt/totp-secrets"  { capabilities = ["update"] }
+EOF
 }
 
 [ $# -ge 1 ] || usage
@@ -65,19 +95,8 @@ import)
         no_store=false
 
     bao secrets enable -path="$transit" transit
-    bao write -f "$transit/keys/webhook-secrets" type=aes256-gcm96
-
-    bao policy write "tawqi-$code" - <<EOF
-path "$pki/sign-verbatim/signer-cert" { capabilities = ["update"] }
-path "$pki/revoke"                    { capabilities = ["update"] }
-path "$pki/cert/ca"                   { capabilities = ["read"] }
-path "$pki/cert/ca_chain"             { capabilities = ["read"] }
-path "$pki/cert/crl"                  { capabilities = ["read"] }
-path "$transit/keys/signer-*"         { capabilities = ["create", "read", "update"] }
-path "$transit/sign/signer-*"         { capabilities = ["update"] }
-path "$transit/encrypt/webhook-secrets" { capabilities = ["update"] }
-path "$transit/decrypt/webhook-secrets" { capabilities = ["update"] }
-EOF
+    ensure_keys "$transit"
+    write_policy "$code"
 
     if ! bao auth list -format=json | grep -q '"approle/"'; then
         bao auth enable approle
@@ -87,6 +106,12 @@ EOF
     echo "Institution '$name' ($code) ready."
     echo "role_id:   $(bao read -field=role_id "auth/approle/role/tawqi-$code/role-id")"
     echo "secret_id: bao write -f auth/approle/role/tawqi-$code/secret-id"
+    ;;
+update)
+    [ $# -eq 1 ] || usage
+    ensure_keys "transit-$1"
+    write_policy "$1"
+    echo "Institution $1: keys and policy up to date."
     ;;
 *)
     usage

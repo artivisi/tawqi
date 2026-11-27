@@ -23,7 +23,8 @@ import org.springframework.test.context.TestPropertySource;
 @TestPropertySource(properties = {
         "tawqi.hosts.verify=" + ZapDastTestBase.TARGET_HOST,
         "tawqi.hosts.verify-base-url=http://" + ZapDastTestBase.TARGET_HOST + "/d/",
-        "tawqi.hosts.sign=sign.dast.local"})
+        "tawqi.hosts.sign=sign.dast.local",
+        "tawqi.hosts.sign-base-url=http://sign.dast.local/"})
 class VerifyHostDastTest extends ZapDastTestBase {
 
     @Autowired
