@@ -14,6 +14,7 @@
             <p class="site-institution" th:text="${institutionName}">Institusi</p>
             <p class="site-service">Tanda Tangan Elektronik · Admin</p>
         </div>
+        <form th:replace="~{fragments/role :: switch}"></form>
         <form method="post" th:action="@{/keluar}" class="site-account">
             <span th:text="${userEmail}">nama@institusi.ac.id</span>
             <button type="submit" class="link-button">Keluar</button>
@@ -31,7 +32,6 @@
         <a th:href="@{/admin/audit}">Audit log</a>
         <a th:href="@{/admin/pengiriman}">Pengiriman</a>
         <a th:href="@{/admin/sistem}">Sistem</a>
-        <a th:if="${userIsSigner}" th:href="@{/dokumen}" class="nav-aside">Dokumen saya</a>
     </div>
 </nav>
 <main class="wrap">

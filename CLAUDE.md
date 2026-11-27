@@ -196,7 +196,7 @@ tawqi/
 | API consumers (campus apps) | API key in `X-API-Key` header |
 | Signers | Google Workspace login (OIDC, domain allow-list, registered accounts only) + TOTP code per signing action |
 | Document creators | SSO (campus credentials) |
-| Admins (`/admin` on the sign host) | Google Workspace login, like signers; admin role on the portal account, first one granted by provisioning, re-checked on every request |
+| Admins (`/admin` on the sign host) | Google Workspace login, like signers; admin role on the portal account, first one granted by provisioning, re-checked on every request. A person who is both official and admin acts in one active role at a time (`/peran`) |
 | OpenBao operators (unseal, root CA) | OpenBao token, outside Tawqi |
 | Verifiers (public) | None required |
 

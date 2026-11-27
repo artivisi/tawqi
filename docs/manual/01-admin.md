@@ -2,7 +2,11 @@
 
 Admin Tawqi ditunjuk institusi, misalnya dari bagian kepegawaian atau unit TI. Admin mendaftarkan dan menghentikan penanda tangan, mendaftarkan aplikasi, dan mencabut dokumen, tetapi tidak dapat menandatangani atas nama pejabat lain.
 
-Halaman admin ada di `sign.<domain institusi>/admin`. Admin masuk dengan akun Google institusi, sama seperti pejabat. Admin yang juga pejabat melihat menu Admin di portal penanda tangan dan menu Dokumen saya di halaman admin.
+Halaman admin ada di `sign.<domain institusi>/admin`. Admin masuk dengan akun Google institusi, sama seperti pejabat.
+
+Admin yang juga pejabat bertindak dalam satu peran pada satu waktu. Setelah masuk, peran awalnya Pejabat: hanya dokumen dan aktivasi yang terbuka. Pilihan "Bertindak sebagai" di kepala halaman memindahkan peran ke Admin, dan sebaliknya. Halaman peran yang tidak aktif ditolak, dan setiap perpindahan peran tercatat di _audit log_ (`ROLE_SWITCHED`).
+
+![Pilihan peran](screenshots/admin/pilih-peran.png)
 
 Admin pertama sebuah instalasi ditetapkan pengelola server lewat berkas _provisioning_ (bagian `admins`, `docs/deployment.md`). Admin berikutnya ditambahkan di halaman Pejabat (bagian 6).
 

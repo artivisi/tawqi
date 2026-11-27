@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Active role of a person who is both an official and an admin. -->
+<form th:fragment="switch" th:if="${canSwitchRole}" method="post" th:action="@{/peran}" class="role-switch"
+      th:attr="data-active-role=${activeRole}">
+    <span class="role-switch-label">Bertindak sebagai</span>
+    <button type="submit" name="peran" value="SIGNER" th:disabled="${activeRole == 'SIGNER'}"
+            th:attr="aria-pressed=${activeRole == 'SIGNER'}">Pejabat</button>
+    <button type="submit" name="peran" value="ADMIN" th:disabled="${activeRole == 'ADMIN'}"
+            th:attr="aria-pressed=${activeRole == 'ADMIN'}">Admin</button>
+</form>
+</body>
+</html>

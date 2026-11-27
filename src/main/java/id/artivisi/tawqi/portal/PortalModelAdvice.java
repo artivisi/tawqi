@@ -21,8 +21,8 @@ public class PortalModelAdvice {
         model.addAttribute("institutionName", properties.institution().name());
         if (user != null) {
             model.addAttribute("userEmail", user.email());
-            model.addAttribute("userIsSigner", user.isSigner());
-            model.addAttribute("userIsAdmin", user.isAdmin());
+            model.addAttribute("activeRole", user.activeRole().name());
+            model.addAttribute("canSwitchRole", user.roles().size() > 1);
         }
     }
 }

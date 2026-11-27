@@ -59,7 +59,8 @@ public class SecurityConfig {
     /**
      * Signer portal and admin pages (sign host) and public pages (verify host; HostRoutingFilter
      * keeps each host to its own paths). Portal pages need a Google login admitted by
-     * {@link PortalOidcUserService}: /admin/** the admin role, other pages a position; public
+     * {@link PortalOidcUserService}: /admin/** the admin role, other pages a position, each as
+     * the session's active role (a person with both switches at /peran); public
      * pages and static assets are open. Pages carry no
      * JavaScript; the CSP allows none.
      */
@@ -74,7 +75,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers(open.toArray(String[]::new)).permitAll()
                         .requestMatchers("/admin", "/admin/**").hasAuthority(PortalUser.ADMIN_ROLE)
-                        .requestMatchers("/").authenticated()
+                        .requestMatchers("/", "/peran").authenticated()
                         .anyRequest().hasAuthority(PortalUser.ROLE))
                 .oauth2Login(o -> o
                         .loginPage("/masuk")

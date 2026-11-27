@@ -1,7 +1,8 @@
 package id.artivisi.tawqi.portal;
 
-import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
@@ -10,41 +11,83 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 
 /**
  * A signed-in person: the Google identity plus the portal account it was admitted to.
- * {@link #ROLE} when the account holds a position, {@link #ADMIN_ROLE} when it is an admin;
- * both are fixed at login.
+ * {@link #roles()}: what the account may act as, fixed at login (a position, the admin role,
+ * or both). Only the {@link #activeRole()} is granted as an authority, so a person with two
+ * roles acts in one at a time and switches explicitly ({@link RoleController}).
  */
 public class PortalUser extends DefaultOidcUser {
 
     public static final String ROLE = "ROLE_SIGNER";
     public static final String ADMIN_ROLE = "ROLE_ADMIN";
 
-    private final UUID accountId;
-    private final String email;
+    /** What a portal user acts as. */
+    public enum Role {
+        SIGNER(ROLE), ADMIN(ADMIN_ROLE);
 
-    public PortalUser(UUID accountId, String email, boolean signer, boolean admin, OidcIdToken idToken,
-                      OidcUserInfo userInfo) {
-        super(authorities(signer, admin), idToken, userInfo, "sub");
-        this.accountId = accountId;
-        this.email = email;
+        private final String authority;
+
+        Role(String authority) {
+            this.authority = authority;
+        }
+
+        public String authority() {
+            return authority;
+        }
     }
 
-    private static List<SimpleGrantedAuthority> authorities(boolean signer, boolean admin) {
-        List<SimpleGrantedAuthority> list = new ArrayList<>();
+    private final UUID accountId;
+    private final String email;
+    private final Set<Role> roles;
+    private final Role activeRole;
+
+    /** Use {@link #atLogin} or {@link #actingAs}; both check that {@code activeRole} is held. */
+    private PortalUser(UUID accountId, String email, Set<Role> roles, Role activeRole, OidcIdToken idToken,
+                       OidcUserInfo userInfo) {
+        super(List.of(new SimpleGrantedAuthority(activeRole.authority())), idToken, userInfo, "sub");
+        this.accountId = accountId;
+        this.email = email;
+        this.roles = Set.copyOf(roles);
+        this.activeRole = activeRole;
+    }
+
+    /** At login: an official starts as signer, an admin without a position as admin. */
+    public static PortalUser atLogin(UUID accountId, String email, boolean signer, boolean admin,
+                                     OidcIdToken idToken, OidcUserInfo userInfo) {
+        Set<Role> roles = EnumSet.noneOf(Role.class);
         if (signer) {
-            list.add(new SimpleGrantedAuthority(ROLE));
+            roles.add(Role.SIGNER);
         }
         if (admin) {
-            list.add(new SimpleGrantedAuthority(ADMIN_ROLE));
+            roles.add(Role.ADMIN);
         }
-        return list;
+        if (roles.isEmpty()) {
+            throw new IllegalArgumentException(email + " holds no position and is not an admin");
+        }
+        return new PortalUser(accountId, email, roles, signer ? Role.SIGNER : Role.ADMIN, idToken, userInfo);
+    }
+
+    /** The same login acting as {@code role}, which it must hold. */
+    public PortalUser actingAs(Role role) {
+        if (!roles.contains(role)) {
+            throw new IllegalArgumentException(email + " cannot act as " + role + "; roles " + roles);
+        }
+        return new PortalUser(accountId, email, roles, role, getIdToken(), getUserInfo());
+    }
+
+    public Set<Role> roles() {
+        return roles;
+    }
+
+    public Role activeRole() {
+        return activeRole;
     }
 
     public boolean isSigner() {
-        return getAuthorities().stream().anyMatch(a -> ROLE.equals(a.getAuthority()));
+        return activeRole == Role.SIGNER;
     }
 
     public boolean isAdmin() {
-        return getAuthorities().stream().anyMatch(a -> ADMIN_ROLE.equals(a.getAuthority()));
+        return activeRole == Role.ADMIN;
     }
 
     public UUID accountId() {

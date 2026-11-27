@@ -260,6 +260,53 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         assertThat(page.navigate(signUrl("/dokumen")).status()).isEqualTo(403);
     }
 
+    /**
+     * An official who is also an admin acts in one role at a time: as official by default,
+     * as admin after switching; each role's pages are refused in the other. The switch is audited.
+     */
+    @Test
+    void officialWhoIsAdminSwitchesRole() {
+        Signer official = fixtures.activePersonalSigner("Endy Muhardin, S.T., M.E.", "Wakil Ketua I",
+                Set.of(letterType));
+        String email = tx.execute(s -> signerRepository.findById(official.getId()).orElseThrow()
+                .getPortalAccount().getEmail());
+        adminService.grantAdmin(email, "test", null);
+        page.navigate(signUrl("/"));
+        googleLogin("sub-" + email, email, true, "test.local");
+
+        assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "SIGNER");
+        assertThat(page.navigate(signUrl("/admin")).status()).isEqualTo(403);
+
+        page.navigate(signUrl("/aktivasi"));
+        manualScreenshot("admin/pilih-peran");
+        page.click(".role-switch button[value=ADMIN]");
+        assertThat(page.locator("h1")).hasText("Ringkasan");
+        assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "ADMIN");
+        assertThat(page.navigate(signUrl("/dokumen")).status()).isEqualTo(403);
+
+        page.navigate(signUrl("/admin"));
+        page.click(".role-switch button[value=SIGNER]");
+        assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "SIGNER");
+        assertThat(page.navigate(signUrl("/dokumen")).status()).isEqualTo(200);
+
+        UUID accountId = accountRepository.findByEmail(email).orElseThrow().getId();
+        assertThat(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PortalAccount", accountId))
+                .extracting(e -> e.getAction()).containsSubsequence("ROLE_SWITCHED", "ROLE_SWITCHED");
+    }
+
+    /** A person cannot switch to a role they do not hold. */
+    @Test
+    void cannotSwitchToRoleNotHeld() {
+        loginAsAdmin();
+        assertThat(page.locator(".role-switch")).hasCount(0);
+        String token = page.locator("form[action$=keluar] input[name=_csrf]").getAttribute("value");
+        var response = Http.client(port, SIGN_HOST).post().uri("/peran")
+                .header("Cookie", sessionCookie())
+                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED)
+                .body("peran=SIGNER&_csrf=" + token).retrieve().toBodilessEntity();
+        assertThat(response.getStatusCode().value()).isEqualTo(403);
+    }
+
     /** The admin role is checked on every request: removing it takes effect in an open session. */
     @Test
     void removedAdminLosesAccessAtOnce() {
