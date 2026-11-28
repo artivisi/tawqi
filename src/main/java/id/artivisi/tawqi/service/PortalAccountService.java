@@ -36,7 +36,7 @@ public class PortalAccountService {
 
     /** Accepted at the activation of each position; recorded with its SHA-256 in the audit log. */
     public static final String CONSENT_STATEMENT = "Saya menyatakan bahwa setiap dokumen yang saya tandatangani "
-            + "melalui Tawqi saya setujui isinya, dan tanda tangan elektronik tersebut memiliki maksud yang sama "
+            + "melalui layanan ini saya setujui isinya, dan tanda tangan elektronik tersebut memiliki maksud yang sama "
             + "dengan tanda tangan basah saya.";
 
     private static final Logger log = LoggerFactory.getLogger(PortalAccountService.class);

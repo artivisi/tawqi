@@ -7,10 +7,13 @@
 <body>
 <div layout:fragment="content">
     <section class="status status-invalid" th:unless="${overview.openBaoUp()}" data-openbao="down">
-        <p class="status-label">OpenBao tidak siap</p>
-        <p>Penandatanganan dan aktivasi gagal sampai OpenBao di-<em>unseal</em>. Lihat <a th:href="@{/admin/sistem}">Sistem</a>.</p>
+        <p class="status-label">Penyimpanan kunci tanda tangan terkunci</p>
+        <p>Aktivasi dan penandatanganan gagal sampai pengelola server membukanya. Lihat
+            <a th:href="@{/admin/sistem}">Sistem</a>.</p>
     </section>
     <h1>Ringkasan</h1>
+    <div class="with-guide">
+    <div>
     <div class="tiles">
         <a class="tile" th:href="@{/admin/pejabat}" data-tile="awaiting-identity">
             <span class="tile-value" th:text="${overview.awaitingIdentityCheck()}">0</span>
@@ -32,12 +35,15 @@
         <a class="tile" th:classappend="${overview.webhooksFailed() > 0} ? 'tile-alert'" th:href="@{/admin/pengiriman}"
            data-tile="webhooks-failed">
             <span class="tile-value" th:text="${overview.webhooksFailed()}">0</span>
-            <span class="tile-label">Webhook gagal terkirim</span>
+            <span class="tile-label">Pemberitahuan ke aplikasi gagal terkirim</span>
         </a>
         <a class="tile" th:href="@{/admin/pejabat}" data-tile="accounts">
             <span class="tile-value" th:text="${overview.accounts()}">0</span>
             <span class="tile-label">Akun pejabat dan admin</span>
         </a>
+    </div>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: overview}"></aside>
     </div>
 </div>
 </body>

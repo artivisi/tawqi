@@ -117,7 +117,7 @@ public class AdminApplicationsController {
     @PostMapping("/admin/aplikasi/{id}/cabut")
     public String revoke(@PathVariable UUID id, @AuthenticationPrincipal PortalUser user,
                          HttpServletRequest request, RedirectAttributes redirect) {
-        return Actor.change(redirect, "/admin/aplikasi/" + id, "API key dicabut. Aplikasi tidak dapat lagi memanggil Tawqi.",
+        return Actor.change(redirect, "/admin/aplikasi/" + id, "API key dicabut. Aplikasi tidak dapat lagi mengirim dokumen.",
                 () -> apiClientService.revoke(id, Actor.email(user), Actor.ip(request)));
     }
 

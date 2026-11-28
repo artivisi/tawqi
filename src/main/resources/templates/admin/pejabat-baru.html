@@ -7,8 +7,10 @@
 <body>
 <div layout:fragment="content">
     <h1>Daftarkan jabatan</h1>
-    <p class="muted">Data diambil dari SK pengangkatan. Pejabat dengan dua jabatan didaftarkan dua kali dengan email
-        yang sama. Tawqi mengirim undangan aktivasi ke email pejabat.</p>
+    <p class="lead">Satu formulir untuk satu jabatan, diisi dari SK pengangkatan. Undangan aktivasi dikirim ke email
+        pejabat setelah disimpan.</p>
+    <div class="with-guide">
+    <div>
 
     <form class="card form-grid" method="post" th:action="@{/admin/pejabat}">
         <label for="email">Email Google institusi</label>
@@ -65,6 +67,9 @@
             <a class="button button-plain" th:href="@{/admin/pejabat}">Batal</a>
         </div>
     </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: position}"></aside>
+    </div>
 </div>
 </body>
 </html>

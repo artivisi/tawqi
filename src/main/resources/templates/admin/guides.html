@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!--
+Guide column of the admin pages, for admins new to electronic signature administration.
+No product names: the text describes what the service does.
+-->
+
+<th:block th:fragment="overview">
+    <h2>Panduan</h2>
+    <h3>Urutan kerja</h3>
+    <ol>
+        <li>Tambahkan jenis dokumen yang akan ditandatangani secara elektronik.</li>
+        <li>Daftarkan aplikasi yang mengirim dokumen, misalnya sistem persuratan.</li>
+        <li>Daftarkan jabatan pejabat penanda tangan sesuai SK pengangkatan.</li>
+        <li>Periksa identitas pejabat secara langsung, lalu pejabat mengaktifkan tanda tangannya sendiri.</li>
+    </ol>
+    <h3>Tugas rutin</h3>
+    <p>Angka merah di halaman ini perlu ditindaklanjuti: email atau pemberitahuan ke aplikasi yang gagal terkirim.
+        Pejabat yang masa jabatannya berakhir dihentikan dari halaman jabatannya.</p>
+</th:block>
+
+<th:block th:fragment="officials">
+    <h2>Panduan</h2>
+    <h3>Akun dan jabatan</h3>
+    <p>Satu akun untuk satu orang, dikenali dari email Google institusi. Satu akun dapat memegang beberapa jabatan,
+        masing-masing dengan SK pengangkatannya sendiri.</p>
+    <h3>Sebelum pejabat dapat menandatangani</h3>
+    <ol>
+        <li>Admin mendaftarkan jabatan. Pejabat menerima email undangan.</li>
+        <li>Admin memeriksa KTP dan SK pejabat secara langsung, lalu mencatatnya di halaman akun.</li>
+        <li>Pejabat masuk dengan Google, memasang aplikasi <em>authenticator</em> di ponselnya, dan menyetujui
+            pernyataan tanda tangan elektronik. Sertifikat jabatan terbit saat itu.</li>
+    </ol>
+    <h3>Admin</h3>
+    <p>Admin mengelola halaman ini. Admin tidak dapat menandatangani atas nama pejabat lain. Peran admin dapat
+        diberikan kepada orang yang tidak memegang jabatan, misalnya staf SDM atau TI.</p>
+</th:block>
+
+<th:block th:fragment="position">
+    <h2>Panduan</h2>
+    <h3>Satu formulir, satu jabatan</h3>
+    <p>Isi sesuai SK pengangkatan. Pejabat yang memegang dua jabatan didaftarkan dua kali dengan email yang sama;
+        sertifikatnya terpisah karena nama jabatan tercantum di sertifikat.</p>
+    <h3>Kode jabatan</h3>
+    <p>Aplikasi persuratan menyebut kode ini untuk menunjuk penanda tangan, misalnya <span class="code">waket1</span>
+        atau <span class="code">kaprodi-si</span>. Kode melekat pada jabatan, bukan orangnya: saat pejabat berganti,
+        jabatan baru didaftarkan dengan kode baru dan pengelola aplikasi diberi tahu.</p>
+    <h3>Jenis dokumen</h3>
+    <p>Pilih sesuai peraturan institusi tentang kewenangan tanda tangan. Dokumen jenis lain yang ditujukan ke
+        jabatan ini ditolak.</p>
+    <h3>Masa jabatan</h3>
+    <p>Di luar masa jabatan, pejabat tidak dapat menandatangani. Dokumen yang sudah ditandatangani tetap sah.</p>
+</th:block>
+
+<th:block th:fragment="account">
+    <h2>Panduan</h2>
+    <h3>Pemeriksaan identitas</h3>
+    <p>Bukti bahwa pemilik akun Google adalah orang yang disebut di SK. Tanda tangan elektronik ini tidak
+        diterbitkan oleh penyelenggara sertifikasi elektronik pemerintah, sehingga catatan inilah yang menjadi dasar
+        identitas penanda tangan (UU ITE Pasal 11). Dicatat sekali dan tidak dapat diubah.</p>
+    <h3>Authenticator</h3>
+    <p>Aplikasi di ponsel pejabat yang menampilkan kode enam digit. Kode ini diminta setiap kali pejabat
+        menandatangani. Ponsel hilang atau diganti: periksa identitas pejabat, lalu hapus authenticator; pejabat
+        memasang ulang di halaman aktivasi.</p>
+    <h3>Aksi atas akun sendiri</h3>
+    <p>Admin yang juga pejabat dapat mengubah akunnya sendiri. Aksi tersebut ditandai di audit log; sebaiknya
+        dilakukan admin lain.</p>
+</th:block>
+
+<th:block th:fragment="signer">
+    <h2>Panduan</h2>
+    <h3>Status</h3>
+    <ul>
+        <li><strong>Menunggu aktivasi</strong>: pejabat belum memasang authenticator dan menyetujui pernyataan
+            tanda tangan.</li>
+        <li><strong>Aktif</strong>: dapat menandatangani dokumen jenis yang dipilih.</li>
+        <li><strong>Di luar masa jabatan</strong>: masa jabatan di SK belum mulai atau sudah lewat.</li>
+        <li><strong>Dihentikan</strong>: sertifikat dicabut; tidak dapat menandatangani lagi.</li>
+    </ul>
+    <h3>Menghentikan</h3>
+    <p>Untuk masa jabatan berakhir, pindah jabatan, atau dugaan penyalahgunaan. Sertifikat dicabut dan masuk daftar
+        sertifikat yang dicabut, sehingga pemeriksa dokumen dapat melihatnya. Dokumen yang ditandatangani sebelumnya
+        tetap sah. Tidak dapat dibatalkan.</p>
+</th:block>
+
+<th:block th:fragment="automatic">
+    <h2>Panduan</h2>
+    <h3>Apa itu tanda tangan otomatis?</h3>
+    <p>Tanda tangan atas nama unit kerja, bukan atas nama pejabat. Aplikasi membubuhkannya langsung saat dokumen
+        dibuat, tanpa pejabat membuka dan menyetujui dokumen satu per satu. Contoh: surat keterangan aktif kuliah
+        yang dicetak mahasiswa dari anjungan layanan mandiri.</p>
+    <h3>Kapan dipakai</h3>
+    <p>Hanya untuk dokumen rutin dengan format baku yang isinya diambil dari data sistem, dan hanya bila SK pimpinan
+        mengizinkannya. Dokumen yang memerlukan pertimbangan pejabat, seperti surat keputusan atau surat tugas,
+        tetap ditandatangani pejabat.</p>
+    <h3>Perlu berapa?</h3>
+    <p>Satu untuk setiap unit penerbit dan SK-nya. Satu unit yang menerbitkan beberapa jenis dokumen dengan satu SK
+        cukup memakai satu tanda tangan otomatis. Buat terpisah bila unit, penanggung jawab, atau SK-nya berbeda,
+        karena unit tercantum di sertifikat.</p>
+    <h3>Kode</h3>
+    <p>Kode disampaikan ke pengelola aplikasi; aplikasi menyebutnya setiap kali meminta tanda tangan. Hanya aplikasi
+        yang dicentang yang dapat memakainya, dan hanya untuk jenis dokumen yang dicentang.</p>
+    <h3>Bila SK dicabut</h3>
+    <p>Hentikan tanda tangan otomatis dari halamannya. Dokumen yang sudah terbit tetap sah.</p>
+</th:block>
+
+<th:block th:fragment="applications">
+    <h2>Panduan</h2>
+    <h3>Apa itu aplikasi di sini?</h3>
+    <p>Sistem lain yang mengirim dokumen untuk ditandatangani, misalnya sistem persuratan atau sistem akademik.
+        Setiap aplikasi mendapat <em>API key</em>, yaitu kunci akses yang dipasang pengelola aplikasi di
+        servernya.</p>
+    <h3>Batas akses</h3>
+    <p>Aplikasi hanya dapat mengirim jenis dokumen yang dicentang, ke penanda tangan yang dicentang. Permintaan di
+        luar itu ditolak.</p>
+    <h3>Perlu berapa?</h3>
+    <p>Satu untuk setiap sistem. Jangan memakai satu API key bersama di dua sistem: bila salah satunya bocor,
+        keduanya harus diganti.</p>
+    <h3>Tautan kembali</h3>
+    <p>Bila aplikasi memiliki tombol aktivasi tanda tangan, pejabat diarahkan kembali ke tautan ini setelah
+        aktivasi selesai.</p>
+</th:block>
+
+<th:block th:fragment="applicationDetail">
+    <h2>Panduan</h2>
+    <h3>Mengubah akses</h3>
+    <p>Berlaku seketika untuk permintaan berikutnya. Dokumen yang sudah dikirim tidak terpengaruh.</p>
+    <h3>API key baru</h3>
+    <p>Untuk API key yang hilang atau diduga bocor. API key dan kunci pemberitahuan (<em>webhook secret</em>) lama
+        langsung tidak berlaku; aplikasi gagal mengirim dokumen sampai pengelolanya memasang yang baru. Beri tahu
+        pengelola aplikasi lebih dulu.</p>
+    <h3>Mencabut</h3>
+    <p>Untuk aplikasi yang dihentikan. Tidak dapat dibatalkan, dan nama aplikasi tidak dapat dipakai lagi.</p>
+</th:block>
+
+<th:block th:fragment="credentials">
+    <h2>Panduan</h2>
+    <h3>Alamat layanan</h3>
+    <p>Alamat yang dipanggil aplikasi.</p>
+    <h3>API key</h3>
+    <p>Kunci akses aplikasi. Siapa pun yang memegangnya dapat mengirim dokumen atas nama aplikasi ini.</p>
+    <h3>Webhook secret</h3>
+    <p>Kunci untuk memeriksa pemberitahuan yang dikirim ke aplikasi (dokumen ditandatangani, ditolak, atau
+        dicabut), sehingga aplikasi dapat menolak pemberitahuan palsu.</p>
+    <h3>Penyerahan</h3>
+    <p>Serahkan langsung kepada pengelola aplikasi melalui saluran yang aman, misalnya pengelola kata sandi
+        bersama. Jangan kirim lewat email atau grup percakapan.</p>
+</th:block>
+
+<th:block th:fragment="documentTypes">
+    <h2>Panduan</h2>
+    <h3>Apa itu jenis dokumen?</h3>
+    <p>Golongan dokumen yang diatur kewenangan tanda tangannya, misalnya surat keterangan aktif kuliah atau surat
+        tugas mengajar. Pejabat, tanda tangan otomatis, dan aplikasi masing-masing dibatasi pada jenis dokumen
+        tertentu.</p>
+    <h3>Kode dan nama</h3>
+    <p>Kode dipakai aplikasi dan tidak dapat diubah. Nama tampil di halaman verifikasi dokumen yang dibuka publik
+        dari kode QR, jadi gunakan nama resmi dokumen.</p>
+    <h3>Seberapa rinci?</h3>
+    <p>Pisahkan jenis dokumen bila penanda tangannya berbeda. Dokumen dengan penanda tangan dan aturan yang sama
+        cukup satu jenis.</p>
+</th:block>
+
+<th:block th:fragment="documents">
+    <h2>Panduan</h2>
+    <h3>Status</h3>
+    <ul>
+        <li><strong>Menunggu tanda tangan</strong>: belum semua penanda tangan menandatangani.</li>
+        <li><strong>Ditandatangani</strong>: terbit dan dapat diverifikasi.</li>
+        <li><strong>Ditolak</strong>: pejabat menolak dengan alasan; aplikasi pengirim diberi tahu.</li>
+        <li><strong>Dicabut</strong>: dibatalkan setelah terbit; halaman verifikasi menampilkan alasannya.</li>
+    </ul>
+    <h3>Mencari</h3>
+    <p>Kode dokumen tercetak di bawah kode QR, misalnya <span class="code">STMIK-2026-00123</span>.</p>
+</th:block>
+
+<th:block th:fragment="documentDetail">
+    <h2>Panduan</h2>
+    <h3>Mencabut dokumen</h3>
+    <p>Untuk dokumen yang salah, diterbitkan ulang, atau dibatalkan. Hanya dokumen itu yang dicabut; tanda tangan
+        pejabat tetap berlaku untuk dokumen lain. Siapa pun yang memindai kode QR-nya melihat status dicabut,
+        tanggal, dan alasannya. Tidak dapat dibatalkan.</p>
+    <h3>Dokumen yang belum ditandatangani</h3>
+    <p>Tidak dapat dicabut. Pejabat menolaknya dari halaman dokumennya, atau aplikasi pengirim mengirim ulang
+        dokumen yang benar.</p>
+    <h3>Pemberitahuan</h3>
+    <p>Setiap perubahan status diberitahukan ke aplikasi pengirim (<em>webhook</em>). Riwayatnya ada di bawah.</p>
+</th:block>
+
+<th:block th:fragment="audit">
+    <h2>Panduan</h2>
+    <h3>Isi audit log</h3>
+    <p>Setiap pendaftaran, aktivasi, tanda tangan, penolakan, pencabutan, dan perubahan oleh admin: siapa, kapan,
+        dari alamat IP mana, dan rinciannya. Tidak dapat diubah atau dihapus.</p>
+    <h3>Aksi yang sering dicari</h3>
+    <ul>
+        <li><span class="code">SIGNED</span>: dokumen ditandatangani.</li>
+        <li><span class="code">REJECTED</span>, <span class="code">REVOKED</span>: ditolak, dicabut.</li>
+        <li><span class="code">IDENTITY_CHECKED</span>: pemeriksaan identitas dicatat.</li>
+        <li><span class="code">ENDED</span>: jabatan dihentikan.</li>
+        <li><span class="code">SELF_ACTION</span>: admin mengubah akunnya sendiri.</li>
+        <li><span class="code">TOTP_LOCKED</span>: kode authenticator salah berulang kali.</li>
+    </ul>
+    <h3>Ekspor</h3>
+    <p>Berkas CSV untuk audit internal atau akreditasi, sesuai saringan yang dipilih.</p>
+</th:block>
+
+<th:block th:fragment="delivery">
+    <h2>Panduan</h2>
+    <h3>Email</h3>
+    <p>Undangan aktivasi dan pemberitahuan dokumen yang menunggu tanda tangan. Gagal biasanya karena alamat salah
+        atau aturan pengiriman email Google Workspace (<em>SMTP relay</em>) berubah.</p>
+    <h3>Pemberitahuan ke aplikasi</h3>
+    <p>Kabar ke aplikasi pengirim saat dokumen ditandatangani, ditolak, atau dicabut (<em>webhook</em>). Gagal
+        biasanya karena server aplikasi sedang mati atau alamatnya berubah.</p>
+    <h3>Percobaan ulang</h3>
+    <p>Pengiriman dicoba ulang otomatis beberapa kali. Yang tercantum di sini sudah habis percobaannya: perbaiki
+        penyebabnya, lalu kirim ulang.</p>
+</th:block>
+
+<th:block th:fragment="system">
+    <h2>Panduan</h2>
+    <h3>Penyimpanan kunci tanda tangan</h3>
+    <p>Kunci tanda tangan semua pejabat tersimpan di layanan terpisah yang terkunci setiap kali server dinyalakan
+        ulang. Selama terkunci, aktivasi dan penandatanganan gagal. Membukanya memerlukan kunci pembuka yang
+        dipegang pengelola server.</p>
+    <h3>Sertifikat penerbit</h3>
+    <p>Sertifikat institusi yang menerbitkan semua sertifikat pejabat. Perpanjang sebelum masa berlakunya habis.</p>
+    <h3>Daftar sertifikat yang dicabut</h3>
+    <p>Daftar publik sertifikat pejabat yang dihentikan (<em>CRL</em>). Pemeriksa dokumen memakainya untuk
+        mengetahui apakah tanda tangan masih berlaku.</p>
+</th:block>
+</body>
+</html>

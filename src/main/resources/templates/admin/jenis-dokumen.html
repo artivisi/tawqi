@@ -7,8 +7,9 @@
 <body>
 <div layout:fragment="content">
     <h1>Jenis dokumen</h1>
-    <p class="muted">Kode dipakai aplikasi (<span class="code">documentType</span>) dan tidak dapat diubah. Nama
-        tampil di halaman verifikasi.</p>
+    <p class="lead">Golongan dokumen yang dapat ditandatangani secara elektronik.</p>
+    <div class="with-guide">
+    <div>
     <section class="card">
         <p class="muted" th:if="${documentTypes.isEmpty()}">Belum ada jenis dokumen.</p>
         <form class="inline-form" method="post" th:each="t : ${documentTypes}" th:attr="data-type=${t.code()}"
@@ -29,6 +30,9 @@
         <input id="name" name="name" class="text-input" required>
         <div class="form-full"><button type="submit" class="button">Tambah</button></div>
     </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: documentTypes}"></aside>
+    </div>
 </div>
 </body>
 </html>

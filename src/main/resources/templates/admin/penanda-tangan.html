@@ -8,9 +8,11 @@
 <div layout:fragment="content" th:with="s=${detail.signer()}">
     <h1><span th:text="${s.displayName()}">Nama</span>
         <span th:replace="~{admin/fragments :: signerState(${s.state()})}"></span></h1>
+    <div class="with-guide">
+    <div>
 
     <section class="card">
-        <h2 th:text="${s.type().name() == 'PERSONAL'} ? 'Jabatan' : 'Key institusi'">Jabatan</h2>
+        <h2 th:text="${s.type().name() == 'PERSONAL'} ? 'Jabatan' : 'Tanda tangan otomatis'">Jabatan</h2>
         <dl class="fields">
             <th:block th:if="${s.type().name() == 'PERSONAL'}">
                 <dt>Jabatan</dt>
@@ -74,9 +76,8 @@
     <form class="card" method="post" th:if="${s.endedAt() == null}"
           th:action="@{/admin/penanda-tangan/{id}/akhiri(id=${s.id()})}">
         <h2>Hentikan</h2>
-        <p class="muted">Untuk masa jabatan berakhir, pindah jabatan, atau dugaan penyalahgunaan. Sertifikat dicabut
-            dan tercantum di CRL. Dokumen yang sudah ditandatangani tetap sah. Pengganti didaftarkan sebagai jabatan
-            baru dengan kode baru.</p>
+        <p class="muted">Sertifikat dicabut dan penanda tangan ini tidak dapat menandatangani lagi. Dokumen yang sudah
+            ditandatangani tetap sah. Pengganti didaftarkan sebagai jabatan baru dengan kode baru.</p>
         <label for="reason">Alasan</label>
         <textarea id="reason" name="reason" rows="2" required></textarea>
         <button type="submit" class="button button-secondary">Hentikan dan cabut sertifikat</button>
@@ -86,6 +87,9 @@
         <h2>Audit log</h2>
         <div th:replace="~{admin/fragments :: auditTable(${detail.audit()})}"></div>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: signer}"></aside>
+    </div>
 </div>
 </body>
 </html>

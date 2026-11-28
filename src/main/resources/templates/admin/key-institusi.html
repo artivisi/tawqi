@@ -2,18 +2,19 @@
 <html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layout/admin}">
 <head>
-    <title>Key institusi</title>
+    <title>Tanda tangan otomatis</title>
 </head>
 <body>
 <div layout:fragment="content">
     <div class="heading-row">
-        <h1>Key institusi</h1>
-        <a class="button" th:href="@{/admin/key-institusi/baru}">Buat key institusi</a>
+        <h1>Tanda tangan otomatis</h1>
+        <a class="button" th:href="@{/admin/key-institusi/baru}">Buat tanda tangan otomatis</a>
     </div>
-    <p class="muted">Key institusi menandatangani dokumen tanpa pejabat yang menekan tombol, misalnya dari anjungan
-        layanan mandiri. Dasarnya SK pimpinan yang menetapkan jenis dokumennya.</p>
+    <p class="lead">Tanda tangan atas nama unit kerja, dibubuhkan aplikasi tanpa persetujuan pejabat satu per satu.</p>
+    <div class="with-guide">
+    <div>
     <section class="card table-scroll">
-        <p class="muted" th:if="${signers.isEmpty()}">Belum ada key institusi.</p>
+        <p class="muted" th:if="${signers.isEmpty()}">Belum ada tanda tangan otomatis.</p>
         <table class="table" th:unless="${signers.isEmpty()}">
             <thead><tr><th>Nama</th><th>Kode</th><th>SK</th><th>Jenis dokumen</th><th>Status</th></tr></thead>
             <tbody>
@@ -28,6 +29,9 @@
             </tbody>
         </table>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: automatic}"></aside>
+    </div>
 </div>
 </body>
 </html>

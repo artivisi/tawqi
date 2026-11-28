@@ -7,6 +7,8 @@
 <body>
 <div layout:fragment="content">
     <h1>Dokumen</h1>
+    <div class="with-guide">
+    <div>
     <form class="card filter-row" method="get" th:action="@{/admin/dokumen}">
         <div>
             <label for="q">Kode dokumen, judul, atau nama</label>
@@ -43,6 +45,9 @@
             <a th:if="${result.page() + 1 < result.totalPages()}" th:href="@{/admin/dokumen(q=${q},status=${status},halaman=${result.page() + 1})}">Berikutnya</a>
         </p>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: documents}"></aside>
+    </div>
 </div>
 </body>
 </html>

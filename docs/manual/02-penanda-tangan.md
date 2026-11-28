@@ -26,7 +26,7 @@ Dijalankan satu kali untuk setiap jabatan, setelah admin memeriksa identitas sec
 3. Masukkan kode enam digit dari aplikasi _authenticator_.
 4. Baca dan setujui pernyataan berikut:
 
-   > Saya menyatakan bahwa setiap dokumen yang saya tandatangani melalui Tawqi saya setujui isinya, dan tanda tangan elektronik tersebut memiliki maksud yang sama dengan tanda tangan basah saya.
+   > Saya menyatakan bahwa setiap dokumen yang saya tandatangani melalui layanan ini saya setujui isinya, dan tanda tangan elektronik tersebut memiliki maksud yang sama dengan tanda tangan basah saya.
 
 5. Pilih **Aktifkan**. Tawqi membuat _key_ penandatanganan di OpenBao dan menerbitkan sertifikat untuk jabatan tersebut.
 

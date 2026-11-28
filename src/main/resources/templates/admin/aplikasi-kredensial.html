@@ -8,15 +8,16 @@
 <div layout:fragment="content">
     <section class="status status-unknown">
         <p class="status-label">Hanya ditampilkan sekali</p>
-        <p>Salin ke tempat penyimpanan rahasia aplikasi sekarang. Tawqi hanya menyimpan <em>hash</em> API key; halaman
-            ini tidak dapat dibuka lagi. Serahkan kepada pengelola aplikasi melalui saluran aman.</p>
-        <p th:unless="${created}">API key sebelumnya sudah tidak berlaku.</p>
+        <p>Salin sekarang. Yang tersimpan hanya sidik (<em>hash</em>) API key, sehingga halaman ini tidak dapat dibuka
+            lagi.</p>
+        <p th:unless="${created}">API key dan webhook secret sebelumnya sudah tidak berlaku.</p>
     </section>
+    <div class="with-guide">
     <section class="card">
         <h1><span th:text="${created} ? 'Aplikasi didaftarkan: ' : 'API key baru: '">Aplikasi: </span>
             <span class="code" th:text="${clientName}">nama</span></h1>
         <dl class="fields">
-            <dt>Base URL</dt>
+            <dt>Alamat layanan</dt>
             <dd class="code" th:text="${baseUrl}">https://</dd>
             <dt>API key</dt>
             <dd class="code secret" data-secret="api-key" th:text="${apiKey}">tq_</dd>
@@ -25,6 +26,8 @@
         </dl>
         <p><a class="button" th:href="@{/admin/aplikasi/{id}(id=${clientId})}">Selesai, buka halaman aplikasi</a></p>
     </section>
+    <aside class="guide" th:insert="~{admin/guides :: credentials}"></aside>
+    </div>
 </div>
 </body>
 </html>

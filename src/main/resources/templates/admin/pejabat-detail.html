@@ -7,6 +7,8 @@
 <body>
 <div layout:fragment="content">
     <h1 th:text="${account.email()}">email</h1>
+    <div class="with-guide">
+    <div>
 
     <section class="card">
         <h2>Akun</h2>
@@ -72,8 +74,8 @@
                 <tbody>
                 <tr th:each="p : ${account.positions()}" th:attr="data-position=${p.username()}">
                     <td><a th:href="@{/admin/penanda-tangan/{id}(id=${p.id()})}" th:text="${p.roleLabel()}">Jabatan</a></td>
-                    <td class="code" th:text="${p.username()}">kode</td>
-                    <td th:text="${p.skNumber()}">SK</td>
+                    <td class="code nowrap" th:text="${p.username()}">kode</td>
+                    <td class="nowrap" th:text="${p.skNumber()}">SK</td>
                     <td class="nowrap" th:text="${@fmt.date(p.termStart())} + ' – ' + ${@fmt.date(p.termEnd())}">masa</td>
                     <td th:insert="~{admin/fragments :: signerState(${p.state()})}"></td>
                 </tr>
@@ -106,6 +108,9 @@
         <h2>Audit log akun</h2>
         <div th:replace="~{admin/fragments :: auditTable(${account.audit()})}"></div>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: account}"></aside>
+    </div>
 </div>
 </body>
 </html>

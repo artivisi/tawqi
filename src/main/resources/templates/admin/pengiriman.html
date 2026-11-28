@@ -6,9 +6,10 @@
 </head>
 <body>
 <div layout:fragment="content">
-    <h1>Pengiriman email dan webhook</h1>
-    <p class="muted">Tawqi mencoba ulang secara otomatis. Yang tercantum di bagian gagal sudah habis percobaannya;
-        perbaiki penyebabnya (alamat, SMTP relay, URL webhook aplikasi), lalu kirim ulang.</p>
+    <h1>Pengiriman</h1>
+    <p class="lead">Email ke pejabat dan pemberitahuan ke aplikasi yang belum atau gagal terkirim.</p>
+    <div class="with-guide">
+    <div>
 
     <section class="card table-scroll" data-section="failed-mail">
         <h2>Email gagal</h2>
@@ -30,7 +31,7 @@
     </section>
 
     <section class="card table-scroll" data-section="failed-webhook">
-        <h2>Webhook gagal</h2>
+        <h2>Pemberitahuan ke aplikasi gagal</h2>
         <p class="muted" th:if="${failedWebhooks.isEmpty()}">Tidak ada.</p>
         <table class="table" th:unless="${failedWebhooks.isEmpty()}">
             <thead><tr><th>Dibuat</th><th>Dokumen</th><th>Aplikasi</th><th>Event</th><th>URL</th><th>Galat terakhir</th><th></th></tr></thead>
@@ -60,12 +61,15 @@
                 <td class="code small" th:text="${m.lastError()}">-</td>
             </tr>
             <tr th:each="w : ${pendingWebhooks}">
-                <td>Webhook</td><td class="code small" th:text="${w.url()}">url</td><td th:text="${w.attempts()}">0</td>
+                <td>Aplikasi</td><td class="code small" th:text="${w.url()}">url</td><td th:text="${w.attempts()}">0</td>
                 <td class="code small" th:text="${w.lastError()}">-</td>
             </tr>
             </tbody>
         </table>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: delivery}"></aside>
+    </div>
 </div>
 </body>
 </html>

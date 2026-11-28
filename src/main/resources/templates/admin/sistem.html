@@ -7,22 +7,24 @@
 <body>
 <div layout:fragment="content" th:with="s=${system}">
     <h1>Sistem</h1>
+    <div class="with-guide">
+    <div>
     <section class="status" th:classappend="${s.openBaoUp()} ? 'status-valid' : 'status-invalid'"
              th:attr="data-openbao=${s.openBaoUp()} ? 'up' : 'down'">
-        <p class="status-label" th:text="${s.openBaoUp()} ? 'OpenBao siap' : 'OpenBao tidak siap'">OpenBao</p>
+        <p class="status-label" th:text="${s.openBaoUp()} ? 'Penyimpanan kunci tanda tangan siap' : 'Penyimpanan kunci tanda tangan terkunci atau tidak terjangkau'">Penyimpanan kunci</p>
         <p class="code small" th:text="${s.openBaoDetails()}">detail</p>
     </section>
 
     <section class="card">
-        <h2>CA penerbit dan CRL</h2>
+        <h2>Sertifikat penerbit dan daftar sertifikat yang dicabut</h2>
         <dl class="fields" th:if="${s.crlError() == null}">
-            <dt>CA penerbit</dt>
+            <dt>Sertifikat penerbit</dt>
             <dd class="small" th:text="${s.caSubject()}">CN=</dd>
-            <dt>CA berlaku sampai</dt>
+            <dt>Berlaku sampai</dt>
             <dd th:text="${@fmt.date(s.caExpiresAt())}">tanggal</dd>
-            <dt>CRL diperbarui</dt>
+            <dt>Daftar diperbarui</dt>
             <dd th:text="${@fmt.dateTime(s.crlThisUpdate())}">waktu</dd>
-            <dt>CRL berikutnya</dt>
+            <dt>Pembaruan berikutnya</dt>
             <dd th:text="${s.crlNextUpdate() != null} ? ${@fmt.dateTime(s.crlNextUpdate())} : '-'">waktu</dd>
             <dt>Sertifikat dicabut</dt>
             <dd th:text="${s.crlEntries()}">0</dd>
@@ -47,6 +49,9 @@
             </tbody>
         </table>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: system}"></aside>
+    </div>
 </div>
 </body>
 </html>

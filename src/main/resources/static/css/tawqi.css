@@ -222,3 +222,21 @@ form label.choice:has(input:focus-visible) { outline: 2px solid var(--accent); o
 .choice-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .74rem; color: var(--muted);
     letter-spacing: .01em; margin-top: .15rem; overflow-wrap: anywhere; }
 .choices { padding-bottom: .9rem; }
+/* Admin pages: the page body on the left, a guide for admins new to e-signature on the right. */
+.with-guide { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.with-guide > .guide { order: -1; }
+@media (min-width: 64rem) {
+    .with-guide { grid-template-columns: minmax(0, 1fr) 19rem; }
+    .with-guide > .guide { order: 0; position: sticky; top: 1rem; }
+}
+.guide { background: #f8fafd; border: 1px solid var(--line); border-left: 4px solid var(--accent);
+    border-radius: var(--radius); padding: .9rem 1rem; font-size: .9rem; line-height: 1.5; }
+.guide h2 { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; color: var(--accent); margin: 0 0 .5rem; }
+.guide h3 { font-size: .92rem; margin: .9rem 0 .25rem; }
+.guide h3:first-of-type { margin-top: 0; }
+.guide p, .guide ul, .guide ol { margin: 0 0 .5rem; }
+.guide ul, .guide ol { padding-left: 1.1rem; }
+.guide li { margin-bottom: .2rem; }
+.lead { color: var(--muted); margin: -.25rem 0 1rem; max-width: 52rem; }
+.form-grid > div > .text-input { margin-bottom: .2rem; }
+.form-grid > div > .hint { margin-bottom: .8rem; }

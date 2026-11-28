@@ -7,9 +7,9 @@
 <body>
 <div layout:fragment="content">
     <h1>Audit log</h1>
-    <p class="muted">Setiap pendaftaran, aktivasi, tanda tangan, penolakan, pencabutan, dan perubahan oleh admin.
-        Catatan tidak dapat diubah atau dihapus. Aksi admin atas akunnya sendiri tercatat sebagai
-        <span class="code">SELF_ACTION</span>.</p>
+    <p class="lead">Catatan setiap kejadian di layanan tanda tangan elektronik.</p>
+    <div class="with-guide">
+    <div>
     <form class="card filter-row" method="get" th:action="@{/admin/audit}">
         <div><label for="dari">Dari tanggal</label>
             <input id="dari" name="dari" type="date" class="text-input" th:value="${from}"></div>
@@ -49,6 +49,9 @@
             <a th:if="${result.page() + 1 < result.totalPages()}" th:href="@{/admin/audit(dari=${from},sampai=${to},aktor=${actor},aksi=${action},halaman=${result.page() + 1})}">Berikutnya</a>
         </p>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: audit}"></aside>
+    </div>
 </div>
 </body>
 </html>

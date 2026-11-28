@@ -10,8 +10,9 @@
         <h1>Aplikasi</h1>
         <a class="button" th:href="@{/admin/aplikasi/baru}">Daftarkan aplikasi</a>
     </div>
-    <p class="muted">Setiap aplikasi memanggil Tawqi dengan satu API key, terbatas pada jenis dokumen dan penanda
-        tangan yang dipilih di sini.</p>
+    <p class="lead">Sistem lain yang mengirim dokumen untuk ditandatangani, misalnya sistem persuratan.</p>
+    <div class="with-guide">
+    <div>
     <section class="card table-scroll">
         <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
         <table class="table" th:unless="${clients.isEmpty()}">
@@ -28,6 +29,9 @@
             </tbody>
         </table>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: applications}"></aside>
+    </div>
 </div>
 </body>
 </html>

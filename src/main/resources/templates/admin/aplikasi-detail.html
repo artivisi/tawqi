@@ -8,10 +8,12 @@
 <div layout:fragment="content" th:with="c=${detail.client()}">
     <h1><span class="code" th:text="${c.name()}">nama</span>
         <span th:if="${c.revoked()}" class="badge badge-ended">Dicabut</span></h1>
+    <div class="with-guide">
+    <div>
 
     <section class="card">
         <dl class="fields">
-            <dt>Awalan API key</dt>
+            <dt>Awalan API key (kunci akses)</dt>
             <dd class="code" th:text="${c.keyPrefix()} + '…'">tq_</dd>
             <dt>Didaftarkan</dt>
             <dd th:text="${@fmt.dateTime(c.createdAt())}">waktu</dd>
@@ -53,8 +55,8 @@
 
     <form class="card" method="post" th:unless="${c.revoked()}" th:action="@{/admin/aplikasi/{id}/kredensial(id=${c.id()})}">
         <h2>Ganti API key</h2>
-        <p class="muted">Menerbitkan API key dan webhook secret baru. API key lama langsung tidak berlaku; aplikasi
-            gagal memanggil Tawqi sampai kredensial baru dipasang.</p>
+        <p class="muted">Menerbitkan API key dan webhook secret baru. Yang lama langsung tidak berlaku; aplikasi gagal
+            mengirim dokumen sampai pengelolanya memasang yang baru.</p>
         <button type="submit" class="button button-plain">Terbitkan API key baru</button>
     </form>
 
@@ -68,6 +70,9 @@
         <h2>Audit log</h2>
         <div th:replace="~{admin/fragments :: auditTable(${detail.audit()})}"></div>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: applicationDetail}"></aside>
+    </div>
 </div>
 </body>
 </html>

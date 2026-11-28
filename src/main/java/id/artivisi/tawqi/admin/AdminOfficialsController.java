@@ -157,7 +157,7 @@ public class AdminOfficialsController {
                             @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
                             RedirectAttributes redirect) {
         return Actor.change(redirect, "/admin/penanda-tangan/" + id,
-                "Penanda tangan dihentikan. Sertifikatnya dicabut dan tercantum di CRL.",
+                "Penanda tangan dihentikan dan sertifikatnya dicabut.",
                 () -> adminService.endSigner(id, reason, Actor.email(user), Actor.ip(request)));
     }
 
@@ -190,7 +190,7 @@ public class AdminOfficialsController {
                     trim(form.displayName()), form.unitName(), form.skNumber(), form.skDate(),
                     form.accountablePosition(), Actor.set(form.documentTypes()), Actor.set(form.apiClients())),
                     Actor.email(user), Actor.ip(request));
-            redirect.addFlashAttribute(Actor.DONE, "Key institusi dibuat dan sertifikatnya diterbitkan.");
+            redirect.addFlashAttribute(Actor.DONE, "Tanda tangan otomatis dibuat dan sertifikatnya diterbitkan.");
             return "redirect:/admin/penanda-tangan/" + signer.getId();
         } catch (InvalidRequestException | ConflictException | IllegalArgumentException e) {
             return institutionalForm(model, form, e.getMessage());

@@ -2,50 +2,67 @@
 <html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layout/admin}">
 <head>
-    <title>Buat key institusi</title>
+    <title>Buat tanda tangan otomatis</title>
 </head>
 <body>
 <div layout:fragment="content">
-    <h1>Buat key institusi</h1>
-    <p class="muted">Tawqi membuat key di OpenBao dan langsung menerbitkan sertifikat atas nama unit dan institusi.</p>
-    <form class="card form-grid" method="post" th:action="@{/admin/key-institusi}">
-        <label for="displayName">Nama key</label>
-        <div>
-            <input id="displayName" name="displayName" class="text-input" th:value="${form.displayName()}" required>
-            <p class="hint">Tercantum di sertifikat, misalnya "Layanan Akademik Mandiri".</p>
-        </div>
-        <label for="unitName">Unit penanggung jawab</label>
-        <input id="unitName" name="unitName" class="text-input" th:value="${form.unitName()}" required>
-        <label for="accountablePosition">Jabatan penanggung jawab</label>
-        <input id="accountablePosition" name="accountablePosition" class="text-input"
-               th:value="${form.accountablePosition()}" required>
-        <label for="skNumber">Nomor SK penetapan</label>
-        <input id="skNumber" name="skNumber" class="text-input" th:value="${form.skNumber()}" required>
-        <label for="skDate">Tanggal SK</label>
-        <input id="skDate" name="skDate" type="date" class="text-input" th:value="${form.skDate()}" required>
-        <label for="username">Kode key</label>
-        <div>
-            <input id="username" name="username" class="text-input code" th:value="${form.username()}"
-                   pattern="[a-z0-9][a-z0-9.\-]*" required>
-            <p class="hint">Dipakai aplikasi sebagai <span class="code">institutionalKey</span>. Tidak dapat diubah.</p>
-        </div>
-        <div class="form-full" th:insert="~{admin/fragments :: documentTypeChoice(${documentTypes}, ${form.documentTypes()})}"></div>
-        <fieldset class="choices form-full">
-            <legend>Aplikasi yang boleh memakai key ini</legend>
-            <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
-            <div class="choice-grid">
-            <label class="choice" th:each="c : ${clients}">
-                <input type="checkbox" name="apiClients" th:value="${c.name()}"
-                       th:checked="${form.apiClients().contains(c.name())}">
-                <span class="choice-text"><span class="choice-name" th:text="${c.name()}">aplikasi</span></span>
-            </label>
+    <h1>Buat tanda tangan otomatis</h1>
+    <p class="lead">Tanda tangan atas nama unit kerja yang dibubuhkan aplikasi tanpa persetujuan pejabat satu per
+        satu. Sertifikatnya terbit saat disimpan.</p>
+    <div class="with-guide">
+        <form class="card form-grid" method="post" th:action="@{/admin/key-institusi}">
+            <label for="displayName">Nama layanan</label>
+            <div>
+                <input id="displayName" name="displayName" class="text-input" th:value="${form.displayName()}" required>
+                <p class="hint">Tercantum di sertifikat dan di dokumen, misalnya "Layanan Akademik Mandiri".</p>
             </div>
-        </fieldset>
-        <div class="form-full">
-            <button type="submit" class="button">Buat dan terbitkan sertifikat</button>
-            <a class="button button-plain" th:href="@{/admin/key-institusi}">Batal</a>
-        </div>
-    </form>
+            <label for="unitName">Unit penanggung jawab</label>
+            <div>
+                <input id="unitName" name="unitName" class="text-input" th:value="${form.unitName()}" required>
+                <p class="hint">Unit yang menerbitkan dokumen, misalnya "Bagian Administrasi Akademik dan
+                    Kemahasiswaan". Tercantum di sertifikat.</p>
+            </div>
+            <label for="accountablePosition">Jabatan penanggung jawab</label>
+            <div>
+                <input id="accountablePosition" name="accountablePosition" class="text-input"
+                       th:value="${form.accountablePosition()}" required>
+                <p class="hint">Pejabat yang bertanggung jawab atas dokumen yang terbit, misalnya "Kepala Bagian
+                    Administrasi Akademik dan Kemahasiswaan".</p>
+            </div>
+            <label for="skNumber">Nomor SK penetapan</label>
+            <div>
+                <input id="skNumber" name="skNumber" class="text-input" th:value="${form.skNumber()}" required>
+                <p class="hint">SK pimpinan yang mengizinkan penandatanganan otomatis untuk jenis dokumen di bawah.</p>
+            </div>
+            <label for="skDate">Tanggal SK</label>
+            <input id="skDate" name="skDate" type="date" class="text-input" th:value="${form.skDate()}" required>
+            <label for="username">Kode</label>
+            <div>
+                <input id="username" name="username" class="text-input code" th:value="${form.username()}"
+                       pattern="[a-z0-9][a-z0-9.\-]*" required>
+                <p class="hint">Disampaikan ke pengelola aplikasi; aplikasi menyebut kode ini setiap kali meminta tanda
+                    tangan (<span class="code">institutionalKey</span>). Huruf kecil, angka, titik, dan tanda hubung,
+                    misalnya <span class="code">layanan-akademik</span>. Tidak dapat diubah.</p>
+            </div>
+            <div class="form-full" th:insert="~{admin/fragments :: documentTypeChoice(${documentTypes}, ${form.documentTypes()})}"></div>
+            <fieldset class="choices form-full">
+                <legend>Aplikasi yang boleh memakai tanda tangan ini</legend>
+                <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi. Daftarkan di halaman Aplikasi.</p>
+                <div class="choice-grid">
+                <label class="choice" th:each="c : ${clients}">
+                    <input type="checkbox" name="apiClients" th:value="${c.name()}"
+                           th:checked="${form.apiClients().contains(c.name())}">
+                    <span class="choice-text"><span class="choice-name" th:text="${c.name()}">aplikasi</span></span>
+                </label>
+                </div>
+            </fieldset>
+            <div class="form-full">
+                <button type="submit" class="button">Buat dan terbitkan sertifikat</button>
+                <a class="button button-plain" th:href="@{/admin/key-institusi}">Batal</a>
+            </div>
+        </form>
+        <aside class="guide" th:insert="~{admin/guides :: automatic}"></aside>
+    </div>
 </div>
 </body>
 </html>

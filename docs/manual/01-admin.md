@@ -37,7 +37,7 @@ Buka Pejabat, lalu Daftarkan jabatan. Satu pendaftaran untuk satu jabatan. Pejab
 
 Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). Kode jabatan tidak dapat diubah setelah disimpan.
 
-Tawqi mengirim email undangan aktivasi ke pejabat. Jabatan berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu OpenBao membuat _key_ penandatanganan dan menerbitkan sertifikat atas nama pejabat, jabatan, dan institusi.
+Tawqi mengirim email undangan aktivasi ke pejabat. Jabatan berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu kunci tanda tangan pejabat dibuat dan sertifikat atas nama pejabat, jabatan, dan institusi terbit.
 
 ### 1.2 Memeriksa identitas secara langsung
 
@@ -66,9 +66,9 @@ Buka jabatan dari halaman akun pejabat, ubah pilihan jenis dokumen, lalu Simpan 
 
 Jalankan saat masa jabatan berakhir, pejabat pindah jabatan, atau ada dugaan akun disalahgunakan.
 
-1. Buka jabatan (dari akun pejabat) atau _key_ institusi.
+1. Buka jabatan (dari akun pejabat) atau tanda tangan otomatis.
 2. Isi alasan, lalu Hentikan dan cabut sertifikat.
-3. Tawqi mencabut sertifikat di OpenBao dan mencantumkannya di daftar sertifikat yang dicabut (CRL).
+3. Sertifikat dicabut dan masuk daftar sertifikat yang dicabut (CRL), sehingga pemeriksa dokumen dapat melihatnya.
 
 ![Menghentikan jabatan](screenshots/admin/hentikan-jabatan.png)
 
@@ -78,18 +78,18 @@ Pejabat pengganti didaftarkan sebagai jabatan baru dengan kode baru (bagian 1). 
 
 Dugaan penyalahgunaan: setelah menghentikan, laporkan ke pimpinan beserta daftar dokumen yang ditandatangani sejak waktu dugaan, dari _audit log_.
 
-## 3. _Key_ institusi dan aplikasi
+## 3. Tanda tangan otomatis dan aplikasi
 
-Aplikasi seperti anjungan layanan mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut memakai _key_ institusi, misalnya "STMIK Tazkia — Layanan Akademik Mandiri", bukan _key_ pejabat.
+Aplikasi seperti anjungan layanan mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut memakai tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
 
-### 3.1 Membuat _key_ institusi
+### 3.1 Membuat tanda tangan otomatis
 
 Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis, format isinya, dan syarat penerbitannya.
 
-1. Buka Key institusi, lalu Buat key institusi.
-2. Isi nama _key_, unit dan jabatan penanggung jawab, nomor dan tanggal SK, serta kode _key_ yang dipakai aplikasi (`institutionalKey`).
+1. Buka Tanda tangan otomatis, lalu Buat tanda tangan otomatis.
+2. Isi nama layanan, unit dan jabatan penanggung jawab, nomor dan tanggal SK, serta kode yang dipakai aplikasi (`institutionalKey`).
 3. Pilih jenis dokumen sesuai SK dan aplikasi yang boleh memakainya. Permintaan dengan jenis dokumen lain ditolak.
-4. Tawqi membuat _key_ di OpenBao dan langsung menerbitkan sertifikat atas nama unit dan institusi.
+4. Sertifikat atas nama unit dan institusi langsung terbit.
 
 ### 3.2 Mendaftarkan aplikasi
 
@@ -145,4 +145,4 @@ Tawqi mencoba ulang pengiriman email dan _webhook_ secara otomatis. Yang sudah h
 
 ## 8. Status sistem
 
-Halaman Sistem menampilkan status OpenBao, masa berlaku CA penerbit, waktu pembaruan CRL, dan daftar semua sertifikat penanda tangan. OpenBao yang tidak siap (_sealed_) menggagalkan aktivasi dan penandatanganan; buka _seal_ menurut `docs/deployment.md`.
+Halaman Sistem menampilkan status penyimpanan kunci tanda tangan, masa berlaku sertifikat penerbit, waktu pembaruan daftar sertifikat yang dicabut (CRL), dan daftar semua sertifikat penanda tangan. Penyimpanan kunci terkunci setiap kali server dinyalakan ulang; selama terkunci, aktivasi dan penandatanganan gagal. Pengelola server membukanya menurut `docs/deployment.md` (OpenBao _unseal_).

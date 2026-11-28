@@ -10,8 +10,10 @@
         <h1>Pejabat dan admin</h1>
         <a class="button" th:href="@{/admin/pejabat/baru}">Daftarkan jabatan</a>
     </div>
-    <p class="muted">Satu akun untuk satu orang, satu baris jabatan untuk setiap SK pengangkatan. Admin tanpa jabatan
-        juga tercantum di sini.</p>
+    <p class="lead">Pejabat penanda tangan dan admin layanan tanda tangan elektronik. Admin tanpa jabatan juga
+        tercantum di sini.</p>
+    <div class="with-guide">
+    <div>
 
     <section class="card table-scroll">
         <p class="muted" th:if="${accounts.isEmpty()}">Belum ada akun.</p>
@@ -50,6 +52,9 @@
         <input id="admin-email" name="email" type="email" class="text-input" required>
         <button type="submit" class="button">Jadikan admin</button>
     </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: officials}"></aside>
+    </div>
 </div>
 </body>
 </html>

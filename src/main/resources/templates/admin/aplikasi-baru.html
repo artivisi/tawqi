@@ -7,6 +7,8 @@
 <body>
 <div layout:fragment="content">
     <h1>Daftarkan aplikasi</h1>
+    <div class="with-guide">
+    <div>
     <form class="card form-grid" method="post" th:action="@{/admin/aplikasi}">
         <label for="name">Nama aplikasi</label>
         <div>
@@ -33,10 +35,13 @@
         <p class="muted form-full">Penanda tangan dipilih setelah aplikasi dibuat, di halaman aplikasi, atau saat
             mendaftarkan jabatan.</p>
         <div class="form-full">
-            <button type="submit" class="button">Daftarkan dan terbitkan API key</button>
+            <button type="submit" class="button">Daftarkan dan terbitkan kunci akses</button>
             <a class="button button-plain" th:href="@{/admin/aplikasi}">Batal</a>
         </div>
     </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: applications}"></aside>
+    </div>
 </div>
 </body>
 </html>

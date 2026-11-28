@@ -8,6 +8,8 @@
 <div layout:fragment="content">
     <h1><span class="code" th:text="${doc.documentCode()}">KODE</span>
         <span th:replace="~{admin/fragments :: documentStatus(${doc.status()})}"></span></h1>
+    <div class="with-guide">
+    <div>
 
     <section class="card">
         <h2 th:text="${doc.title()}">Judul</h2>
@@ -67,14 +69,14 @@
         <h2>Cabut dokumen</h2>
         <p class="muted">Untuk dokumen yang diterbitkan ulang atau dibatalkan. Sertifikat penanda tangan tidak
             berubah. Halaman verifikasi menampilkan status dicabut beserta tanggal dan alasannya, dan aplikasi
-            pengirim menerima webhook.</p>
+            pengirim diberi tahu.</p>
         <label for="reason">Alasan</label>
         <textarea id="reason" name="reason" rows="2" required></textarea>
         <button type="submit" class="button button-secondary">Cabut dokumen</button>
     </form>
 
     <section class="card table-scroll" th:unless="${doc.webhooks().isEmpty()}">
-        <h2>Webhook</h2>
+        <h2>Pemberitahuan ke aplikasi</h2>
         <table class="table">
             <thead><tr><th>Event</th><th>Status</th><th>Percobaan</th><th>Galat terakhir</th></tr></thead>
             <tbody>
@@ -107,6 +109,9 @@
         <h2>Audit log</h2>
         <div th:replace="~{admin/fragments :: auditTable(${doc.audit()})}"></div>
     </section>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: documentDetail}"></aside>
+    </div>
 </div>
 </body>
 </html>

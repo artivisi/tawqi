@@ -165,6 +165,9 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     void applicationKeyIsShownOnceAndReplaced() {
         String code = "UJI_" + id.toUpperCase().replaceAll("[^A-Z0-9]", "X");
         loginAsAdmin();
+        page.navigate(signUrl("/admin/key-institusi/baru"));
+        assertThat(page.locator("aside.guide")).containsText("Apa itu tanda tangan otomatis?");
+        manualScreenshot("admin/tanda-tangan-otomatis-baru");
         page.navigate(signUrl("/admin/jenis-dokumen"));
         page.fill("#code", code);
         page.fill("#name", "Surat Uji " + id);
