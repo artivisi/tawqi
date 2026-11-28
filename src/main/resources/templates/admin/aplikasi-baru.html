@@ -22,10 +22,13 @@
         <fieldset class="choices form-full">
             <legend>Jenis dokumen yang boleh dikirim</legend>
             <p class="muted" th:if="${documentTypes.isEmpty()}">Belum ada jenis dokumen.</p>
-            <label class="check" th:each="t : ${documentTypes}">
+            <div class="choice-grid">
+            <label class="choice" th:each="t : ${documentTypes}">
                 <input type="checkbox" name="documentTypes" th:value="${t.code()}" th:checked="${selectedTypes.contains(t.code())}">
-                <span><span th:text="${t.name()}">Nama</span> <span class="code muted" th:text="${t.code()}">KODE</span></span>
+                <span class="choice-text"><span class="choice-name" th:text="${t.name()}">Nama</span>
+                    <span class="choice-code" th:text="${t.code()}">KODE</span></span>
             </label>
+            </div>
         </fieldset>
         <p class="muted form-full">Penanda tangan dipilih setelah aplikasi dibuat, di halaman aplikasi, atau saat
             mendaftarkan jabatan.</p>

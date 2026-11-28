@@ -51,11 +51,13 @@
         <fieldset class="choices form-full">
             <legend>Aplikasi yang boleh mengirim dokumen untuk jabatan ini</legend>
             <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
-            <label class="check" th:each="c : ${clients}">
+            <div class="choice-grid">
+            <label class="choice" th:each="c : ${clients}">
                 <input type="checkbox" name="apiClients" th:value="${c.name()}"
                        th:checked="${form.apiClients().contains(c.name())}">
-                <span class="code" th:text="${c.name()}">aplikasi</span>
+                <span class="choice-text"><span class="choice-name" th:text="${c.name()}">aplikasi</span></span>
             </label>
+            </div>
         </fieldset>
 
         <div class="form-full">

@@ -26,19 +26,25 @@
         <h2>Akses</h2>
         <fieldset class="choices">
             <legend>Jenis dokumen yang boleh dikirim</legend>
-            <label class="check" th:each="t : ${documentTypes}">
+            <div class="choice-grid">
+            <label class="choice" th:each="t : ${documentTypes}">
                 <input type="checkbox" name="documentTypes" th:value="${t.code()}" th:checked="${c.documentTypes().contains(t.code())}">
-                <span><span th:text="${t.name()}">Nama</span> <span class="code muted" th:text="${t.code()}">KODE</span></span>
+                <span class="choice-text"><span class="choice-name" th:text="${t.name()}">Nama</span>
+                    <span class="choice-code" th:text="${t.code()}">KODE</span></span>
             </label>
+            </div>
         </fieldset>
         <fieldset class="choices">
             <legend>Penanda tangan yang boleh dituju</legend>
             <p class="muted" th:if="${signers.isEmpty()}">Belum ada penanda tangan.</p>
-            <label class="check" th:each="s : ${signers}">
+            <div class="choice-grid">
+            <label class="choice" th:each="s : ${signers}">
                 <input type="checkbox" name="signers" th:value="${s.id()}" th:checked="${c.signerIds().contains(s.id())}">
-                <span><span th:text="${s.displayName()}">Nama</span>, <span th:text="${s.roleLabel()}">jabatan</span>
-                    <span class="code muted" th:text="${s.username()}">kode</span></span>
+                <span class="choice-text"><span class="choice-name" th:text="${s.roleLabel()}">Jabatan</span>
+                    <span class="choice-detail" th:text="${s.displayName()}">Nama</span>
+                    <span class="choice-code" th:text="${s.username()}">kode</span></span>
             </label>
+            </div>
         </fieldset>
         <label for="portalReturnUrl">Tautan kembali ke aplikasi</label>
         <input id="portalReturnUrl" name="portalReturnUrl" type="url" class="text-input" th:value="${c.portalReturnUrl()}">

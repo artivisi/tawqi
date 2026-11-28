@@ -6,5 +6,5 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface DocumentTypeRepository extends JpaRepository<DocumentType, String> {
 
-    List<DocumentType> findAllByOrderByCodeAsc();
+    List<DocumentType> findAllByOrderByNameAsc();
 }

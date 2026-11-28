@@ -224,7 +224,7 @@ public class AdminQueryService {
     }
 
     public List<DocumentTypeRow> documentTypes() {
-        return documentTypeRepository.findAllByOrderByCodeAsc().stream()
+        return documentTypeRepository.findAllByOrderByNameAsc().stream()
                 .map(t -> new DocumentTypeRow(t.getCode(), t.getName())).toList();
     }
 

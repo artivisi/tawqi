@@ -39,10 +39,13 @@
 <fieldset th:fragment="documentTypeChoice(types, selected)" class="choices">
     <legend>Jenis dokumen yang boleh ditandatangani</legend>
     <p class="muted" th:if="${types.isEmpty()}">Belum ada jenis dokumen. Tambahkan di halaman Jenis dokumen.</p>
-    <label class="check" th:each="t : ${types}">
+    <div class="choice-grid">
+    <label class="choice" th:each="t : ${types}">
         <input type="checkbox" name="documentTypes" th:value="${t.code()}" th:checked="${selected.contains(t.code())}">
-        <span><span th:text="${t.name()}">Nama</span> <span class="code muted" th:text="${t.code()}">KODE</span></span>
+        <span class="choice-text"><span class="choice-name" th:text="${t.name()}">Nama</span>
+            <span class="choice-code" th:text="${t.code()}">KODE</span></span>
     </label>
+    </div>
 </fieldset>
 </body>
 </html>
