@@ -2,17 +2,37 @@
 <html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
       layout:decorate="~{layout/admin}">
 <head>
-    <title>Sistem</title>
+    <title>Status sistem</title>
 </head>
 <body>
 <div layout:fragment="content" th:with="s=${system}">
-    <h1>Sistem</h1>
+    <h1>Status sistem</h1>
     <div class="with-guide">
     <div>
     <section class="status" th:classappend="${s.openBaoUp()} ? 'status-valid' : 'status-invalid'"
              th:attr="data-openbao=${s.openBaoUp()} ? 'up' : 'down'">
         <p class="status-label" th:text="${s.openBaoUp()} ? 'Penyimpanan kunci tanda tangan siap' : 'Penyimpanan kunci tanda tangan terkunci atau tidak terjangkau'">Penyimpanan kunci</p>
-        <p class="code small" th:text="${s.openBaoDetails()}">detail</p>
+        <p class="small muted">Rincian teknis: <span class="code" th:text="${s.openBaoDetails()}">detail</span></p>
+    </section>
+
+    <section class="card table-scroll" data-section="clients">
+        <h2>Aplikasi terhubung</h2>
+        <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
+        <table class="table" th:unless="${clients.isEmpty()}">
+            <thead><tr><th>Aplikasi</th><th>Dokumen terakhir diterima</th><th>Pemberitahuan terakhir berhasil</th>
+                <th>Gagal</th><th>Dalam antrean</th></tr></thead>
+            <tbody>
+            <tr th:each="c : ${clients}" th:attr="data-client=${c.name()}">
+                <td><a class="code" th:href="@{/admin/aplikasi/{id}(id=${c.id()})}" th:text="${c.name()}">nama</a>
+                    <span th:if="${c.revoked()}" class="badge badge-ended">Dicabut</span></td>
+                <td class="nowrap" th:text="${c.lastDocumentAt() != null} ? ${@fmt.dateTime(c.lastDocumentAt())} : 'Belum pernah'">-</td>
+                <td class="nowrap" th:text="${c.lastDeliveredAt() != null} ? ${@fmt.dateTime(c.lastDeliveredAt())} : 'Belum pernah'">-</td>
+                <td><a th:if="${c.failedDeliveries() > 0}" class="badge badge-ended" th:href="@{/admin/pengiriman}"
+                       th:text="${c.failedDeliveries()}">0</a><span th:if="${c.failedDeliveries() == 0}">0</span></td>
+                <td th:text="${c.pendingDeliveries()}">0</td>
+            </tr>
+            </tbody>
+        </table>
     </section>
 
     <section class="card">

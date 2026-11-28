@@ -32,9 +32,22 @@ No product names: the text describes what the service does.
         <li>Pejabat masuk dengan Google, memasang aplikasi <em>authenticator</em> di ponselnya, dan menyetujui
             pernyataan tanda tangan elektronik. Sertifikat jabatan terbit saat itu.</li>
     </ol>
-    <h3>Admin</h3>
-    <p>Admin mengelola halaman ini. Admin tidak dapat menandatangani atas nama pejabat lain. Peran admin dapat
-        diberikan kepada orang yang tidak memegang jabatan, misalnya staf SDM atau TI.</p>
+</th:block>
+
+<th:block th:fragment="admins">
+    <h2>Panduan</h2>
+    <h3>Apa yang dapat dilakukan admin?</h3>
+    <p>Mendaftarkan dan menghentikan pejabat, mencatat pemeriksaan identitas, mendaftarkan aplikasi, dan mencabut
+        dokumen. Admin tidak dapat menandatangani atas nama pejabat lain.</p>
+    <h3>Siapa yang dijadikan admin?</h3>
+    <p>Staf yang ditunjuk institusi, misalnya dari bagian SDM atau unit TI. Tidak harus memegang jabatan. Admin
+        masuk dengan akun Google institusi.</p>
+    <h3>Berapa banyak?</h3>
+    <p>Sebaiknya dua orang atau lebih, supaya pemeriksaan identitas seorang admin yang juga pejabat dapat dilakukan admin lain.
+        Admin terakhir tidak dapat dicabut.</p>
+    <h3>Admin yang juga pejabat</h3>
+    <p>Bertindak dalam satu peran pada satu waktu dan berpindah dengan pilihan "Bertindak sebagai" di kepala
+        halaman.</p>
 </th:block>
 
 <th:block th:fragment="position">
@@ -227,6 +240,9 @@ No product names: the text describes what the service does.
         dipegang pengelola server.</p>
     <h3>Sertifikat penerbit</h3>
     <p>Sertifikat institusi yang menerbitkan semua sertifikat pejabat. Perpanjang sebelum masa berlakunya habis.</p>
+    <h3>Aplikasi terhubung</h3>
+    <p>Aplikasi yang sehat mengirim dokumen secara rutin dan menerima pemberitahuan tanpa gagal. Pemberitahuan
+        yang gagal berarti server aplikasi tidak dapat dihubungi; periksa halaman Pengiriman.</p>
     <h3>Daftar sertifikat yang dicabut</h3>
     <p>Daftar publik sertifikat pejabat yang dihentikan (<em>CRL</em>). Pemeriksa dokumen memakainya untuk
         mengetahui apakah tanda tangan masih berlaku.</p>

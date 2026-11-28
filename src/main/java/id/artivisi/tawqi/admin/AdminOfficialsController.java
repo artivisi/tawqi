@@ -1,6 +1,7 @@
 package id.artivisi.tawqi.admin;
 
 import id.artivisi.tawqi.config.TawqiProperties;
+import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.AdminQueryService;
 import id.artivisi.tawqi.service.AdminService;
@@ -124,12 +125,26 @@ public class AdminOfficialsController {
                 () -> adminService.revokeAdmin(id, Actor.email(user), Actor.ip(request)));
     }
 
+    @GetMapping("/admin/admin")
+    public String admins(Model model) {
+        model.addAttribute("admins", queries.admins());
+        model.addAttribute("allowedDomains", properties.portal().allowedEmailDomains());
+        return "admin/admin";
+    }
+
+    @PostMapping("/admin/admin/{id}/cabut")
+    public String revokeAdminFromList(@PathVariable UUID id, @AuthenticationPrincipal PortalUser user,
+                                      HttpServletRequest request, RedirectAttributes redirect) {
+        return Actor.change(redirect, "/admin/admin", "Peran admin dicabut.",
+                () -> adminService.revokeAdmin(id, Actor.email(user), Actor.ip(request)));
+    }
+
     /** Grants the admin role by email; creates the account when the person holds no position. */
     @PostMapping("/admin/admin")
     public String grantAdmin(@RequestParam(name = "email", required = false) String email,
                              @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
                              RedirectAttributes redirect) {
-        return Actor.change(redirect, "/admin/pejabat", "Peran admin diberikan kepada " + email + ".",
+        return Actor.change(redirect, "/admin/admin", "Peran admin diberikan kepada " + email + ".",
                 () -> adminService.grantAdmin(email, Actor.email(user), Actor.ip(request)));
     }
 
@@ -137,7 +152,10 @@ public class AdminOfficialsController {
 
     @GetMapping("/admin/penanda-tangan/{id}")
     public String signer(@PathVariable UUID id, Model model) {
-        model.addAttribute("detail", queries.signer(id));
+        var detail = queries.signer(id);
+        model.addAttribute("detail", detail);
+        model.addAttribute("navItem", detail.signer().type() == SignerType.PERSONAL
+                ? "pejabat" : "key-institusi");
         model.addAttribute("documentTypes", queries.documentTypes());
         return "admin/penanda-tangan";
     }

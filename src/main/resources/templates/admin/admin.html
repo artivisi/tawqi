@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Admin</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Admin</h1>
+    <p class="lead">Orang yang mengelola halaman admin ini.</p>
+    <div class="with-guide">
+    <div>
+    <section class="card table-scroll">
+        <table class="table">
+            <thead><tr><th>Email</th><th>Admin sejak</th><th>Diberikan oleh</th><th>Masuk terakhir</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="a : ${admins}" th:attr="data-admin=${a.email()}">
+                <td><a th:href="@{/admin/pejabat/{id}(id=${a.id()})}" th:text="${a.email()}">email</a>
+                    <span class="badge badge-active" th:if="${a.holdsPosition()}">Juga pejabat</span></td>
+                <td class="nowrap" th:text="${@fmt.dateTime(a.grantedAt())}">waktu</td>
+                <td th:text="${a.grantedBy()}">oleh</td>
+                <td class="nowrap" th:text="${a.lastLoginAt() != null} ? ${@fmt.dateTime(a.lastLoginAt())} : '-'">-</td>
+                <td><form method="post" th:action="@{/admin/admin/{id}/cabut(id=${a.id()})}">
+                    <button type="submit" class="button button-plain">Cabut</button></form></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+    <form class="card" method="post" th:action="@{/admin/admin}">
+        <h2>Tambah admin</h2>
+        <label for="admin-email">Email Google institusi</label>
+        <input id="admin-email" name="email" type="email" class="text-input" required>
+        <p class="hint">Domain yang diizinkan: <span class="code" th:text="${#strings.listJoin(allowedDomains, ', ')}">domain</span>.</p>
+        <button type="submit" class="button">Jadikan admin</button>
+    </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: admins}"></aside>
+    </div>
+</div>
+</body>
+</html>

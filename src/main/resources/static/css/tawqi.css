@@ -240,3 +240,16 @@ form label.choice:has(input:focus-visible) { outline: 2px solid var(--accent); o
 .lead { color: var(--muted); margin: -.25rem 0 1rem; max-width: 52rem; }
 .form-grid > div > .text-input { margin-bottom: .2rem; }
 .form-grid > div > .hint { margin-bottom: .8rem; }
+/* Admin menu: groups on the first row, the active group's pages on the second. */
+.admin-nav { background: var(--paper); border-bottom: 1px solid var(--line); }
+.admin-nav .wrap { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; }
+.nav-groups a { display: inline-block; padding: .7rem 0 .55rem; color: var(--muted); font-weight: 700;
+    text-decoration: none; border-bottom: 3px solid transparent; }
+.nav-groups a:hover { color: var(--accent); }
+.nav-groups a.active { color: var(--accent); border-bottom-color: var(--accent); }
+.nav-items { background: #eef2f8; border-top: 1px solid var(--line); }
+.nav-items a { display: inline-block; padding: .45rem .75rem; margin: .3rem 0; border-radius: 6px; color: var(--ink);
+    font-size: .92rem; text-decoration: none; }
+.nav-items .wrap { gap: .25rem .4rem; }
+.nav-items a:hover { background: #dfe7f3; }
+.nav-items a.active { background: var(--accent); color: #fff; font-weight: 600; }

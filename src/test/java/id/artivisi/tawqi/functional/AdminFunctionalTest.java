@@ -310,6 +310,32 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         assertThat(response.getStatusCode().value()).isEqualTo(403);
     }
 
+    /** Admins are listed and granted on their own page under Sistem & integrasi, apart from the officials. */
+    @Test
+    void adminPageGrantsAndRevokes() {
+        String other = "staf.sdm." + id + "@test.local";
+        loginAsAdmin();
+        page.navigate(signUrl("/admin/admin"));
+        assertThat(page.locator(".admin-nav")).hasAttribute("data-nav-group", "SISTEM");
+        page.fill("#admin-email", other);
+        page.click("form[action$='/admin/admin'] button[type=submit]");
+
+        assertThat(page.locator("[data-admin='" + other + "']")).isVisible();
+        manualScreenshot("admin/admin");
+        page.navigate(signUrl("/admin/pejabat"));
+        assertThat(page.locator("[data-account='" + other + "']")).hasCount(0);
+
+        page.navigate(signUrl("/admin/admin"));
+        page.click("[data-admin='" + other + "'] button");
+        assertThat(page.locator("[data-flash=done]")).containsText("Peran admin dicabut");
+        assertThat(page.locator("[data-admin='" + other + "']")).hasCount(0);
+        assertThat(accountRepository.findByEmail(other).orElseThrow().isAdmin()).isFalse();
+
+        page.navigate(signUrl("/admin/sistem"));
+        assertThat(page.locator("[data-section=clients]")).isVisible();
+        manualScreenshot("admin/status-sistem");
+    }
+
     /** The admin role is checked on every request: removing it takes effect in an open session. */
     @Test
     void removedAdminLosesAccessAtOnce() {

@@ -146,9 +146,13 @@ public class AdminQueryService {
         }
     }
 
+    /** Accounts holding at least one position, current or ended. Admin-only accounts are on {@link #admins()}. */
     public List<AccountRow> accounts() {
         List<AccountRow> rows = new ArrayList<>();
         for (PortalAccount a : accountRepository.findAllByOrderByEmailAsc()) {
+            if (a.getSigners().isEmpty()) {
+                continue;
+            }
             List<SignerRow> positions = a.getSigners().stream().map(this::signerRow).toList();
             rows.add(new AccountRow(a.getId(), a.getEmail(), a.isAdmin(), a.isIdentityChecked(), a.isTotpEnrolled(),
                     a.getLastLoginAt(),
@@ -156,6 +160,17 @@ public class AdminQueryService {
                     positions.stream().filter(p -> p.state() == SignerState.AWAITING_ACTIVATION).count()));
         }
         return rows;
+    }
+
+    public record AdminRow(UUID id, String email, Instant grantedAt, String grantedBy, Instant lastLoginAt,
+                           boolean holdsPosition) {
+    }
+
+    public List<AdminRow> admins() {
+        return accountRepository.findAllByOrderByEmailAsc().stream().filter(PortalAccount::isAdmin)
+                .map(a -> new AdminRow(a.getId(), a.getEmail(), a.getAdminGrantedAt(), a.getAdminGrantedBy(),
+                        a.getLastLoginAt(), !a.getSigners().isEmpty()))
+                .toList();
     }
 
     public AccountDetail account(UUID id) {
@@ -420,6 +435,21 @@ public class AdminQueryService {
     }
 
     // ---------------------------------------------------------------- system
+
+    /** Signs of life of one connected application, from the documents it sent and the notifications to it. */
+    public record ClientHealth(UUID id, String name, boolean revoked, Instant lastDocumentAt, Instant lastDeliveredAt,
+                               long failedDeliveries, long pendingDeliveries) {
+    }
+
+    public List<ClientHealth> clientHealth() {
+        return apiClientRepository.findAllByOrderByNameAsc().stream().map(c -> new ClientHealth(c.getId(), c.getName(),
+                c.isRevoked(), documentRepository.findTopByApiClientOrderByCreatedAtDesc(c)
+                        .map(Document::getCreatedAt).orElse(null),
+                webhookRepository.findTopByApiClientAndStatusOrderByDeliveredAtDesc(c, WebhookDelivery.Status.DELIVERED)
+                        .map(WebhookDelivery::getDeliveredAt).orElse(null),
+                webhookRepository.countByApiClientAndStatus(c, WebhookDelivery.Status.FAILED),
+                webhookRepository.countByApiClientAndStatus(c, WebhookDelivery.Status.PENDING))).toList();
+    }
 
     public record CertificateRow(UUID signerId, String signer, String displayName, String serial, Instant issuedAt,
                                  Instant expiresAt, boolean active, Instant revokedAt, String revocationReason) {

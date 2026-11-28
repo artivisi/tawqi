@@ -185,6 +185,7 @@ public class AdminRecordsController {
     @GetMapping("/admin/sistem")
     public String system(Model model) {
         model.addAttribute("system", queries.system());
+        model.addAttribute("clients", queries.clientHealth());
         return "admin/sistem";
     }
 }

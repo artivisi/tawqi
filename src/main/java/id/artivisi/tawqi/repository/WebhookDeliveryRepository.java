@@ -1,5 +1,7 @@
 package id.artivisi.tawqi.repository;
 
+import java.util.Optional;
+import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.WebhookDelivery;
 import java.util.List;
 import java.util.UUID;
@@ -14,4 +16,9 @@ public interface WebhookDeliveryRepository extends JpaRepository<WebhookDelivery
     List<WebhookDelivery> findTop100ByStatusOrderByCreatedAtDesc(WebhookDelivery.Status status);
 
     long countByStatus(WebhookDelivery.Status status);
+
+    Optional<WebhookDelivery> findTopByApiClientAndStatusOrderByDeliveredAtDesc(ApiClient apiClient,
+                                                                               WebhookDelivery.Status status);
+
+    long countByApiClientAndStatus(ApiClient apiClient, WebhookDelivery.Status status);
 }

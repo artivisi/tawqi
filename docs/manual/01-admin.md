@@ -8,7 +8,18 @@ Admin yang juga pejabat bertindak dalam satu peran pada satu waktu. Setelah masu
 
 ![Pilihan peran](screenshots/admin/pilih-peran.png)
 
-Admin pertama sebuah instalasi ditetapkan pengelola server lewat berkas _provisioning_ (bagian `admins`, `docs/deployment.md`). Admin berikutnya ditambahkan di halaman Pejabat (bagian 6).
+Admin pertama sebuah instalasi ditetapkan pengelola server lewat berkas _provisioning_ (bagian `admins`, `docs/deployment.md`). Admin berikutnya ditambahkan di halaman Admin (bagian 6).
+
+Menu admin terbagi empat kelompok:
+
+| Kelompok | Halaman |
+|---|---|
+| Ringkasan | Jumlah yang perlu ditindaklanjuti |
+| Pengaturan tanda tangan | Pejabat, Tanda tangan otomatis, Jenis dokumen |
+| Dokumen & audit | Dokumen, Audit log |
+| Sistem & integrasi | Aplikasi, Pengiriman, Status sistem, Admin |
+
+Setiap halaman memuat panduan singkat di kolom kanan.
 
 ![Ringkasan](screenshots/admin/ringkasan.png)
 
@@ -130,9 +141,11 @@ Saring dengan rentang tanggal, pelaku, atau kode aksi, lalu Ekspor CSV untuk kep
 
 ## 6. Admin lain
 
-Buka Pejabat, isi email di Tambah admin, lalu Jadikan admin. Orang yang tidak memegang jabatan tetap mendapat akun dan masuk dengan Google seperti pejabat.
+Buka Sistem & integrasi, lalu Admin. Isi email di Tambah admin, lalu Jadikan admin. Orang yang tidak memegang jabatan tetap mendapat akun dan masuk dengan Google seperti pejabat.
 
-Cabut peran admin dari halaman akun. Admin terakhir tidak dapat dicabut. Peran admin diperiksa pada setiap permintaan, sehingga pencabutan langsung berlaku walaupun admin tersebut sedang masuk.
+![Halaman admin](screenshots/admin/admin.png)
+
+Cabut peran admin dari halaman Admin atau dari halaman akun. Admin terakhir tidak dapat dicabut. Peran admin diperiksa pada setiap permintaan, sehingga pencabutan langsung berlaku walaupun admin tersebut sedang masuk.
 
 ## 7. Email dan _webhook_ yang gagal
 
@@ -145,4 +158,4 @@ Tawqi mencoba ulang pengiriman email dan _webhook_ secara otomatis. Yang sudah h
 
 ## 8. Status sistem
 
-Halaman Sistem menampilkan status penyimpanan kunci tanda tangan, masa berlaku sertifikat penerbit, waktu pembaruan daftar sertifikat yang dicabut (CRL), dan daftar semua sertifikat penanda tangan. Penyimpanan kunci terkunci setiap kali server dinyalakan ulang; selama terkunci, aktivasi dan penandatanganan gagal. Pengelola server membukanya menurut `docs/deployment.md` (OpenBao _unseal_).
+Halaman Status sistem menampilkan status penyimpanan kunci tanda tangan, kesehatan aplikasi terhubung (dokumen terakhir diterima, pemberitahuan terakhir berhasil, jumlah yang gagal), masa berlaku sertifikat penerbit, waktu pembaruan daftar sertifikat yang dicabut (CRL), dan daftar semua sertifikat penanda tangan. Penyimpanan kunci terkunci setiap kali server dinyalakan ulang; selama terkunci, aktivasi dan penandatanganan gagal. Pengelola server membukanya menurut `docs/deployment.md` (OpenBao _unseal_).
