@@ -32,6 +32,11 @@ regex = '''(?i)((open)?bao[_-]?(token|unseal[_-]?key)|unseal[_-]?key|secret[_-]?
 keywords = ["bao", "unseal", "secret_id", "secret-id"]
 tags = ["credential"]
 
+# `bao write -field=secret_id auth/approle/role/<name>/secret-id` in docs: the match is the API path, not a value.
+[rules.allowlist]
+regexTarget = "match"
+regexes = ['''(?i)^secret[_-]id\s+auth/approle/''']
+
 [allowlist]
 description = "Development and test fixtures"
 regexes = [
