@@ -146,7 +146,7 @@ Contract: `docs/developer-guide/README.md` (supersedes the CLAUDE.md table).
 | Item | Status | Notes |
 |------|--------|-------|
 | `.github/workflows/ci.yml` | DONE | Gitleaks + TruffleHog gate; verify with JaCoCo → Codecov; CodeQL; Semgrep; Dependency-Check |
-| `.github/workflows/docker-publish.yml`, `release.yml` | DONE | GHCR + Docker Hub with attestation; release requires `docs/releases/<tag>.md`, attaches jar + SBOM |
+| `.github/workflows/docker-publish.yml`, `release.yml` | DONE | GHCR with attestation; release requires `docs/releases/<tag>.md`, attaches jar + SBOM |
 | SpotBugs + FindSecBugs in `verify` | DONE | Exclusions justified in `spotbugs-exclude.xml` |
 | `.semgrep/tawqi-invariants.yml` | DONE | No config defaults, no exportable Transit keys, no public lookup by document code, no mocks |
 | `.gitleaks.toml` | DONE | NIK, NPWP, Tawqi API key, OpenBao tokens |
