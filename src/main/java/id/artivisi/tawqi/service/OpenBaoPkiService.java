@@ -6,6 +6,8 @@ import java.security.KeyFactory;
 import java.security.PublicKey;
 import java.security.spec.X509EncodedKeySpec;
 import java.time.Instant;
+import java.time.format.DateTimeFormatter;
+import java.time.temporal.ChronoUnit;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +29,6 @@ public class OpenBaoPkiService {
     private static final Logger log = LoggerFactory.getLogger(OpenBaoPkiService.class);
 
     private static final String PKI_ROLE = "signer-cert";
-    private static final String CERTIFICATE_TTL = "8760h";
 
     private final VaultTemplate openBaoTemplate;
     private final TawqiProperties properties;
@@ -40,9 +41,10 @@ public class OpenBaoPkiService {
     /**
      * Issues a certificate for the public key of a Transit key. The CSR is built here and
      * signed by Transit, then submitted to sign-verbatim so the subject is exactly
-     * {@code subject} (CN, title, OU, O); the PKI role fixes TTL and key usage.
+     * {@code subject} (CN, title, OU, O) and the certificate expires at {@code notAfter}; the
+     * PKI role fixes key usage and the longest validity.
      */
-    public CertificateInfo issueCertificateForTransitKey(X500Name subject, String transitKeyName) {
+    public CertificateInfo issueCertificateForTransitKey(X500Name subject, String transitKeyName, Instant notAfter) {
         PublicKey publicKey = getTransitPublicKey(transitKeyName);
 
         ContentSigner csrSigner = new OpenBaoTransitContentSigner(this, transitKeyName);
@@ -55,7 +57,7 @@ public class OpenBaoPkiService {
         // (OpenBao rejects a CN that does not convert to a DNS name unless excluded).
         VaultResponse response = openBaoTemplate.write(path, Map.of(
                 "csr", toPem(csr),
-                "ttl", CERTIFICATE_TTL,
+                "not_after", DateTimeFormatter.ISO_INSTANT.format(notAfter.truncatedTo(ChronoUnit.SECONDS)),
                 "key_usage", List.of("DigitalSignature", "ContentCommitment"),
                 "ext_key_usage", List.of(),
                 "exclude_cn_from_sans", true));

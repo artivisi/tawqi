@@ -14,7 +14,7 @@ Tawqi has two kinds of signer. Every signer record has exactly one type, set at 
 | Identity evidence (UU ITE Art. 11 e) | In-person identity check recorded at onboarding | The SK; the certificate names the unit, not a person |
 | Consent evidence (UU ITE Art. 11 f) | Consent statement at activation, plus an explicit sign action per document or batch | Given in advance by the SK, limited to the allow-listed document types |
 | Scope | Document types the regulation allows for the position | Allow-list of document types (templates); anything else is refused |
-| Lifetime | Term of office from the appointment SK; certificate revoked when it ends | Until the SK is withdrawn or replaced |
+| Lifetime | Term of office from the appointment SK: signing is refused outside it (institution's date), and the certificate expires at the end of its last day; ending the position early revokes the certificate | Until the SK is withdrawn or replaced; certificate valid one year |
 | Audit entry per signature | Signer, source IP, document hash | Calling application, end-user reference (e.g. NIM), kiosk unit, document hash |
 | Shown on verify page | Name and position of the official | Unit or service name, and the SK reference |
 | Onboarding | `docs/manual/01-admin.md` §1 | `docs/manual/01-admin.md` §3 |

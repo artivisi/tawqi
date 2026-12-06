@@ -14,6 +14,7 @@ import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.AuditEntryRepository;
+import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.Exceptions.ConflictException;
@@ -24,6 +25,7 @@ import id.artivisi.tawqi.service.VerificationResult;
 import id.artivisi.tawqi.service.VerificationService;
 import id.artivisi.tawqi.support.Fixtures;
 import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
@@ -33,6 +35,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 /**
@@ -44,6 +47,7 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("test")
 class SigningServiceTest {
 
+    private static final ZoneId JAKARTA = ZoneId.of("Asia/Jakarta");
     private static final Commands.Subject STUDENT = new Commands.Subject("Aisyah", "2021110001", "NIM");
 
     @Autowired
@@ -56,6 +60,10 @@ class SigningServiceTest {
     private Fixtures fixtures;
     @Autowired
     private ApiClientService apiClientService;
+    @Autowired
+    private SignerCertificateRepository certificateRepository;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String letterType;
     private String memoType;
@@ -101,6 +109,45 @@ class SigningServiceTest {
 
         assertThat(Fixtures.readQrCode(pdf)).isEqualTo("https://verify.test.local/d/" + doc.getVerificationToken());
         assertThat(verificationService.verifyByToken(doc.getVerificationToken()).valid()).isTrue();
+    }
+
+    /** The certificate of a personal signer expires at the end of the SK term, in the institution's zone. */
+    @Test
+    void personalCertificateExpiresAtTermEnd() {
+        LocalDate termEnd = LocalDate.now(JAKARTA).plusYears(2);
+        Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType),
+                LocalDate.now(JAKARTA).minusYears(1), termEnd);
+
+        assertThat(certificateRepository.findBySignerAndActiveTrue(signer).orElseThrow().getExpiresAt())
+                .isEqualTo(termEnd.plusDays(1).atStartOfDay(JAKARTA).toInstant().minusSeconds(1));
+    }
+
+    /** The term in the SK is counted by the institution's date, not UTC. */
+    @Test
+    void signingBeforeTermStartIsRefused() {
+        Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType),
+                LocalDate.now(JAKARTA).plusDays(1), LocalDate.now(JAKARTA).plusYears(2));
+        Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "silincah",
+                "10.0.0.1").document();
+
+        assertThatThrownBy(() -> signingService.sign(doc.getId(), signer.getUsername(), "10.0.0.2"))
+                .isInstanceOf(NotPermittedException.class)
+                .hasMessageContaining("outside the term of office");
+    }
+
+    @Test
+    void expiredCertificateIsRefused() {
+        Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "silincah",
+                "10.0.0.1").document();
+        jdbc.update("UPDATE signer_certificates SET expires_at = now() - interval '1 minute' "
+                + "WHERE signer_id = ? AND active", kaprodi.getId());
+
+        assertThatThrownBy(() -> signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2"))
+                .isInstanceOf(NotPermittedException.class)
+                .hasMessageContaining("expired at");
+        assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.PENDING);
     }
 
     @Test

@@ -357,6 +357,10 @@ public class SigningService {
     private byte[] signPdf(byte[] input, Signer signer, Document doc, SignaturePlacement placement,
                            boolean withQr, Instant signingTime) {
         SignerCertificate cert = activeCertificate(signer);
+        if (!signingTime.isBefore(cert.getExpiresAt())) {
+            throw new NotPermittedException("Certificate " + cert.getCertificateSerial() + " of signer "
+                    + signer.getUsername() + " expired at " + cert.getExpiresAt());
+        }
         X509Certificate x509 = PdfSignerService.parseCertificatePem(cert.getCertificatePem());
         List<X509Certificate> chain = PdfSignerService.parseCertificateChainPem(cert.getIssuingCaPem());
         VisibleSignature visible = new VisibleSignature(
@@ -458,9 +462,10 @@ public class SigningService {
         }
     }
 
-    private static void requireInTerm(Signer signer) {
+    /** The term in the appointment SK, by the date in the institution's time zone. */
+    private void requireInTerm(Signer signer) {
         if (signer.getType() == SignerType.PERSONAL) {
-            if (!signer.isInTerm(LocalDate.now(ZoneOffset.UTC))) {
+            if (!signer.isInTerm(LocalDate.now(properties.institution().timeZone()))) {
                 throw new NotPermittedException("Signer " + signer.getUsername() + " is outside the term of office "
                         + signer.getTermStart() + " to " + signer.getTermEnd());
             }

@@ -12,6 +12,9 @@ import java.security.MessageDigest;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
 import java.util.Map;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.junit.jupiter.api.Test;
@@ -52,11 +55,15 @@ class OpenBaoPkiTest {
         String keyName = openBaoPkiService.createTransitKey("pki-test-" + UUID.randomUUID());
         X500Name subject = new X500Name("CN=Dr. Ahmad Fauzi\\, M.Kom.,T=Ketua Program Studi SI,O=Institut Uji");
 
-        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subject, keyName);
+        // A four-year term: longer than a year, within the intermediate's five years.
+        Instant termEnd = Instant.now().plus(Duration.ofDays(4 * 365)).truncatedTo(ChronoUnit.SECONDS);
+        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subject, keyName, termEnd);
 
         X509Certificate cert = PdfSignerService.parseCertificatePem(info.certificatePem());
         assertEquals(subject, X500Name.getInstance(cert.getSubjectX500Principal().getEncoded()));
         assertEquals(openBaoPkiService.getTransitPublicKey(keyName), cert.getPublicKey());
+        assertEquals(termEnd, cert.getNotAfter().toInstant());
+        assertEquals(termEnd, info.expiresAt());
         assertTrue(cert.getKeyUsage()[0], "digitalSignature");
         assertTrue(cert.getKeyUsage()[1], "nonRepudiation");
         X509Certificate issuer = PdfSignerService.parseCertificatePem(info.issuingCaPem());

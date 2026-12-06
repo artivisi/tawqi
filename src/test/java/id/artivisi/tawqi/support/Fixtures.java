@@ -57,11 +57,18 @@ public class Fixtures {
     }
 
     public Signer activePersonalSigner(String displayName, String position, Set<String> documentTypes) {
+        return activePersonalSigner(displayName, position, documentTypes, LocalDate.now().minusYears(1),
+                LocalDate.now().plusYears(3));
+    }
+
+    /** A personal signer with the given term of office, activated (certificate issued). */
+    public Signer activePersonalSigner(String displayName, String position, Set<String> documentTypes,
+                                       LocalDate termStart, LocalDate termEnd) {
         String username = "p-" + UUID.randomUUID().toString().substring(0, 8);
         PortalAccount account = portalAccountRepository.save(PortalAccount.create(username + "@test.local", "test"));
         Signer signer = signerService.create(Signer.personal(username, displayName, account,
                 position, "SK-001/2026", LocalDate.of(2026, 1, 2),
-                LocalDate.now().minusYears(1), LocalDate.now().plusYears(3), "test"), documentTypes, "test");
+                termStart, termEnd, "test"), documentTypes, "test");
         signerService.issueCertificate(signer, "test");
         return signer;
     }

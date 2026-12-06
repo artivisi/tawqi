@@ -7,7 +7,9 @@ import id.artivisi.tawqi.domain.SignerCertificate;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.ZoneId;
 import java.util.Map;
 import java.util.Set;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -62,7 +64,8 @@ public class SignerService {
             throw new IllegalStateException("Signer " + signer.getUsername() + " already has an active certificate");
         });
         String keyName = openBaoPkiService.createTransitKey(signer.getId().toString());
-        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subjectOf(signer), keyName);
+        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subjectOf(signer), keyName,
+                notAfter(signer));
 
         SignerCertificate cert = new SignerCertificate();
         cert.setSigner(signer);
@@ -80,6 +83,18 @@ public class SignerService {
                 Map.of("serial", info.serialNumber(), "transitKey", keyName,
                         "expiresAt", info.expiresAt().toString()), null);
         return saved;
+    }
+
+    /**
+     * A personal signer's certificate expires at the end of the last day of the term in the
+     * appointment SK (institution time zone). An institutional key has no term: one year.
+     */
+    Instant notAfter(Signer signer) {
+        ZoneId zone = properties.institution().timeZone();
+        return switch (signer.getType()) {
+            case PERSONAL -> signer.getTermEnd().plusDays(1).atStartOfDay(zone).toInstant().minusSeconds(1);
+            case INSTITUTIONAL -> Instant.now().plus(Duration.ofDays(365));
+        };
     }
 
     /** Certificate subject per docs/signer-types.md. */
