@@ -64,3 +64,4 @@ tawqi:
     allowed-email-domains: tazkia.ac.id,stmik.tazkia.ac.id,demo.invalid
   mail:
     from: Tawqi Dev <noreply@tazkia.ac.id>
+    security-notice-recipients: it@tazkia.ac.id,sdm@tazkia.ac.id

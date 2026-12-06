@@ -39,6 +39,7 @@ class RequiredConfigurationTest {
             "tawqi.portal.totp-max-failures=5",
             "tawqi.portal.totp-lockout-minutes=15",
             "tawqi.mail.from=noreply@tazkia.ac.id",
+            "tawqi.mail.security-notice-recipients=it@tazkia.ac.id,sdm@tazkia.ac.id",
             "tawqi.mail.poll-seconds=15",
             "tawqi.mail.retry-count=5",
             "tawqi.mail.retry-delay-seconds=60");

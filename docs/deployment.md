@@ -88,6 +88,7 @@ Every installation-specific value is required. The application refuses to start,
 | `tawqi.portal.allowed-email-domains` (portal login: Google `hd` and email domain, exact match) | `tazkia.ac.id,stmik.tazkia.ac.id,nplecturer.tazkia.ac.id` |
 | Google OAuth client, type Web application, user type Internal (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); redirect URI `https://<sign-host>/login/oauth2/code/google` | client `tawqi-stmik` in project `tawqi` |
 | SMTP relay (`SMTP_HOST`, `SMTP_PORT`; STARTTLS required, no SMTP login) and sender `tawqi.mail.from` | `smtp-relay.gmail.com`, `587`, `noreply@tazkia.ac.id` |
+| `tawqi.mail.security-notice-recipients` (copy of every activation and authenticator enrollment; IT and SDM, outside the control of a single mailbox) | IT and SDM addresses (not yet set) |
 | `tawqi.storage.path` | `/var/lib/tawqi/stmik` |
 | Database URL and credentials | `tawqi_stmik` |
 | OpenBao AppRole | `tawqi-stmik` |

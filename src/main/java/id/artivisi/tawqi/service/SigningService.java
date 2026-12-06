@@ -210,6 +210,7 @@ public class SigningService {
                 "sequenceOrder", request.getSequenceOrder(),
                 "inputSha256", Commands.sha256Hex(input),
                 "signedSha256", Commands.sha256Hex(signed)));
+        events.publishEvent(new SignatureMade(request.getId(), ipAddress));
         if (allSigned) {
             events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null));
         } else {

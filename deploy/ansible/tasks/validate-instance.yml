@@ -19,6 +19,7 @@
       - tawqi_openbao_secret_id
       - tawqi_portal_allowed_email_domains
       - tawqi_mail_from
+      - tawqi_mail_security_notice_recipients
       - tawqi_smtp_host
       - tawqi_smtp_port
       - tawqi_google_client_id

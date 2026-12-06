@@ -2,6 +2,7 @@ package id.artivisi.tawqi.config;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
+import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -119,10 +120,13 @@ public record TawqiProperties(
     /**
      * Outgoing email through {@code spring.mail.*}. Pending messages are polled every
      * {@code pollSeconds}; a failed send is retried {@code retryCount} times,
-     * {@code retryDelaySeconds} times the attempt number apart.
+     * {@code retryDelaySeconds} times the attempt number apart. {@code securityNoticeRecipients}
+     * (e.g. IT and SDM) receive a copy of every authenticator enrollment and position
+     * activation, so a takeover of an official's mailbox cannot hide one.
      */
     public record Mail(
             @NotBlank String from,
+            @NotEmpty List<@NotBlank @Email String> securityNoticeRecipients,
             @NotNull @Positive Integer pollSeconds,
             @NotNull @Positive Integer retryCount,
             @NotNull @Positive Integer retryDelaySeconds) {

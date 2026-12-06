@@ -68,3 +68,5 @@ tawqi:
     allowed-email-domains: ${TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS}
   mail:
     from: ${TAWQI_MAIL_FROM}
+    # Comma-separated, e.g. it@tazkia.ac.id,sdm@tazkia.ac.id
+    security-notice-recipients: ${TAWQI_MAIL_SECURITY_NOTICE_RECIPIENTS}

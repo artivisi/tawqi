@@ -10,6 +10,7 @@ import id.artivisi.tawqi.repository.SigningRequestRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Locale;
@@ -25,7 +26,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Activation invitations and "document waiting for you" notices. A message is written to
+ * Activation invitations, "document waiting for you" notices, and detection notices: every
+ * activation or authenticator enrollment (to the official and
+ * {@code tawqi.mail.security-notice-recipients}) and every personal signature (to the official). A message is written to
  * {@code mail_outbox} in the transaction that causes it and sent by {@link #sendDue()}, which
  * the scheduler runs every {@code tawqi.mail.poll-seconds}. A failure is retried; after the
  * last retry the message stays FAILED and is logged at ERROR. The document flow never waits
@@ -36,6 +39,8 @@ public class MailService {
 
     private static final Logger log = LoggerFactory.getLogger(MailService.class);
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.of("id"));
+    private static final DateTimeFormatter DATE_TIME = DateTimeFormatter.ofPattern("d MMMM yyyy HH:mm:ss z",
+            Locale.of("id"));
 
     private final MailMessageRepository repository;
     private final SigningRequestRepository signingRequestRepository;
@@ -106,6 +111,84 @@ public class MailService {
                 "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + institution + ".");
         repository.save(new MailMessage(MailMessage.Kind.ACTIVATION_INVITE, email,
                 "Aktivasi tanda tangan elektronik " + institution, body, null, Instant.now(), actor));
+    }
+
+    /** Runs inside the signing transaction (SigningService#sign). */
+    @EventListener
+    public void onSignatureMade(SignatureMade event) {
+        SigningRequest request = signingRequestRepository.findById(event.signingRequestId())
+                .orElseThrow(() -> new IllegalStateException("Signing request vanished: " + event.signingRequestId()));
+        Signer signer = request.getSigner();
+        Document doc = request.getWorkflow().getDocument();
+        String body = lines(
+                "Yth. " + signer.getDisplayName() + ",",
+                "",
+                "Dokumen berikut sudah ditandatangani secara elektronik sebagai " + signer.getPosition() + ".",
+                "",
+                "Jenis dokumen : " + doc.getDocumentType().getName(),
+                "Judul         : " + doc.getTitle(),
+                "Atas nama     : " + doc.getSubjectName(),
+                "Kode dokumen  : " + doc.getDocumentCode(),
+                "Waktu         : " + dateTime(request.getSignedAt()),
+                "Alamat IP     : " + event.ipAddress(),
+                "",
+                "Dokumen:",
+                properties.hosts().signBaseUrl() + "dokumen/" + doc.getId(),
+                "",
+                "Jika tanda tangan ini tidak dibuat sendiri oleh pemilik jabatan, segera hubungi admin layanan "
+                        + "tanda tangan elektronik untuk mencabut sertifikat.",
+                "",
+                "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + properties.institution().name()
+                        + ".");
+        repository.save(new MailMessage(MailMessage.Kind.SIGNED, signer.getPortalAccount().getEmail(),
+                "Sudah ditandatangani: " + doc.getTitle(), body, doc, Instant.now(), "system"));
+    }
+
+    /**
+     * Activation of positions and/or enrollment of an authenticator, to the official and to
+     * every security notice recipient. {@code activated} is empty for a re-enrollment after
+     * a TOTP reset.
+     */
+    public void enqueueActivated(String email, List<Signer> activated, boolean authenticatorEnrolled,
+                                 Instant at, String ipAddress) {
+        List<String> what = new ArrayList<>();
+        if (authenticatorEnrolled) {
+            what.add("- Aplikasi authenticator didaftarkan untuk akun ini.");
+        }
+        for (Signer s : activated) {
+            what.add("- Jabatan diaktifkan: " + s.getPosition() + " (SK " + s.getAppointmentSkNumber() + ")");
+        }
+        if (what.isEmpty()) {
+            throw new IllegalArgumentException("Activation notice for " + email + " with nothing activated");
+        }
+        String institution = properties.institution().name();
+        String body = lines(
+                "Akun penanda tangan elektronik " + email + ":",
+                "",
+                String.join("\n", what),
+                "",
+                "Waktu    : " + dateTime(at),
+                "Alamat IP: " + ipAddress,
+                "",
+                "Akun ini sekarang dapat menandatangani dokumen. Jika aktivasi ini tidak dilakukan sendiri oleh "
+                        + "pemilik akun, segera hubungi admin layanan tanda tangan elektronik untuk mencabut "
+                        + "sertifikat dan menghapus pendaftaran authenticator.",
+                "",
+                "Email ini dikirim ke pemilik akun dan ke " + String.join(", ",
+                        properties.mail().securityNoticeRecipients()) + ".",
+                "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + institution + ".");
+        String subject = "Aktivasi penanda tangan: " + email;
+        List<String> recipients = new ArrayList<>();
+        recipients.add(email);
+        recipients.addAll(properties.mail().securityNoticeRecipients());
+        for (String to : recipients) {
+            repository.save(new MailMessage(MailMessage.Kind.ACTIVATED, to, subject, body, null, Instant.now(),
+                    email));
+        }
+    }
+
+    private String dateTime(Instant at) {
+        return DATE_TIME.format(at.atZone(properties.institution().timeZone()));
     }
 
     private static String lines(String... lines) {

@@ -71,6 +71,8 @@ public class TawqiTestConfig {
 
         MAILPIT = new GenericContainer<>("axllent/mailpit:v1.27")
                 .withExposedPorts(1025, 8025)
+                // Reverse DNS of the Docker gateway address times out after 10 s per message.
+                .withEnv("MP_SMTP_DISABLE_RDNS", "true")
                 .waitingFor(Wait.forHttp("/api/v1/info").forPort(8025).forStatusCode(200));
         MAILPIT.start();
         System.setProperty("test.mailpit.port", String.valueOf(MAILPIT.getMappedPort(1025)));

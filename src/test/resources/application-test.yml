@@ -24,6 +24,7 @@ tawqi:
     allowed-email-domains: test.local,staff.test.local
   mail:
     from: Tawqi Test <noreply@test.local>
+    security-notice-recipients: it@test.local,sdm@test.local
     poll-seconds: 1
     retry-delay-seconds: 1
 

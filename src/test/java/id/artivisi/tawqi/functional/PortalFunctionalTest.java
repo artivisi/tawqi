@@ -99,6 +99,11 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-status=activated]")).isVisible();
         assertThat(page.locator("[data-position=active]")).containsText("Wakil Ketua I");
         assertThat(page.locator("a.button")).hasAttribute("href", "https://silincah.test.local/");
+        for (String to : List.of(email, "it@test.local", "sdm@test.local")) {
+            Mailbox.Mail notice = activationNotice(to);
+            assertThat(notice.text()).contains("Aplikasi authenticator didaftarkan");
+            assertThat(notice.text()).contains("Jabatan diaktifkan: Wakil Ketua I (SK 003/SK-SDM/STMIK-TZK/II/2024)");
+        }
 
         Document doc = submit("Surat Pengantar Magang di PT Sinar Teknologi Nusantara", username);
         String link = await().atMost(Duration.ofSeconds(20))
@@ -131,6 +136,36 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-status=signed]")).isVisible();
         manualScreenshot("penanda-tangan/ditandatangani");
         assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.SIGNED);
+        String signedNotice = await().atMost(Duration.ofSeconds(20))
+                .until(() -> Mailbox.to(email).stream()
+                        .filter(mail -> mail.subject().equals("Sudah ditandatangani: " + doc.getTitle())).toList(),
+                        l -> !l.isEmpty())
+                .getFirst().text();
+        assertThat(signedNotice).contains(doc.getDocumentCode()).contains("dokumen/" + doc.getId());
+    }
+
+    /** After an admin TOTP reset, the new enrollment is reported to the official, IT and SDM. */
+    @Test
+    void reEnrollmentAfterResetIsReported() {
+        registerAndActivate();
+        for (String to : List.of(email, "it@test.local", "sdm@test.local")) {
+            activationNotice(to);
+        }
+        accountService.resetTotp(email, "admin@test.local");
+
+        page.navigate(signUrl("/aktivasi"));
+        page.waitForURL("**/aktivasi**");
+        String secret = page.locator("[data-totp-secret]").textContent().replace(" ", "");
+        page.fill("#kode", Totp.code(secret, Totp.step(Instant.now())));
+        page.click("form.card button[type=submit]");
+        assertThat(page.locator("[data-status=activated]")).isVisible();
+
+        for (String to : List.of(email, "it@test.local", "sdm@test.local")) {
+            List<Mailbox.Mail> notices = await().atMost(Duration.ofSeconds(20))
+                    .until(() -> activationNotices(to), l -> l.size() == 2);
+            assertThat(notices.getLast().text()).contains("Aplikasi authenticator didaftarkan")
+                    .doesNotContain("Jabatan diaktifkan");
+        }
     }
 
     /** A code is accepted once; a wrong code does not sign. */
@@ -244,6 +279,15 @@ class PortalFunctionalTest extends PlaywrightTestBase {
                 LocalDate.now().plusYears(1), Set.of(letterType), Set.of(clientName),
                 identityChecked ? new IdentityCheck(Instant.now(), "Admin Uji", "KTP, SK 003/SK-SDM/STMIK-TZK/II/2024")
                         : null), "test");
+    }
+
+    private List<Mailbox.Mail> activationNotices(String to) {
+        return Mailbox.to(to).stream().filter(m -> m.subject().equals("Aktivasi penanda tangan: " + email)).toList();
+    }
+
+    private Mailbox.Mail activationNotice(String to) {
+        return await().atMost(Duration.ofSeconds(20)).until(() -> activationNotices(to), l -> l.size() == 1)
+                .getFirst();
     }
 
     /** Registers, logs in and activates; returns the TOTP secret. */

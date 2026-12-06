@@ -34,6 +34,8 @@ Dijalankan satu kali untuk setiap jabatan, setelah admin memeriksa identitas sec
 
 Persetujuan dicatat beserta waktunya dan menjadi bukti persetujuan penanda tangan (UU ITE Pasal 11 huruf f). Jika aktivasi dibuka dari aplikasi kampus, halaman selesai aktivasi menampilkan tombol untuk kembali ke aplikasi tersebut.
 
+Setiap aktivasi, termasuk pendaftaran ulang _authenticator_ setelah ganti ponsel, dilaporkan lewat email ke pemilik akun dan ke alamat IT dan SDM institusi. Jika menerima email aktivasi yang tidak dilakukan sendiri, segera hubungi admin.
+
 Pejabat dengan dua jabatan, misalnya Wakil Ketua I dan Ketua Program Studi, memakai satu akun Google dan satu aplikasi _authenticator_. Setiap jabatan memiliki sertifikat sendiri.
 
 ## 3. Menandatangani dokumen
@@ -52,6 +54,8 @@ Saat sebuah dokumen menunggu tanda tangan, Tawqi mengirim email berisi jenis dok
 4. Tawqi menandatangani PDF, menambahkan kode QR verifikasi, lalu meneruskan dokumen ke penanda tangan berikutnya atau ke aplikasi pengirim.
 
    ![Dokumen sudah ditandatangani](screenshots/penanda-tangan/ditandatangani.png)
+
+Setiap tanda tangan dilaporkan lewat email ke pemilik akun, berisi judul dan kode dokumen, waktu, dan alamat IP. Jika ada email tanda tangan untuk dokumen yang tidak ditandatangani sendiri, segera hubungi admin untuk mencabut sertifikat.
 
 Satu kode hanya berlaku untuk satu tindakan. Untuk tanda tangan berikutnya, tunggu kode baru di aplikasi _authenticator_. Lima kode salah berturut-turut mengunci tanda tangan selama 15 menit.
 

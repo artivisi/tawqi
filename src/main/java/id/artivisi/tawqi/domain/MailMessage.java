@@ -15,7 +15,7 @@ import java.time.Instant;
 @Table(name = "mail_outbox")
 public class MailMessage extends BaseAuditableEntity {
 
-    public enum Kind { ACTIVATION_INVITE, SIGNATURE_REQUESTED }
+    public enum Kind { ACTIVATION_INVITE, SIGNATURE_REQUESTED, ACTIVATED, SIGNED }
 
     public enum Status { PENDING, SENT, FAILED }
 

@@ -295,6 +295,7 @@ public class PortalAccountService {
             return ActivationResult.CONSENT_REQUIRED;
         }
         Instant now = Instant.now();
+        boolean enrolled = !account.isTotpEnrolled();
         if (account.isTotpEnrolled()) {
             TotpResult r = verifyTotp(accountId, code, ipAddress);
             if (r != TotpResult.ACCEPTED) {
@@ -322,6 +323,7 @@ public class PortalAccountService {
             auditService.log("Signer", s.getId(), "CONSENT_ACCEPTED", account.getEmail(), details, ipAddress);
             signerService.issueCertificate(s, account.getEmail());
         }
+        mailService.enqueueActivated(account.getEmail(), state.pending(), enrolled, now, ipAddress);
         log.info("Activated {} position(s) for {}", state.pending().size(), account.getEmail());
         return ActivationResult.ACTIVATED;
     }
