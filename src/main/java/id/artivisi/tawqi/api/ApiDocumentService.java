@@ -134,7 +134,7 @@ public class ApiDocumentService {
                         .map(r -> new SignerStatus(r.getSigner().getUsername(), r.signerName(),
                                 r.getHolder() == null ? null : r.getHolder().getNip(),
                                 r.getHolder() == null ? null : r.getHolder().getNidn().orElse(null),
-                                r.getSigner().roleLabel(), r.getSequenceOrder(), r.getStatus(), r.getSignedAt(),
+                                r.signerTitle(), r.getSequenceOrder(), r.getStatus(), r.getSignedAt(),
                                 r.getRejectionKind(), r.getRejectionReason()))
                         .toList())
                 .orElseThrow(() -> new IllegalStateException("No workflow for document " + doc.getDocumentCode()));

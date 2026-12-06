@@ -115,6 +115,34 @@ public class MailService {
                 "Aktivasi tanda tangan elektronik " + institution, body, null, Instant.now(), actor));
     }
 
+    /**
+     * Invitation to activate again after the certificate was superseded (holder or position
+     * renamed); the holding and the documents waiting for it continue.
+     */
+    public void enqueueReactivationInvite(PositionHolder holder, String reason, String actor) {
+        String email = holder.getPortalAccount().getEmail();
+        String institution = properties.institution().name();
+        String body = lines(
+                "Yth. " + holder.getDisplayName() + ",",
+                "",
+                "Data penanda tangan elektronik " + institution + " berikut diubah:",
+                reason,
+                "",
+                "Sertifikat lama dicabut karena nama atau jabatan di dalamnya tidak lagi sesuai. Jabatan dan "
+                        + "dokumen yang menunggu tanda tangan tetap berlaku. Aktifkan kembali tanda tangan "
+                        + "elektronik untuk sertifikat baru atas nama dan jabatan berikut:",
+                holder.getDisplayName() + ", " + holder.getPosition(),
+                "",
+                properties.hosts().signBaseUrl() + "aktivasi",
+                "",
+                "Login dengan akun Google institusi (" + email + ") dan masukkan kode dari aplikasi "
+                        + "authenticator yang sudah terdaftar.",
+                "",
+                "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + institution + ".");
+        repository.save(new MailMessage(MailMessage.Kind.ACTIVATION_INVITE, email,
+                "Aktivasi ulang tanda tangan elektronik " + institution, body, null, Instant.now(), actor));
+    }
+
     /** Runs inside the signing transaction (SigningService#sign). */
     @EventListener
     public void onSignatureMade(SignatureMade event) {

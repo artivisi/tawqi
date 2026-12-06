@@ -209,9 +209,7 @@ public class SigningService {
 
         String fileName = "signed-" + request.getSequenceOrder() + ".pdf";
         doc.setSigned(storageService.store(doc.getDocumentCode(), fileName, signed), Commands.sha256Hex(signed));
-        request.setStatus(SigningRequestStatus.SIGNED);
-        request.setSignedAt(now);
-        request.setUpdatedBy(holder.getPortalAccount().getEmail());
+        request.markSigned(now, holder.getDisplayName(), signer.roleLabel(), holder.getPortalAccount().getEmail());
 
         boolean allSigned = workflow.getSigningRequests().stream()
                 .allMatch(r -> r.getStatus() == SigningRequestStatus.SIGNED);
@@ -338,8 +336,7 @@ public class SigningService {
 
         SigningWorkflow workflow = newWorkflow(doc, WorkflowType.SINGLE, actor);
         SigningRequest request = newRequest(workflow, signer, 1, cmd.placement(), actor);
-        request.setStatus(SigningRequestStatus.SIGNED);
-        request.setSignedAt(now);
+        request.markSigned(now, signer.getDisplayName(), signer.roleLabel(), actor);
         workflow.getSigningRequests().add(request);
         signingWorkflowRepository.save(workflow);
 

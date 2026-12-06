@@ -35,8 +35,8 @@ public class Signer extends BaseAuditableEntity {
     @Column(name = "username", nullable = false, unique = true, updatable = false)
     private String username;
 
-    /** Personal: position title (certificate T, printed under the holder's name). */
-    @Column(name = "position", updatable = false)
+    /** Personal: position title (certificate T, printed under the holder's name); changed by {@link #retitle}. */
+    @Column(name = "position")
     private String position;
 
     /** Institutional: certificate CN (unit or service name). Personal: null; the holder's name is used. */
@@ -110,6 +110,18 @@ public class Signer extends BaseAuditableEntity {
 
     public boolean isAllowedToSign(String documentTypeCode) {
         return allowedDocumentTypes.stream().anyMatch(t -> t.getCode().equals(documentTypeCode));
+    }
+
+    /** New title of a position with the same duties; the caller supersedes its holders' certificates. */
+    public void retitle(String newTitle, String actor) {
+        if (type != SignerType.PERSONAL) {
+            throw new IllegalStateException(username + " is not a position");
+        }
+        if (isEnded()) {
+            throw new IllegalStateException("Position " + username + " has ended");
+        }
+        this.position = newTitle;
+        setUpdatedBy(actor);
     }
 
     /** Role line shown with the name: position (personal) or unit with SK reference (institutional). */

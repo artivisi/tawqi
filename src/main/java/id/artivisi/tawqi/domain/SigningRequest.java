@@ -45,6 +45,13 @@ public class SigningRequest extends BaseAuditableEntity {
     @Column(name = "signed_at")
     private Instant signedAt;
 
+    /** Name and title as signed (certificate CN and T), kept when the holder or position is later renamed. */
+    @Column(name = "signer_name")
+    private String signedName;
+
+    @Column(name = "signer_title")
+    private String signedTitle;
+
     @Embedded
     private SignaturePlacement placement;
 
@@ -72,9 +79,20 @@ public class SigningRequest extends BaseAuditableEntity {
         this.holder = holder;
     }
 
-    /** Name shown for this signature: the holder's (position) or the key's display name (institutional). */
+    /**
+     * Name shown for this signature: as signed once signed; before, the holder's (position) or
+     * the key's display name (institutional).
+     */
     public String signerName() {
+        if (signedName != null) {
+            return signedName;
+        }
         return holder != null ? holder.getDisplayName() : signer.getDisplayName();
+    }
+
+    /** Role line shown for this signature: as signed once signed; before, the signer's current one. */
+    public String signerTitle() {
+        return signedTitle != null ? signedTitle : signer.roleLabel();
     }
 
     public int getSequenceOrder() {
@@ -124,7 +142,15 @@ public class SigningRequest extends BaseAuditableEntity {
         return signedAt;
     }
 
-    public void setSignedAt(Instant signedAt) {
-        this.signedAt = signedAt;
+    /** Sets status SIGNED with the name and title the signature was made under. */
+    public void markSigned(Instant at, String name, String title, String actor) {
+        if (at == null || name == null || title == null) {
+            throw new IllegalArgumentException("A signature needs its time, name and title");
+        }
+        this.status = SigningRequestStatus.SIGNED;
+        this.signedAt = at;
+        this.signedName = name;
+        this.signedTitle = title;
+        setUpdatedBy(actor);
     }
 }

@@ -142,6 +142,45 @@ public class AdminOfficialsController {
                 () -> adminService.endHolder(id, reason, Actor.email(user), Actor.ip(request)));
     }
 
+    /** New name with titles (manual §1.5): certificate superseded, holder activates again. */
+    @PostMapping("/admin/pemegang/{id}/nama")
+    public String renameHolder(@PathVariable UUID id, @RequestParam(name = "positionId") UUID positionId,
+                               @RequestParam(name = "displayName", required = false) String displayName,
+                               @RequestParam(name = "reason", required = false) String reason,
+                               @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
+                               RedirectAttributes redirect) {
+        return Actor.change(redirect, "/admin/penanda-tangan/" + positionId,
+                "Nama diubah. Sertifikat lama dicabut dan undangan aktivasi ulang dikirim.",
+                () -> adminService.renameHolder(id, trim(displayName), trim(reason), Actor.email(user),
+                        Actor.ip(request)));
+    }
+
+    /** Corrected NIP and NIDN (manual §1.5); no certificate change. */
+    @PostMapping("/admin/pemegang/{id}/nip")
+    public String correctHolderIdentifiers(@PathVariable UUID id, @RequestParam(name = "positionId") UUID positionId,
+                                           @RequestParam(name = "nip", required = false) String nip,
+                                           @RequestParam(name = "nidn", required = false) String nidn,
+                                           @RequestParam(name = "reason", required = false) String reason,
+                                           @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
+                                           RedirectAttributes redirect) {
+        return Actor.change(redirect, "/admin/penanda-tangan/" + positionId, "NIP dan NIDN dikoreksi.",
+                () -> adminService.correctHolderIdentifiers(id, trim(nip),
+                        Optional.ofNullable(trim(nidn)).filter(n -> !n.isEmpty()), trim(reason), Actor.email(user),
+                        Actor.ip(request)));
+    }
+
+    /** New title of a position with the same duties (manual §1.6). */
+    @PostMapping("/admin/penanda-tangan/{id}/nama-jabatan")
+    public String renamePosition(@PathVariable UUID id, @RequestParam(name = "title", required = false) String title,
+                                 @RequestParam(name = "reason", required = false) String reason,
+                                 @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
+                                 RedirectAttributes redirect) {
+        return Actor.change(redirect, "/admin/penanda-tangan/" + id,
+                "Nama jabatan diubah. Sertifikat pemegangnya dicabut dan undangan aktivasi ulang dikirim.",
+                () -> adminService.renamePosition(id, trim(title), trim(reason), Actor.email(user),
+                        Actor.ip(request)));
+    }
+
     @GetMapping("/admin/pemegang/{id}/sk.pdf")
     public ResponseEntity<byte[]> appointmentSk(@PathVariable UUID id) {
         var sk = queries.appointmentSk(id);

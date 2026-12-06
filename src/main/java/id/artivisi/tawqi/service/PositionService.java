@@ -206,6 +206,139 @@ public class PositionService {
     }
 
     /**
+     * Corrects a holder's NIP and NIDN (typing error in the appointment). Neither is in the
+     * certificate or the signed PDF: nothing is reissued and waiting documents are untouched.
+     */
+    @Transactional
+    public PositionHolder correctIdentifiers(UUID holderId, String nip, Optional<String> nidn, String reason,
+                                             String actor, String ipAddress) {
+        PositionHolder holder = openHolder(holderId);
+        requireText(nip, "nip");
+        if (nidn == null) {
+            throw new IllegalArgumentException("nidn must be an Optional");
+        }
+        nidn.ifPresent(n -> {
+            if (!NIDN.matcher(n).matches()) {
+                throw new InvalidRequestException("nidn", "10 digits");
+            }
+        });
+        requireText(reason, "reason");
+        String newNip = nip.trim();
+        if (newNip.equals(holder.getNip()) && nidn.equals(holder.getNidn())) {
+            throw new InvalidRequestException("nip", "NIP and NIDN are unchanged");
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("position", holder.getSigner().getUsername());
+        details.put("oldNip", holder.getNip());
+        details.put("newNip", newNip);
+        details.put("oldNidn", holder.getNidn().orElse(""));
+        details.put("newNidn", nidn.orElse(""));
+        details.put("reason", reason.trim());
+        holder.correctIdentifiers(newNip, nidn.orElse(null), actor);
+        auditService.log("PositionHolder", holderId, "IDENTIFIERS_CORRECTED", actor, details, ipAddress);
+        log.info("NIP/NIDN of holder {} of {} corrected by {}", holderId, holder.getSigner().getUsername(), actor);
+        return holder;
+    }
+
+    /**
+     * Renames a holder (degree conferred, name corrected). The name is the certificate CN, so
+     * the active certificate is revoked as superseded and the holder activates again for a new
+     * key and certificate. The holding continues: documents waiting for it stay pending and are
+     * signed after the new activation. Documents signed before keep the name they were signed
+     * under.
+     */
+    @Transactional
+    public PositionHolder renameHolder(UUID holderId, String displayName, String reason, String actor,
+                                       String ipAddress) {
+        PositionHolder holder = openHolder(holderId);
+        requireText(displayName, "displayName");
+        requireText(reason, "reason");
+        String newName = displayName.trim();
+        if (newName.equals(holder.getDisplayName())) {
+            throw new InvalidRequestException("displayName", "the name is unchanged");
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("position", holder.getSigner().getUsername());
+        details.put("oldDisplayName", holder.getDisplayName());
+        details.put("newDisplayName", newName);
+        details.put("reason", reason.trim());
+        holder.rename(newName, actor);
+        supersedeCertificate(holder, "Nama diubah: " + reason.trim(), actor, details);
+        auditService.log("PositionHolder", holderId, "RENAMED", actor, details, ipAddress);
+        log.info("Holder {} of {} renamed by {}", holderId, holder.getSigner().getUsername(), actor);
+        return holder;
+    }
+
+    /**
+     * Renames a position whose duties stay the same (reorganisation, statute change). The code,
+     * grants, holders and waiting documents are unchanged. The title is the certificate T, so
+     * each holder's active certificate is revoked as superseded and the holder activates again.
+     * Documents signed before keep the title they were signed under.
+     */
+    @Transactional
+    public Signer renamePosition(UUID positionId, String title, String reason, String actor, String ipAddress) {
+        Signer position = signerRepository.findById(positionId)
+                .orElseThrow(() -> new Exceptions.NotFoundException("Position not found: " + positionId));
+        if (position.getType() != SignerType.PERSONAL) {
+            throw new InvalidRequestException("position", position.getUsername() + " is an institutional key");
+        }
+        if (position.isEnded()) {
+            throw new ConflictException("Position " + position.getUsername() + " has ended");
+        }
+        requireText(title, "title");
+        requireText(reason, "reason");
+        String newTitle = title.trim();
+        if (newTitle.equals(position.getPosition())) {
+            throw new InvalidRequestException("title", "the title is unchanged");
+        }
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("position", position.getUsername());
+        details.put("oldTitle", position.getPosition());
+        details.put("newTitle", newTitle);
+        details.put("reason", reason.trim());
+        position.retitle(newTitle, actor);
+        for (PositionHolder holder : holderRepository.findBySignerOrderByTermStartDesc(position)) {
+            if (!holder.isEnded()) {
+                Map<String, Object> holderDetails = new LinkedHashMap<>();
+                holderDetails.put("position", position.getUsername());
+                holderDetails.put("newTitle", newTitle);
+                supersedeCertificate(holder, "Nama jabatan diubah: " + reason.trim(), actor, holderDetails);
+                if (holderDetails.containsKey("supersededCertificate")) {
+                    auditService.log("PositionHolder", holder.getId(), "POSITION_RENAMED", actor, holderDetails,
+                            ipAddress);
+                }
+            }
+        }
+        auditService.log("Signer", positionId, "POSITION_RENAMED", actor, details, ipAddress);
+        log.info("Position {} renamed by {}", position.getUsername(), actor);
+        return position;
+    }
+
+    /**
+     * Revokes the holder's active certificate, if any, because its subject changed: not an
+     * end of the holding. The holding becomes pending activation; the holder is invited again.
+     */
+    private void supersedeCertificate(PositionHolder holder, String reason, String actor,
+                                      Map<String, Object> details) {
+        certificateRepository.findByHolderAndActiveTrue(holder).ifPresent(cert -> {
+            cert.revoke(reason, Instant.now(), actor);
+            openBaoPkiService.revokeCertificate(cert.getCertificateSerial());
+            details.put("supersededCertificate", cert.getCertificateSerial());
+            mailService.enqueueReactivationInvite(holder, reason, actor);
+        });
+    }
+
+    private PositionHolder openHolder(UUID holderId) {
+        PositionHolder holder = holderRepository.findById(holderId)
+                .orElseThrow(() -> new Exceptions.NotFoundException("Holder not found: " + holderId));
+        if (holder.isEnded()) {
+            throw new ConflictException(holder.getDisplayName() + " of " + holder.getSigner().getUsername()
+                    + " has ended");
+        }
+        return holder;
+    }
+
+    /**
      * Ends a holding before or at its term end (moved, replaced, misuse): revokes its
      * certificate (CRL) and rejects the documents waiting for it, so applications resubmit to
      * the next holder. Documents signed before stay valid.

@@ -84,6 +84,28 @@ Atas permintaan pejabat, buka akun pejabat, lalu Hapus authenticator. Pejabat me
 
 Buka jabatan, ubah pilihan jenis dokumen, lalu Simpan jenis dokumen. Dokumen yang sudah dikirim tidak terpengaruh.
 
+### 1.5 Mengubah nama, NIP, atau NIDN pemegang jabatan
+
+Untuk pejabat yang memperoleh gelar baru, atau data yang salah ketik saat penetapan. Pemegang jabatan tidak diakhiri dan dokumen yang menunggu tanda tangannya tidak ditolak. Alasan perubahan, misalnya nomor ijazah, dicatat di _audit log_ beserta nilai lama dan nilai baru.
+
+NIP atau NIDN: buka jabatan, lalu di daftar pemegang pilih Koreksi NIP atau NIDN. NIP dan NIDN tidak tercantum di sertifikat dan di PDF yang ditandatangani, sehingga sertifikat tidak berubah (`IDENTIFIERS_CORRECTED`).
+
+Nama dan gelar: pilih Ubah nama dan gelar. Nama tercantum di sertifikat, sehingga:
+
+1. Sertifikat lama dicabut dengan alasan "Nama diubah" (`RENAMED`). Pencabutan ini bukan pemberhentian: pemegang tetap menjabat.
+2. Tawqi mengirim email aktivasi ulang ke pejabat. Pejabat masuk ke halaman aktivasi dan memasukkan kode authenticator yang sudah terdaftar. Kunci dan sertifikat baru atas nama baru terbit.
+3. Sebelum aktivasi ulang, dokumen yang menunggu tetap menunggu dan dokumen baru ditolak dengan alasan pejabat belum aktivasi. Setelah aktivasi ulang, pejabat menandatangani dokumen yang menunggu dengan nama baru.
+
+Dokumen yang ditandatangani sebelum perubahan tetap sah dan tetap mencantumkan nama lama, baik di PDF maupun di halaman verifikasi.
+
+### 1.6 Mengubah nama jabatan
+
+Untuk jabatan yang berganti nama dengan tugas yang sama, misalnya Wakil Ketua I menjadi Wakil Ketua Bidang Akademik karena perubahan statuta. Buka jabatan, isi Ubah nama jabatan beserta alasannya, misalnya nomor statuta.
+
+Kode jabatan, aplikasi yang diberi akses, pemegang, dan dokumen yang menunggu tidak berubah, sehingga aplikasi tidak perlu diubah. Nama jabatan tercantum di sertifikat, sehingga sertifikat pemegangnya dicabut dengan alasan "Nama jabatan diubah" dan pemegang mengaktifkan ulang tanda tangannya seperti pada bagian 1.5 (`POSITION_RENAMED`). Dokumen yang ditandatangani sebelumnya tetap mencantumkan nama jabatan lama.
+
+Jika tugas jabatan dipecah atau digabung, jabatan itu bukan berganti nama: buat jabatan baru dengan kode baru (bagian 1.1), tetapkan pemegangnya, akhiri pemegang jabatan lama, lalu hapus jabatan lama (bagian 2.3). Pengelola aplikasi mengganti kode jabatan yang dikirim aplikasinya.
+
 ## 2. Pergantian pejabat
 
 ### 2.1 Masa jabatan selesai
@@ -102,6 +124,8 @@ Untuk pejabat yang diganti sebelum masa jabatannya selesai, pindah jabatan, atau
 ![Mengakhiri pemegang jabatan](screenshots/admin/akhiri-pemegang.png)
 
 Dokumen yang ditandatangani sebelum pencabutan tetap sah. Akun pejabat tidak ikut dihapus.
+
+Pejabat yang diangkat lagi, ke jabatan yang sama atau jabatan lain, ditetapkan dari SK barunya (bagian 1.2) dan melakukan aktivasi lagi. Akun Google dan authenticator yang sudah terdaftar tetap digunakan.
 
 Dugaan penyalahgunaan: setelah mengakhiri, laporkan ke pimpinan beserta daftar dokumen yang ditandatangani sejak waktu dugaan, dari _audit log_.
 

@@ -211,8 +211,8 @@ class AdminFunctionalTest extends PlaywrightTestBase {
 
         page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
         assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "ACTIVE");
-        page.click("[data-section=holders] summary");
-        page.fill("[data-section=holders] textarea[name=reason]", "Diganti, SK 021/SK/2026");
+        page.click("[data-section=holders] details:has(form[action$=akhiri]) summary");
+        page.fill("[data-section=holders] form[action$=akhiri] textarea[name=reason]", "Diganti, SK 021/SK/2026");
         manualScreenshot("admin/akhiri-pemegang");
         page.click("[data-section=holders] form[action$=akhiri] button[type=submit]");
 
@@ -238,6 +238,42 @@ class AdminFunctionalTest extends PlaywrightTestBase {
                 holderRepository.findById(next.getId()).orElseThrow(), SigningRequestStatus.SIGNED)
                 .stream().map(r -> r.getWorkflow().getDocument().getId()).toList());
         assertThat(signedByNext).containsExactly(resubmitted.getId());
+    }
+
+    /** Manual §1.5, §1.6: corrections and renames keep the holding; renames supersede the certificate. */
+    @Test
+    void correctAndRenameKeepTheHolding() {
+        Signer position = fixtures.activePersonalSigner("Lama, M.T.", "Wakil Ketua I", Set.of(letterType));
+        Document waiting = signingService.submit(submit(position, "Menunggu " + id), null, "silincah", "10.0.0.1")
+                .document();
+        loginAsAdmin();
+        page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
+
+        page.click("[data-section=holders] details:has(form[action$=nip]) summary");
+        page.fill("[data-section=holders] form[action$=nip] input[name=nip]", "1990010120260155");
+        page.fill("[data-section=holders] form[action$=nip] input[name=nidn]", "");
+        page.fill("[data-section=holders] form[action$=nip] textarea[name=reason]", "Salah ketik NIP");
+        page.click("[data-section=holders] form[action$=nip] button[type=submit]");
+        assertThat(page.locator("[data-flash=done]")).isVisible();
+        assertThat(page.locator("[data-section=holders] [data-field=nip]")).hasText("NIP 1990010120260155");
+        assertThat(page.locator("[data-certificate=active]")).hasCount(1);
+
+        page.click("[data-section=holders] details:has(form[action$=nama]) summary");
+        page.fill("[data-section=holders] form[action$=nama] input[name=displayName]", "Dr. Lama, M.T.");
+        page.fill("[data-section=holders] form[action$=nama] textarea[name=reason]", "Gelar doktor");
+        page.click("[data-section=holders] form[action$=nama] button[type=submit]");
+        assertThat(page.locator("[data-flash=done]")).isVisible();
+        assertThat(page.locator("[data-section=holders] [data-holder] a").first()).hasText("Dr. Lama, M.T.");
+        assertThat(page.locator("[data-certificate=revoked]")).containsText("Nama diubah: Gelar doktor");
+        assertThat(page.locator("[data-certificate=active]")).hasCount(0);
+
+        page.fill("[data-section=rename-position] input[name=title]", "Wakil Ketua Bidang Akademik");
+        page.fill("[data-section=rename-position] textarea[name=reason]", "Statuta 2026");
+        page.click("[data-section=rename-position] button[type=submit]");
+        assertThat(page.locator("[data-flash=done]")).isVisible();
+        assertThat(page.locator("h1")).containsText("Wakil Ketua Bidang Akademik");
+        assertThat(page.locator("[data-section=holders] [data-state=ENDED]")).hasCount(0);
+        assertThat(signingService.document(waiting.getId()).getStatus()).isEqualTo(DocumentStatus.PENDING);
     }
 
     private Commands.Submit submit(Signer position, String title) {

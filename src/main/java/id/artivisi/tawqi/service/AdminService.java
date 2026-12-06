@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -163,6 +164,32 @@ public class AdminService {
         positionService.endHolder(holderId, reason, actor, ipAddress);
         PositionHolder holder = holderRepository.findById(holderId).orElseThrow();
         flagSelf(holder.getPortalAccount(), "HOLDER_ENDED", actor, ipAddress);
+    }
+
+    /** Corrects a holder's NIP and NIDN (manual §1.5). */
+    @Transactional
+    public void correctHolderIdentifiers(UUID holderId, String nip, Optional<String> nidn, String reason,
+                                         String actor, String ipAddress) {
+        PositionHolder holder = positionService.correctIdentifiers(holderId, nip, nidn, reason, actor, ipAddress);
+        flagSelf(holder.getPortalAccount(), "HOLDER_IDENTIFIERS_CORRECTED", actor, ipAddress);
+    }
+
+    /** Renames a holder (manual §1.5): certificate superseded, holder activates again. */
+    @Transactional
+    public void renameHolder(UUID holderId, String displayName, String reason, String actor, String ipAddress) {
+        PositionHolder holder = positionService.renameHolder(holderId, displayName, reason, actor, ipAddress);
+        flagSelf(holder.getPortalAccount(), "HOLDER_RENAMED", actor, ipAddress);
+    }
+
+    /** Renames a position (manual §1.6): holders' certificates superseded, holders activate again. */
+    @Transactional
+    public void renamePosition(UUID positionId, String title, String reason, String actor, String ipAddress) {
+        Signer position = positionService.renamePosition(positionId, title, reason, actor, ipAddress);
+        for (PositionHolder h : position.getHolders()) {
+            if (!h.isEnded()) {
+                flagSelf(h.getPortalAccount(), "POSITION_RENAMED", actor, ipAddress);
+            }
+        }
     }
 
     /** One institutional key (manual §3.1). The certificate is issued at creation. */

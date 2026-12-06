@@ -92,6 +92,39 @@
                                 <button type="submit" class="button button-secondary">Akhiri dan cabut sertifikat</button>
                             </form>
                         </details>
+                        <details>
+                            <summary>Ubah nama dan gelar</summary>
+                            <form method="post" th:action="@{/admin/pemegang/{id}/nama(id=${h.id()})}">
+                                <input type="hidden" name="positionId" th:value="${s.id()}">
+                                <p class="muted">Untuk gelar baru atau kesalahan penulisan nama. Jabatan tetap
+                                    berjalan dan dokumen yang menunggu tidak ditolak. Nama tercantum di sertifikat,
+                                    sehingga sertifikat lama dicabut dan pejabat mengaktifkan ulang tanda tangannya.
+                                    Dokumen yang sudah ditandatangani tetap mencantumkan nama lama.</p>
+                                <label th:for="'displayName-' + ${h.id()}">Nama lengkap dan gelar</label>
+                                <input th:id="'displayName-' + ${h.id()}" name="displayName" class="text-input"
+                                       th:value="${h.displayName()}" required>
+                                <label th:for="'renameReason-' + ${h.id()}">Alasan</label>
+                                <textarea th:id="'renameReason-' + ${h.id()}" name="reason" rows="2" required></textarea>
+                                <button type="submit" class="button button-secondary">Ubah nama</button>
+                            </form>
+                        </details>
+                        <details>
+                            <summary>Koreksi NIP atau NIDN</summary>
+                            <form method="post" th:action="@{/admin/pemegang/{id}/nip(id=${h.id()})}">
+                                <input type="hidden" name="positionId" th:value="${s.id()}">
+                                <p class="muted">NIP dan NIDN tidak tercantum di sertifikat. Koreksi tercatat di
+                                    audit log; sertifikat tidak berubah.</p>
+                                <label th:for="'nip-' + ${h.id()}">NIP</label>
+                                <input th:id="'nip-' + ${h.id()}" name="nip" class="text-input" th:value="${h.nip()}"
+                                       required>
+                                <label th:for="'nidn-' + ${h.id()}">NIDN</label>
+                                <input th:id="'nidn-' + ${h.id()}" name="nidn" class="text-input" inputmode="numeric"
+                                       pattern="[0-9]{10}" th:value="${h.nidn()}">
+                                <label th:for="'nipReason-' + ${h.id()}">Alasan</label>
+                                <textarea th:id="'nipReason-' + ${h.id()}" name="reason" rows="2" required></textarea>
+                                <button type="submit" class="button button-secondary">Simpan koreksi</button>
+                            </form>
+                        </details>
                     </td>
                 </tr>
                 </th:block>
@@ -99,6 +132,22 @@
             </table>
         </div>
     </section>
+
+    <form class="card" method="post" data-section="rename-position"
+          th:if="${s.type().name() == 'PERSONAL' and s.endedAt() == null}"
+          th:action="@{/admin/penanda-tangan/{id}/nama-jabatan(id=${s.id()})}">
+        <h2>Ubah nama jabatan</h2>
+        <p class="muted">Untuk jabatan yang berganti nama dengan tugas yang sama, misalnya karena perubahan statuta.
+            Kode jabatan, aplikasi, pemegang, dan dokumen yang menunggu tidak berubah. Nama jabatan tercantum di
+            sertifikat, sehingga sertifikat pemegangnya dicabut dan pemegang mengaktifkan ulang tanda tangannya.
+            Dokumen yang sudah ditandatangani tetap mencantumkan nama jabatan lama. Jika tugas jabatan dipecah atau
+            digabung, buat jabatan baru.</p>
+        <label for="title">Nama jabatan</label>
+        <input id="title" name="title" class="text-input" th:value="${s.roleLabel()}" required>
+        <label for="titleReason">Alasan</label>
+        <textarea id="titleReason" name="reason" rows="2" required></textarea>
+        <button type="submit" class="button button-secondary">Ubah nama jabatan</button>
+    </form>
 
     <form class="card form-grid" method="post" enctype="multipart/form-data" data-section="appoint"
           th:if="${s.type().name() == 'PERSONAL' and s.endedAt() == null}"

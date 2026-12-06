@@ -49,4 +49,6 @@ Indonesian regulation describes electronic signatures in terms of a signer (*pen
 
 `signer_certificates.holder_id` and `signing_requests.holder_id` point to the holder for a personal signer and are null for an institutional key.
 
+A holder's `display_name`, `nip`, `nidn` and a position's `position` (title) may be changed while not ended, each audited with old and new value and a reason. `display_name` and `position` are in the certificate subject, so a change revokes the holder's active certificate (reason "Nama diubah" or "Nama jabatan diubah"); the holding continues and becomes pending activation, and its waiting requests stay pending. `signing_requests.signer_name` and `signer_title` record the name and title at signing, so verification of earlier documents shows what was signed.
+
 Enforced with check and exclusion constraints, not application-side defaults.

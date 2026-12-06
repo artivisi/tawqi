@@ -28,16 +28,16 @@ public class PositionHolder extends BaseAuditableEntity {
     @JoinColumn(name = "portal_account_id", nullable = false, updatable = false)
     private PortalAccount portalAccount;
 
-    /** Certificate CN: the holder's name with titles, as written in the SK. */
-    @Column(name = "display_name", nullable = false, updatable = false)
+    /** Certificate CN: the holder's name with titles, as written in the SK; corrected by {@link #rename}. */
+    @Column(name = "display_name", nullable = false)
     private String displayName;
 
     /** Employee number from the SK; internal to the institution. */
-    @Column(name = "nip", nullable = false, updatable = false)
+    @Column(name = "nip", nullable = false)
     private String nip;
 
     /** Lecturers only. */
-    @Column(name = "nidn", updatable = false)
+    @Column(name = "nidn")
     private String nidn;
 
     @Column(name = "appointment_sk_number", nullable = false, updatable = false)
@@ -124,6 +124,27 @@ public class PositionHolder extends BaseAuditableEntity {
     public void acceptConsent(Instant at) {
         this.consentAcceptedAt = at;
         setUpdatedBy(portalAccount.getEmail());
+    }
+
+    /** New name with titles (degree conferred, error corrected); the caller supersedes the certificate. */
+    public void rename(String newDisplayName, String actor) {
+        requireNotEnded();
+        this.displayName = newDisplayName;
+        setUpdatedBy(actor);
+    }
+
+    /** Corrected NIP and NIDN; neither is in the certificate. */
+    public void correctIdentifiers(String newNip, String newNidn, String actor) {
+        requireNotEnded();
+        this.nip = newNip;
+        this.nidn = newNidn;
+        setUpdatedBy(actor);
+    }
+
+    private void requireNotEnded() {
+        if (isEnded()) {
+            throw new IllegalStateException("Holder " + displayName + " of " + signer.getUsername() + " has ended");
+        }
     }
 
     /** Ends the holding; the caller revokes its certificate and rejects its waiting requests. */

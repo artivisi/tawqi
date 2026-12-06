@@ -137,7 +137,7 @@ public class PortalDocumentService {
         List<OtherSigner> signers = r.getWorkflow().getSigningRequests().stream()
                 .sorted(Comparator.comparingInt(SigningRequest::getSequenceOrder))
                 .map(o -> new OtherSigner(o.getSequenceOrder(), o.signerName(),
-                        o.getSigner().roleLabel(), o.getStatus(), o.getSignedAt()))
+                        o.signerTitle(), o.getStatus(), o.getSignedAt()))
                 .toList();
         String sentBy = doc.getApiClient() != null ? doc.getApiClient().getName() : doc.getSubmittedBy();
         return new Item(doc.getId(), doc.getDocumentCode(), doc.getTitle(), doc.getDocumentType().getName(),

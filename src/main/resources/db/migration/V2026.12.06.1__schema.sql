@@ -360,6 +360,10 @@ CREATE TABLE signing_requests (
     -- signing; the application resubmits and the position routes to its next holder.
     rejection_kind VARCHAR(20),
     signed_at TIMESTAMPTZ,
+    -- Name and title as signed (certificate CN and T); the verify page shows these after a
+    -- holder or position is renamed.
+    signer_name VARCHAR(255),
+    signer_title TEXT,
     created_at TIMESTAMPTZ NOT NULL,
     created_by VARCHAR(255) NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
@@ -372,6 +376,8 @@ CREATE TABLE signing_requests (
     CONSTRAINT chk_signing_request_status CHECK (status IN ('PENDING', 'SIGNED', 'REJECTED')),
     CONSTRAINT chk_signing_request_rejection CHECK (
         (status = 'REJECTED') = (rejection_kind IS NOT NULL AND rejection_reason IS NOT NULL)),
+    CONSTRAINT chk_signing_request_signed CHECK (
+        (status = 'SIGNED') = (signed_at IS NOT NULL AND signer_name IS NOT NULL AND signer_title IS NOT NULL)),
     CONSTRAINT chk_signing_request_rejection_kind CHECK (
         rejection_kind IN ('SIGNER_REJECTED', 'HOLDER_ENDED', 'TERM_ENDED')),
     CONSTRAINT chk_signing_request_placement CHECK (

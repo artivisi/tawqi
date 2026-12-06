@@ -424,7 +424,7 @@ public class AdminQueryService {
 
     private RequestRow requestRow(SigningRequest r) {
         Signer s = r.getSigner();
-        return new RequestRow(r.getSequenceOrder(), s.getUsername(), r.signerName(), s.roleLabel(),
+        return new RequestRow(r.getSequenceOrder(), s.getUsername(), r.signerName(), r.signerTitle(),
                 r.getStatus(), r.getSignedAt(), r.getRejectionReason());
     }
 

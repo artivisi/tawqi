@@ -44,6 +44,8 @@ The request is bound at submission to the official holding the position that day
 
 The name and NIP/NIDN printed in the document come from the application. Read them from `GET /positions/{code}` when building the PDF, so they match the holder Tawqi binds the request to.
 
+The holder's name, the NIP/NIDN and the position title can change during a term (admin manual §1.5, §1.6): a degree conferred, a typing error corrected, a position renamed by statute. The position code never changes. A name or title change revokes the holder's certificate and the holder activates again: until then `GET /positions/{code}` returns `activated: false`, new submissions return `403`, and documents already waiting stay `PENDING` (no webhook) and are signed after the new activation. Read `GET /positions/{code}` for each document, not once per session. When a position's duties are split or merged, the institution creates new positions with new codes; the old code then has no holder in term (`409`).
+
 ### B. Unattended institutional signing (synchronous)
 
 The application signs with an institutional key at request time, with no official in the loop (`POST /documents/sign-now`). The response is the signed PDF. Allowed only for the document types the institution's SK lists for that key; requests for other types are refused. Used by the kiosk.
@@ -116,7 +118,7 @@ Response: `201`, body `application/pdf` (the signed PDF), with headers `X-Tawqi-
 
 | Call | Purpose |
 |---|---|
-| `GET /documents/{id}` | `id`, `documentCode`, `externalReference`, `documentType`, `title`, `status`, `verificationToken`, `verificationUrl`, `signers[]` (`username`, `name`, `nip`, `nidn`, `role`, `order`, `status`, `signedAt`, `rejectionKind`, `rejectionReason`), `createdAt`, `signedAt`, `revokedAt`, `revocationReason`. `name`, `nip`, `nidn`: the holder bound to the request; `nip` and `nidn` are null for an institutional key, `nidn` also for a holder who is not a lecturer. Use to poll if a webhook was missed |
+| `GET /documents/{id}` | `id`, `documentCode`, `externalReference`, `documentType`, `title`, `status`, `verificationToken`, `verificationUrl`, `signers[]` (`username`, `name`, `nip`, `nidn`, `role`, `order`, `status`, `signedAt`, `rejectionKind`, `rejectionReason`), `createdAt`, `signedAt`, `revokedAt`, `revocationReason`. `name` and `role`: as signed once the signer has signed (they stay when the holder or position is renamed later), current before that. `nip`, `nidn`: the holder bound to the request, current values; `nip` and `nidn` are null for an institutional key, `nidn` also for a holder who is not a lecturer. Use to poll if a webhook was missed |
 | `GET /positions/{code}` | `code`, `title`, `holder` (`name`, `nip`, `nidn`, `termStart`, `termEnd`, `activated`): the holder in term today. `404` for a position not granted to the API key, `409` when no holder is in term today (a submission would be refused). `activated: false`: the holder has not activated, and a submission returns `403`. NIP is internal to the institution: print it only on documents that carry it |
 | `GET /documents/{id}/signed.pdf` | Signed PDF, after status `SIGNED` |
 | `POST /documents/{id}/revoke` | Body `{"reason": "..."}`. Revoke a `SIGNED` document when the application cancels or reissues it. The verify page then shows it as revoked; `signed.pdf` stays available |
