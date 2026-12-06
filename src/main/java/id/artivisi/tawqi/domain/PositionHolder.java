@@ -8,6 +8,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 
 /**
  * One person in one position under one appointment SK (docs/signer-types.md). The SK names
@@ -30,6 +31,14 @@ public class PositionHolder extends BaseAuditableEntity {
     /** Certificate CN: the holder's name with titles, as written in the SK. */
     @Column(name = "display_name", nullable = false, updatable = false)
     private String displayName;
+
+    /** Employee number from the SK; internal to the institution. */
+    @Column(name = "nip", nullable = false, updatable = false)
+    private String nip;
+
+    /** Lecturers only. */
+    @Column(name = "nidn", updatable = false)
+    private String nidn;
 
     @Column(name = "appointment_sk_number", nullable = false, updatable = false)
     private String appointmentSkNumber;
@@ -64,15 +73,26 @@ public class PositionHolder extends BaseAuditableEntity {
     protected PositionHolder() {
     }
 
-    public PositionHolder(Signer position, PortalAccount account, String displayName, String appointmentSkNumber,
-                          LocalDate appointmentSkDate, String appointmentSkSha256, String appointmentSkPath,
-                          LocalDate termStart, LocalDate termEnd, String actor) {
+    /** A holder of {@code position}, which must be a position (personal), not an institutional key. */
+    public static PositionHolder appoint(Signer position, PortalAccount account, String displayName, String nip,
+                                         String nidn, String appointmentSkNumber, LocalDate appointmentSkDate,
+                                         String appointmentSkSha256, String appointmentSkPath, LocalDate termStart,
+                                         LocalDate termEnd, String actor) {
         if (position.getType() != SignerType.PERSONAL) {
             throw new IllegalArgumentException(position.getUsername() + " is not a position");
         }
+        return new PositionHolder(position, account, displayName, nip, nidn, appointmentSkNumber, appointmentSkDate,
+                appointmentSkSha256, appointmentSkPath, termStart, termEnd, actor);
+    }
+
+    private PositionHolder(Signer position, PortalAccount account, String displayName, String nip, String nidn,
+                           String appointmentSkNumber, LocalDate appointmentSkDate, String appointmentSkSha256,
+                           String appointmentSkPath, LocalDate termStart, LocalDate termEnd, String actor) {
         this.signer = position;
         this.portalAccount = account;
         this.displayName = displayName;
+        this.nip = nip;
+        this.nidn = nidn;
         this.appointmentSkNumber = appointmentSkNumber;
         this.appointmentSkDate = appointmentSkDate;
         this.appointmentSkSha256 = appointmentSkSha256;
@@ -81,6 +101,15 @@ public class PositionHolder extends BaseAuditableEntity {
         this.termEnd = termEnd;
         setCreatedBy(actor);
         setUpdatedBy(actor);
+    }
+
+    public String getNip() {
+        return nip;
+    }
+
+    /** Empty when the holder has no NIDN (not a lecturer). */
+    public Optional<String> getNidn() {
+        return Optional.ofNullable(nidn);
     }
 
     /** Within the term of office from the SK on {@code date}, and not ended. */

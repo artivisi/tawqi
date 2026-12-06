@@ -20,6 +20,8 @@ public record DemoSeed(
             String username,
             SignerType type,
             String displayName,
+            String nip,
+            String nidn,
             String email,
             String position,
             String appointmentSkNumber,

@@ -4,6 +4,7 @@ import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
+import id.artivisi.tawqi.domain.RejectionKind;
 import id.artivisi.tawqi.domain.DocumentType;
 import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.SignaturePlacement;
@@ -228,7 +229,7 @@ public class SigningService {
                 "signedSha256", Commands.sha256Hex(signed)));
         events.publishEvent(new SignatureMade(request.getId(), ipAddress));
         if (allSigned) {
-            events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null));
+            events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null, null));
         } else {
             workflow.getSigningRequests().stream()
                     .filter(r -> r.getSequenceOrder() == request.getSequenceOrder() + 1)
@@ -248,16 +249,15 @@ public class SigningService {
         SigningRequest request = pendingRequest(workflow(doc), signer, doc);
         String actor = request.getHolder().getPortalAccount().getEmail();
 
-        request.setStatus(SigningRequestStatus.REJECTED);
-        request.setRejectionReason(reason);
-        request.setUpdatedBy(actor);
+        request.reject(RejectionKind.SIGNER_REJECTED, reason, actor);
         doc.setStatus(DocumentStatus.REJECTED);
         doc.setUpdatedBy(actor);
 
         Instant now = Instant.now();
         audit(doc, "REJECTED", actor, ipAddress, Map.of("signer", signer.getUsername(),
                 "holder", request.getHolder().getId().toString(), "reason", reason));
-        events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason));
+        events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason,
+                RejectionKind.SIGNER_REJECTED));
         // The reason is free text from the signer; it is in the audit entry, not the log.
         log.info("Document {} rejected by {}", doc.getDocumentCode(), signer.getUsername());
         return doc;
@@ -265,11 +265,15 @@ public class SigningService {
 
     /**
      * Rejects every document waiting for {@code holder} (holding ended, or its term over): the
-     * application receives a REJECTED webhook with {@code reason} and resubmits; the position
-     * then routes to its next holder. Returns the number of documents rejected.
+     * application receives a REJECTED webhook with {@code kind} and {@code reason} and
+     * resubmits; the position then routes to its next holder. Returns the number of documents
+     * rejected.
      */
     @Transactional
-    public int rejectWaitingFor(PositionHolder holder, String reason, String actor) {
+    public int rejectWaitingFor(PositionHolder holder, RejectionKind kind, String reason, String actor) {
+        if (kind == RejectionKind.SIGNER_REJECTED) {
+            throw new IllegalArgumentException("A holder's departure is HOLDER_ENDED or TERM_ENDED, not " + kind);
+        }
         int rejected = 0;
         for (SigningRequest request : signingRequestRepository.findByHolderAndStatus(holder,
                 SigningRequestStatus.PENDING)) {
@@ -277,15 +281,13 @@ public class SigningService {
             if (doc.getStatus() != DocumentStatus.PENDING) {
                 continue;
             }
-            request.setStatus(SigningRequestStatus.REJECTED);
-            request.setRejectionReason(reason);
-            request.setUpdatedBy(actor);
+            request.reject(kind, reason, actor);
             doc.setStatus(DocumentStatus.REJECTED);
             doc.setUpdatedBy(actor);
             Instant now = Instant.now();
             audit(doc, "REJECTED_HOLDER_GONE", actor, null, Map.of("signer", holder.getSigner().getUsername(),
-                    "holder", holder.getId().toString(), "reason", reason));
-            events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason));
+                    "holder", holder.getId().toString(), "kind", kind.name(), "reason", reason));
+            events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason, kind));
             rejected++;
         }
         if (rejected > 0) {
@@ -367,7 +369,7 @@ public class SigningService {
         Instant now = Instant.now();
         doc.revoke(reason, actor, now);
         audit(doc, "REVOKED", actor, ipAddress, Map.of("reason", reason));
-        events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REVOKED, now, reason));
+        events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REVOKED, now, reason, null));
         log.info("Document {} revoked by {}: {}", doc.getDocumentCode(), actor, reason);
         return doc;
     }

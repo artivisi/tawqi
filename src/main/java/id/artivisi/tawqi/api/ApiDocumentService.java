@@ -132,8 +132,10 @@ public class ApiDocumentService {
         List<SignerStatus> signers = workflowRepository.findByDocument(doc)
                 .map(w -> w.getSigningRequests().stream()
                         .map(r -> new SignerStatus(r.getSigner().getUsername(), r.signerName(),
+                                r.getHolder() == null ? null : r.getHolder().getNip(),
+                                r.getHolder() == null ? null : r.getHolder().getNidn().orElse(null),
                                 r.getSigner().roleLabel(), r.getSequenceOrder(), r.getStatus(), r.getSignedAt(),
-                                r.getRejectionReason()))
+                                r.getRejectionKind(), r.getRejectionReason()))
                         .toList())
                 .orElseThrow(() -> new IllegalStateException("No workflow for document " + doc.getDocumentCode()));
         return new DocumentResponse(doc.getId(), doc.getDocumentCode(), doc.getExternalReference(),

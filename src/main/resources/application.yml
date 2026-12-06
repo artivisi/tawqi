@@ -60,6 +60,10 @@ management:
       mode: full
 
 server:
+  tomcat:
+    # Multipart parts per request; Tomcat's default (10) is below the SK appointment form (11
+    # fields + CSRF token).
+    max-part-count: 30
   servlet:
     session:
       # Lax, not Strict: the browser must send the session cookie on the redirect back from

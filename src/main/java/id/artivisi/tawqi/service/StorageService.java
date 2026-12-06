@@ -49,9 +49,10 @@ public class StorageService {
             throw new IllegalArgumentException("Not a SHA-256 hex digest: " + sha256);
         }
         Path relative = Path.of("appointment-sk", sha256 + ".pdf");
-        Path target = resolve(relative.toString());
+        Path directory = resolve("appointment-sk");
+        Path target = directory.resolve(sha256 + ".pdf");
         try {
-            Files.createDirectories(target.getParent());
+            Files.createDirectories(directory);
             if (!Files.exists(target)) {
                 Files.write(target, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
             }

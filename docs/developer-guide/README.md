@@ -40,7 +40,9 @@ Officials activate their signature in the portal once per position. An applicati
 
 ### Change of official
 
-The request is bound at submission to the official holding the position that day. When that official's term ends, or the admin ends the appointment early, documents still waiting for them are rejected: the webhook carries `REJECTED` with a reason starting `Jabatan berakhir:` or `Masa jabatan berakhir`. Resubmit with a new `externalReference`; the document goes to the next holder of the same position code.
+The request is bound at submission to the official holding the position that day. When that official's term ends, or the admin ends the appointment early, documents still waiting for them are rejected: the webhook carries `REJECTED` with `rejectionKind` `HOLDER_ENDED` (ended early by the admin) or `TERM_ENDED` (term over). Neither is the official's decision: resubmit with a new `externalReference`, and the document goes to the next holder of the same position code. `SIGNER_REJECTED` is the official's own refusal.
+
+The name and NIP/NIDN printed in the document come from the application. Read them from `GET /positions/{code}` when building the PDF, so they match the holder Tawqi binds the request to.
 
 ### B. Unattended institutional signing (synchronous)
 
@@ -114,7 +116,8 @@ Response: `201`, body `application/pdf` (the signed PDF), with headers `X-Tawqi-
 
 | Call | Purpose |
 |---|---|
-| `GET /documents/{id}` | `id`, `documentCode`, `externalReference`, `documentType`, `title`, `status`, `verificationToken`, `verificationUrl`, `signers[]` (`username`, `name`, `role`, `order`, `status`, `signedAt`, `rejectionReason`), `createdAt`, `signedAt`, `revokedAt`, `revocationReason`. Use to poll if a webhook was missed |
+| `GET /documents/{id}` | `id`, `documentCode`, `externalReference`, `documentType`, `title`, `status`, `verificationToken`, `verificationUrl`, `signers[]` (`username`, `name`, `nip`, `nidn`, `role`, `order`, `status`, `signedAt`, `rejectionKind`, `rejectionReason`), `createdAt`, `signedAt`, `revokedAt`, `revocationReason`. `name`, `nip`, `nidn`: the holder bound to the request; `nip` and `nidn` are null for an institutional key, `nidn` also for a holder who is not a lecturer. Use to poll if a webhook was missed |
+| `GET /positions/{code}` | `code`, `title`, `holder` (`name`, `nip`, `nidn`, `termStart`, `termEnd`, `activated`): the holder in term today. `404` for a position not granted to the API key, `409` when no holder is in term today (a submission would be refused). `activated: false`: the holder has not activated, and a submission returns `403`. NIP is internal to the institution: print it only on documents that carry it |
 | `GET /documents/{id}/signed.pdf` | Signed PDF, after status `SIGNED` |
 | `POST /documents/{id}/revoke` | Body `{"reason": "..."}`. Revoke a `SIGNED` document when the application cancels or reissues it. The verify page then shows it as revoked; `signed.pdf` stays available |
 
@@ -127,10 +130,11 @@ An application sees only the documents it submitted; any other ID returns `404`.
 
   ```json
   { "documentId": "…", "externalReference": "silincah:surat:8f2c…", "documentCode": "STMIK-2026-00123",
-    "status": "REJECTED", "timestamp": "2026-11-26T03:12:45.120Z", "reason": "Tanggal salah" }
+    "status": "REJECTED", "timestamp": "2026-11-26T03:12:45.120Z", "reason": "Tanggal salah",
+    "rejectionKind": "SIGNER_REJECTED" }
   ```
 
-  `reason` is present for `REJECTED` and `REVOKED`.
+  `reason` is present for `REJECTED` and `REVOKED`. `rejectionKind` is present for `REJECTED` only: `SIGNER_REJECTED` (the official refused; show the reason), `HOLDER_ENDED` or `TERM_ENDED` (the holder left before signing; resubmit). Branch on `rejectionKind`, not on the text of `reason`.
 - Headers: `X-Tawqi-Signature: sha256=<hex HMAC-SHA256 of the raw body, keyed with the webhook secret>`, `X-Tawqi-Event` (the status), `X-Tawqi-Delivery` (delivery ID, the same on every retry: use it to drop duplicates). The webhook secret is issued once, with the API key. Reject unsigned or mismatched calls; compare in constant time.
 - Any `2xx` is success. Otherwise Tawqi retries 3 times, 30, 60 and 90 seconds apart, with a 10-second timeout per call and no redirects, then marks the delivery failed and shows it on the admin page. Retries send byte-identical bodies. The application must also reconcile by polling `GET /documents/{id}` for documents left `PENDING` longer than expected.
 - Handlers must be idempotent: the same event can arrive more than once.

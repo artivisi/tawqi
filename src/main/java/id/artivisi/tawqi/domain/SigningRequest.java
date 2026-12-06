@@ -38,6 +38,10 @@ public class SigningRequest extends BaseAuditableEntity {
     @Column(name = "rejection_reason")
     private String rejectionReason;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "rejection_kind")
+    private RejectionKind rejectionKind;
+
     @Column(name = "signed_at")
     private Instant signedAt;
 
@@ -93,8 +97,19 @@ public class SigningRequest extends BaseAuditableEntity {
         return rejectionReason;
     }
 
-    public void setRejectionReason(String rejectionReason) {
-        this.rejectionReason = rejectionReason;
+    public RejectionKind getRejectionKind() {
+        return rejectionKind;
+    }
+
+    /** Sets status REJECTED with its kind and reason. */
+    public void reject(RejectionKind kind, String reason, String actor) {
+        if (kind == null || reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("A rejection needs a kind and a reason");
+        }
+        this.status = SigningRequestStatus.REJECTED;
+        this.rejectionKind = kind;
+        this.rejectionReason = reason;
+        setUpdatedBy(actor);
     }
 
     public SignaturePlacement getPlacement() {

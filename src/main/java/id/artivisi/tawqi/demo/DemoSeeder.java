@@ -203,7 +203,8 @@ public class DemoSeeder implements ApplicationRunner {
                 .orElseGet(() -> portalAccountRepository.save(PortalAccount.create(s.email(), ACTOR)));
         byte[] sk = DemoLetterRenderer.renderAppointmentSk(properties.institution().name(), s);
         String sha256 = Commands.sha256Hex(sk);
-        return holderRepository.save(new PositionHolder(position, account, s.displayName(), s.appointmentSkNumber(),
+        return holderRepository.save(PositionHolder.appoint(position, account, s.displayName(), s.nip(), s.nidn(),
+                s.appointmentSkNumber(),
                 s.appointmentSkDate(), sha256, storageService.storeAppointmentSk(sha256, sk), s.termStart(),
                 s.termEnd(), ACTOR));
     }

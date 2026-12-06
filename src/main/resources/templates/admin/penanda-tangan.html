@@ -61,6 +61,8 @@
                     <td>
                         <a th:href="@{/admin/pejabat/{id}(id=${h.accountId()})}" th:text="${h.displayName()}">Nama</a>
                         <div class="muted small" th:text="${h.email()}">email</div>
+                        <div class="muted small" data-field="nip"
+                             th:text="'NIP ' + ${h.nip()} + (${h.nidn()} != null ? ' · NIDN ' + ${h.nidn()} : '')">NIP</div>
                     </td>
                     <td>
                         <a th:href="@{/admin/pemegang/{id}/sk.pdf(id=${h.id()})}" target="_blank"
@@ -118,6 +120,19 @@
         <div>
             <input id="displayName" name="displayName" class="text-input" th:value="${appointment.displayName()}" required>
             <p class="hint">Sesuai SK. Tercantum di sertifikat dan di dokumen.</p>
+        </div>
+
+        <label for="nip">NIP</label>
+        <div>
+            <input id="nip" name="nip" class="text-input" th:value="${appointment.nip()}" required>
+            <p class="hint">Nomor induk pegawai sesuai SK. Hanya terlihat oleh admin dan aplikasi yang diberi akses ke jabatan ini.</p>
+        </div>
+
+        <label for="nidn">NIDN</label>
+        <div>
+            <input id="nidn" name="nidn" class="text-input" inputmode="numeric" pattern="[0-9]{10}"
+                   th:value="${appointment.nidn()}">
+            <p class="hint">10 digit. Kosongkan jika pemegang bukan dosen.</p>
         </div>
 
         <label for="skNumber">Nomor SK</label>

@@ -126,6 +126,10 @@ CREATE TABLE position_holders (
     portal_account_id UUID NOT NULL REFERENCES portal_accounts(id),
     -- Certificate CN: the holder's name with titles, as written in the SK.
     display_name VARCHAR(255) NOT NULL,
+    -- Nomor induk from the SK. NIP: the institution's employee number (internal; given only to
+    -- admins and to applications granted the position). NIDN: lecturers only (public).
+    nip VARCHAR(50) NOT NULL,
+    nidn VARCHAR(10),
     appointment_sk_number VARCHAR(255) NOT NULL,
     appointment_sk_date DATE NOT NULL,
     appointment_sk_sha256 VARCHAR(64) NOT NULL,
@@ -144,6 +148,7 @@ CREATE TABLE position_holders (
     updated_at TIMESTAMPTZ NOT NULL,
     updated_by VARCHAR(255) NOT NULL,
     CONSTRAINT chk_position_holder_term CHECK (term_end > term_start),
+    CONSTRAINT chk_position_holder_nidn CHECK (nidn ~ '^[0-9]{10}$'),
     CONSTRAINT chk_position_holder_sk_sha256 CHECK (appointment_sk_sha256 ~ '^[0-9a-f]{64}$'),
     CONSTRAINT chk_position_holder_ended
         CHECK ((ended_at IS NULL) = (end_reason IS NULL) AND (ended_at IS NULL) = (ended_by IS NULL)),
@@ -351,6 +356,9 @@ CREATE TABLE signing_requests (
     sequence_order INT NOT NULL,
     status VARCHAR(20) NOT NULL,
     rejection_reason TEXT,
+    -- SIGNER_REJECTED: the signer's decision. HOLDER_ENDED, TERM_ENDED: the holder left before
+    -- signing; the application resubmits and the position routes to its next holder.
+    rejection_kind VARCHAR(20),
     signed_at TIMESTAMPTZ,
     created_at TIMESTAMPTZ NOT NULL,
     created_by VARCHAR(255) NOT NULL,
@@ -362,6 +370,10 @@ CREATE TABLE signing_requests (
     placement_width REAL NOT NULL,
     placement_height REAL NOT NULL,
     CONSTRAINT chk_signing_request_status CHECK (status IN ('PENDING', 'SIGNED', 'REJECTED')),
+    CONSTRAINT chk_signing_request_rejection CHECK (
+        (status = 'REJECTED') = (rejection_kind IS NOT NULL AND rejection_reason IS NOT NULL)),
+    CONSTRAINT chk_signing_request_rejection_kind CHECK (
+        rejection_kind IN ('SIGNER_REJECTED', 'HOLDER_ENDED', 'TERM_ENDED')),
     CONSTRAINT chk_signing_request_placement CHECK (
         placement_page <> 0 AND placement_x >= 0 AND placement_y >= 0
         AND placement_width > 0 AND placement_height > 0),

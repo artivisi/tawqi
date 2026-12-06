@@ -78,7 +78,8 @@ class WebhookTest {
         @SuppressWarnings("unchecked") Map<String, Object> signed = JSON.readValue(calls.get(0).body(), Map.class);
         assertThat(signed.get("status")).isEqualTo("SIGNED");
         assertThat(signed.get("documentId")).isEqualTo(id.toString());
-        assertThat(signed).containsKeys("externalReference", "documentCode", "timestamp").doesNotContainKey("reason");
+        assertThat(signed).containsKeys("externalReference", "documentCode", "timestamp")
+                .doesNotContainKeys("reason", "rejectionKind");
         Map<?, ?> revoked = JSON.readValue(calls.get(1).body(), Map.class);
         assertThat(revoked.get("status")).isEqualTo("REVOKED");
         assertThat(revoked.get("reason")).isEqualTo("Diterbitkan ulang");
@@ -95,6 +96,7 @@ class WebhookTest {
         Map<?, ?> body = JSON.readValue(WebhookReceiver.received(path).getFirst().body(), Map.class);
         assertThat(body.get("status")).isEqualTo("REJECTED");
         assertThat(body.get("reason")).isEqualTo("Tanggal salah");
+        assertThat(body.get("rejectionKind")).isEqualTo("SIGNER_REJECTED");
     }
 
     @Test

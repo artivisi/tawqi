@@ -1,6 +1,7 @@
 package id.artivisi.tawqi.api;
 
 import id.artivisi.tawqi.domain.DocumentStatus;
+import id.artivisi.tawqi.domain.RejectionKind;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.SigningRequestStatus;
 import id.artivisi.tawqi.domain.WorkflowType;
@@ -82,14 +83,31 @@ public final class ApiDtos {
     public record RevokeRequest(@NotBlank String reason) {
     }
 
+    /**
+     * {@code nip}, {@code nidn}: the holder bound to this request (position); null for an
+     * institutional key, {@code nidn} also null for a holder who is not a lecturer.
+     * {@code rejectionKind}, {@code rejectionReason}: set when status is REJECTED.
+     */
     public record SignerStatus(
             String username,
             String name,
+            String nip,
+            String nidn,
             String role,
             int order,
             SigningRequestStatus status,
             Instant signedAt,
+            RejectionKind rejectionKind,
             String rejectionReason) {
+    }
+
+    /** GET /positions/{code}: the position and its holder in term today. */
+    public record PositionResponse(String code, String title, Holder holder) {
+    }
+
+    /** {@code nidn} null when the holder is not a lecturer. {@code activated}: may sign now. */
+    public record Holder(String name, String nip, String nidn, LocalDate termStart, LocalDate termEnd,
+                         boolean activated) {
     }
 
     public record DocumentResponse(

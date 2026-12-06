@@ -165,9 +165,10 @@ class SigningServiceTest {
 
         assertThat(positionService.rejectWaitingForTermsOver()).isGreaterThanOrEqualTo(1);
         assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.REJECTED);
-        assertThat(jdbc.queryForObject("SELECT rejection_reason FROM signing_requests sr "
-                + "JOIN signing_workflows w ON w.id = sr.workflow_id WHERE w.document_id = ?", String.class,
-                doc.getId())).isEqualTo("Masa jabatan berakhir " + yesterday);
+        assertThat(jdbc.queryForMap("SELECT rejection_kind, rejection_reason FROM signing_requests sr "
+                + "JOIN signing_workflows w ON w.id = sr.workflow_id WHERE w.document_id = ?", doc.getId()))
+                .containsEntry("rejection_kind", "TERM_ENDED")
+                .containsEntry("rejection_reason", "Masa jabatan berakhir " + yesterday);
         assertThat(positionService.rejectWaitingForTermsOver()).isZero();
     }
 

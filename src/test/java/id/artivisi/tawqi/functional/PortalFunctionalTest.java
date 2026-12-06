@@ -23,6 +23,7 @@ import id.artivisi.tawqi.ui.PlaywrightTestBase;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -280,7 +281,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         var position = positionService.createPosition(new PositionService.NewPosition(username, "Wakil Ketua I",
                 Set.of(letterType), Set.of(clientName)), "test", null);
         positionService.appoint(new PositionService.Appointment(position.getId(), email, "Endy Muhardin, S.T., M.E.",
-                "003/SK-SDM/STMIK-TZK/II/2024", LocalDate.of(2024, 2, 19), termStart, LocalDate.now().plusYears(1),
+                "2024020001", Optional.empty(), "003/SK-SDM/STMIK-TZK/II/2024", LocalDate.of(2024, 2, 19), termStart, LocalDate.now().plusYears(1),
                 Fixtures.pdf(1), true), "test", null);
     }
 

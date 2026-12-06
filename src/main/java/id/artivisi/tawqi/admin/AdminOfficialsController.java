@@ -14,6 +14,7 @@ import java.time.LocalDate;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.ContentDisposition;
@@ -101,7 +102,7 @@ public class AdminOfficialsController {
     }
 
     /** Appointment of a holder, from the SK; the SK PDF is uploaded with it. */
-    public record AppointmentForm(String email, String displayName, String skNumber,
+    public record AppointmentForm(String email, String displayName, String nip, String nidn, String skNumber,
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate skDate,
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate termStart,
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate termEnd,
@@ -115,7 +116,7 @@ public class AdminOfficialsController {
                           RedirectAttributes redirect) {
         try {
             var holder = adminService.appoint(new PositionService.Appointment(id, form.email(), trim(form.displayName()),
-                    trim(form.skNumber()), form.skDate(), form.termStart(), form.termEnd(),
+                    trim(form.nip()), Optional.ofNullable(trim(form.nidn())).filter(n -> !n.isEmpty()), trim(form.skNumber()), form.skDate(), form.termStart(), form.termEnd(),
                     skFile == null ? null : skFile.getBytes(), form.emailNamedInSk()), Actor.email(user),
                     Actor.ip(request));
             redirect.addFlashAttribute(Actor.DONE, holder.getDisplayName() + " ditetapkan sebagai "
@@ -199,7 +200,7 @@ public class AdminOfficialsController {
         model.addAttribute("documentTypes", queries.documentTypes());
         model.addAttribute("allowedDomains", properties.portal().allowedEmailDomains());
         if (!model.containsAttribute("appointment")) {
-            model.addAttribute("appointment", new AppointmentForm(null, null, null, null, null, null, false));
+            model.addAttribute("appointment", new AppointmentForm(null, null, null, null, null, null, null, null, false));
         }
         return "admin/penanda-tangan";
     }

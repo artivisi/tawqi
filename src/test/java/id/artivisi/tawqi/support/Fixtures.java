@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -79,7 +80,7 @@ public class Fixtures {
     public PositionHolder appoint(Signer position, String email, String displayName, LocalDate termStart,
                                   LocalDate termEnd) {
         return positionService.appoint(new PositionService.Appointment(position.getId(), email, displayName,
-                "SK-001/2026", LocalDate.of(2026, 1, 2), termStart, termEnd, pdf(1), true), "test", null);
+                "1990010120260101", Optional.of("0101019001"), "SK-001/2026", LocalDate.of(2026, 1, 2), termStart, termEnd, pdf(1), true), "test", null);
     }
 
     public Signer activeInstitutionalSigner(String displayName, String unit, Set<String> documentTypes) {

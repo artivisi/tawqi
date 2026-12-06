@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import id.artivisi.tawqi.TawqiTestConfig;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.service.ApiClientService;
+import id.artivisi.tawqi.service.PositionService;
 import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.service.VerificationService;
 import id.artivisi.tawqi.support.Fixtures;
@@ -44,6 +45,8 @@ class DocumentApiTest {
     private SigningService signingService;
     @Autowired
     private VerificationService verificationService;
+    @Autowired
+    private PositionService positionService;
 
     private RestClient sign;
     private String letterType;
@@ -52,6 +55,7 @@ class DocumentApiTest {
     private Signer outsider;
     private Signer kiosk;
     private String silincahKey;
+    private String silincahName;
     private String kioskKey;
 
     @BeforeEach
@@ -63,7 +67,8 @@ class DocumentApiTest {
         outsider = fixtures.activePersonalSigner("Dr. Lain", "Ketua Program Studi MI", Set.of(letterType));
         kiosk = fixtures.activeInstitutionalSigner("Layanan Akademik Mandiri", "Bagian Akademik", Set.of(letterType));
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        silincahKey = apiClientService.create("silincah-" + suffix, Set.of(letterType),
+        silincahName = "silincah-" + suffix;
+        silincahKey = apiClientService.create(silincahName, Set.of(letterType),
                 Set.of(kaprodi.getUsername()), "test").apiKey();
         kioskKey = apiClientService.create("kiosk-" + suffix, Set.of(letterType),
                 Set.of(kiosk.getUsername()), "test").apiKey();
@@ -93,12 +98,52 @@ class DocumentApiTest {
                     assertThat(s.get("username")).isEqualTo(kaprodi.getUsername());
                     assertThat(s.get("status")).isEqualTo("SIGNED");
                     assertThat(s.get("role")).isEqualTo("Ketua Program Studi SI");
+                    assertThat(s.get("name")).isEqualTo("Dr. Ahmad Fauzi");
+                    assertThat(s.get("nip")).isEqualTo("1990010120260101");
+                    assertThat(s.get("nidn")).isEqualTo("0101019001");
+                    assertThat(s.get("rejectionKind")).isNull();
                 });
 
         ResponseEntity<byte[]> pdf = get(silincahKey, "/api/v1/documents/" + id + "/signed.pdf", byte[].class);
         assertThat(pdf.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(pdf.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
         assertThat(verificationService.verifyPdf(pdf.getBody()).valid()).isTrue();
+    }
+
+    // ------------------------------------------------------------------ positions
+
+    /** The holder in term today, as the application prints it beside the signature. */
+    @Test
+    void positionReturnsHolderInTerm() {
+        ResponseEntity<Map> response = get(silincahKey, "/api/v1/positions/" + kaprodi.getUsername(), Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(response.getBody()).containsEntry("code", kaprodi.getUsername())
+                .containsEntry("title", "Ketua Program Studi SI");
+        assertThat((Map<String, Object>) response.getBody().get("holder"))
+                .containsEntry("name", "Dr. Ahmad Fauzi")
+                .containsEntry("nip", "1990010120260101")
+                .containsEntry("nidn", "0101019001")
+                .containsEntry("activated", true)
+                .containsKeys("termStart", "termEnd");
+    }
+
+    /** Not granted to the client, or an institutional key: 404, as if it did not exist. */
+    @Test
+    void positionNotGrantedIsNotFound() {
+        assertThat(get(silincahKey, "/api/v1/positions/" + outsider.getUsername(), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+        assertThat(get(kioskKey, "/api/v1/positions/" + kiosk.getUsername(), Map.class).getStatusCode())
+                .isEqualTo(HttpStatus.NOT_FOUND);
+    }
+
+    @Test
+    void positionWithoutHolderInTermIsConflict() {
+        String code = "waket3-" + UUID.randomUUID().toString().substring(0, 8);
+        positionService.createPosition(new PositionService.NewPosition(code, "Wakil Ketua III", Set.of(letterType),
+                Set.of(silincahName)), "test", null);
+        ResponseEntity<Map> response = get(silincahKey, "/api/v1/positions/" + code, Map.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        assertThat((String) response.getBody().get("detail")).contains("has no holder in term on");
     }
 
     @Test

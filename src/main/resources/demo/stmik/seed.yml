@@ -17,6 +17,8 @@ seed:
     - username: ketua
       type: PERSONAL
       display-name: Dr. Hendra Kusuma, M.T.
+      nip: "1998030012"
+      nidn: "0412037001"
       email: ketua@demo.invalid
       position: Ketua
       appointment-sk-number: 012/SK/YYS/IX/2025
@@ -27,6 +29,8 @@ seed:
     - username: waket1
       type: PERSONAL
       display-name: Dr. Rina Hartati, M.Kom.
+      nip: "2005090015"
+      nidn: "0423078202"
       email: waket1@demo.invalid
       position: Wakil Ketua I Bidang Akademik
       appointment-sk-number: 015/SK/KET/IX/2025
@@ -37,6 +41,8 @@ seed:
     - username: kaprodi.si
       type: PERSONAL
       display-name: Budi Santoso, S.Kom., M.Kom.
+      nip: "2012100021"
+      nidn: "0415098803"
       email: kaprodi.si@demo.invalid
       position: Ketua Program Studi Sistem Informasi
       appointment-sk-number: 021/SK/KET/X/2025

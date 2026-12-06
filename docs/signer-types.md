@@ -45,7 +45,7 @@ Indonesian regulation describes electronic signatures in terms of a signer (*pen
 | `display_name`, `unit_name`, `authorising_sk_number`, `authorising_sk_date`, `accountable_position` | Null | Required |
 | Allowed document types (`signer_document_types`) | From the regulation, per position | Allow-list from the SK |
 
-`position_holders` (personal only): `signer_id`, `portal_account_id`, `display_name`, `appointment_sk_number`, `appointment_sk_date`, `appointment_sk_sha256`, `appointment_sk_path`, `term_start`, `term_end`, `consent_accepted_at`, `ended_at`/`end_reason`/`ended_by`.
+`position_holders` (personal only): `signer_id`, `portal_account_id`, `display_name`, `nip`, `nidn` (lecturers only), `appointment_sk_number`, `appointment_sk_date`, `appointment_sk_sha256`, `appointment_sk_path`, `term_start`, `term_end`, `consent_accepted_at`, `ended_at`/`end_reason`/`ended_by`.
 
 `signer_certificates.holder_id` and `signing_requests.holder_id` point to the holder for a personal signer and are null for an institutional key.
 

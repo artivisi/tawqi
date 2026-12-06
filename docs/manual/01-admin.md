@@ -57,6 +57,8 @@ Buka jabatan, lalu isi Tetapkan pemegang jabatan:
 | File SK (PDF) | Hasil pindai atau PDF asli SK pengangkatan |
 | Email Google institusi | SK pengangkatan |
 | Nama lengkap dan gelar | SK pengangkatan |
+| NIP | SK pengangkatan |
+| NIDN (khusus dosen, 10 digit) | SK pengangkatan; kosongkan jika pejabat bukan dosen |
 | Nomor dan tanggal SK | SK pengangkatan |
 | Masa jabatan (mulai dan berakhir) | SK pengangkatan |
 
@@ -65,6 +67,8 @@ Centang pernyataan bahwa SK mencantumkan email tersebut, lalu Tetapkan.
 ![Formulir penetapan pemegang jabatan](screenshots/admin/tetapkan-pemegang.png)
 
 Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). File SK disimpan beserta sidik SHA-256-nya, yang tercatat di _audit log_ (`APPOINTED`). File SK dapat dibuka lagi dari daftar pemegang jabatan.
+
+Nama, NIP, dan NIDN diberikan kepada aplikasi yang diberi akses ke jabatan, agar aplikasi mencetak data pejabat yang sama dengan yang menandatangani. NIP tidak tampil di halaman verifikasi publik.
 
 Satu orang dapat memegang beberapa jabatan; semuanya masuk ke satu akun. Masa jabatan dua pemegang dari jabatan yang sama tidak boleh tumpang tindih.
 

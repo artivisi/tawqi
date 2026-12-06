@@ -12,6 +12,7 @@ import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.MailMessage;
 import id.artivisi.tawqi.domain.PortalAccount;
 import id.artivisi.tawqi.domain.Signer;
+import id.artivisi.tawqi.domain.RejectionKind;
 import id.artivisi.tawqi.domain.SigningRequestStatus;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.AuditEntryRepository;
@@ -123,6 +124,8 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         page.setInputFiles("#skFile", new FilePayload("sk-009.pdf", "application/pdf", sk));
         page.fill("#email", email);
         page.fill("#displayName", "Wahyudin, S.Kom., M.E.");
+        page.fill("#nip", "2024020009");
+        page.fill("#nidn", "0412058801");
         page.fill("#skNumber", "009/SK-SDM/STMIK-TZK/II/2024");
         page.fill("#skDate", "2024-02-19");
         page.fill("#termStart", "2024-02-19");
@@ -135,6 +138,8 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("tr[data-holder='" + email + "'] [data-state]"))
                 .hasAttribute("data-state", "AWAITING_ACTIVATION");
         assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "AWAITING_ACTIVATION");
+        assertThat(page.locator("tr[data-holder='" + email + "'] [data-field=nip]"))
+                .hasText("NIP 2024020009 · NIDN 0412058801");
         assertThat(await().atMost(Duration.ofSeconds(20)).until(() -> Mailbox.to(email), m -> !m.isEmpty())
                 .getFirst().subject()).startsWith("Aktivasi tanda tangan elektronik");
         assertThat(page.locator("tr[data-action=APPOINTED]")).containsText(Commands.sha256Hex(sk));
@@ -155,6 +160,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         page.setInputFiles("#skFile", new FilePayload("sk.pdf", "application/pdf", Fixtures.pdf(1)));
         page.fill("#email", "baru." + id + "@test.local");
         page.fill("#displayName", "Dr. Baru, M.T.");
+        page.fill("#nip", "2026010020");
         page.fill("#skNumber", "020/SK/2026");
         page.fill("#skDate", LocalDate.now().toString());
         page.fill("#termStart", LocalDate.now().toString());
@@ -176,6 +182,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         page.setInputFiles("#skFile", new FilePayload("sk.pdf", "application/pdf", Fixtures.pdf(1)));
         page.fill("#email", adminEmail);
         page.fill("#displayName", "Admin Uji");
+        page.fill("#nip", "2026010030");
         page.fill("#skNumber", "030/SK/2026");
         page.fill("#skDate", LocalDate.now().toString());
         page.fill("#termStart", LocalDate.now().toString());
@@ -215,6 +222,10 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-certificate=revoked]")).containsText("Diganti");
         assertThat(crlSerials()).contains(new BigInteger(serial.replace(":", "").replace("-", ""), 16));
         assertThat(signingService.document(waiting.getId()).getStatus()).isEqualTo(DocumentStatus.REJECTED);
+        RejectionKind kind = tx.execute(st -> signingRequestRepository.findByHolderAndStatus(
+                holderRepository.findBySignerOrderByTermStartDesc(position).getFirst(), SigningRequestStatus.REJECTED)
+                .getFirst().getRejectionKind());
+        assertThat(kind).isEqualTo(RejectionKind.HOLDER_ENDED);
 
         var next = fixtures.appoint(position, "baru." + id + "@test.local", "Dr. Baru, M.T.", LocalDate.now(),
                 LocalDate.now().plusYears(4));

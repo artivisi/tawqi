@@ -94,6 +94,9 @@ public class WebhookService {
         if (event.reason() != null) {
             body.put("reason", event.reason());
         }
+        if (event.rejectionKind() != null) {
+            body.put("rejectionKind", event.rejectionKind().name());
+        }
         WebhookDelivery delivery = deliveryRepository.save(new WebhookDelivery(doc, doc.getApiClient(),
                 event.status(), doc.getCallbackUrl(), jsonMapper.writeValueAsString(body)));
         UUID id = delivery.getId();

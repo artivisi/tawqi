@@ -4,6 +4,7 @@ import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.PortalAccount;
 import id.artivisi.tawqi.domain.PositionHolder;
+import id.artivisi.tawqi.domain.RejectionKind;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.repository.ApiClientRepository;
@@ -19,6 +20,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -37,6 +39,7 @@ public class PositionService {
 
     private static final Logger log = LoggerFactory.getLogger(PositionService.class);
     private static final Pattern CODE = Pattern.compile("^[a-z0-9][a-z0-9.-]*$");
+    private static final Pattern NIDN = Pattern.compile("^[0-9]{10}$");
     private static final byte[] PDF_MAGIC = "%PDF-".getBytes(StandardCharsets.US_ASCII);
 
     private final SignerRepository signerRepository;
@@ -109,7 +112,8 @@ public class PositionService {
      * Appointment of one person to a position, from the SK. {@code emailNamedInSk}: the admin
      * confirms the SK names {@code email} as the appointee's institutional address.
      */
-    public record Appointment(UUID positionId, String email, String displayName, String skNumber, LocalDate skDate,
+    public record Appointment(UUID positionId, String email, String displayName, String nip, Optional<String> nidn,
+                              String skNumber, LocalDate skDate,
                               LocalDate termStart, LocalDate termEnd, byte[] skPdf, boolean emailNamedInSk) {
     }
 
@@ -129,6 +133,15 @@ public class PositionService {
             throw new ConflictException("Position " + position.getUsername() + " has ended");
         }
         requireText(a.displayName(), "displayName");
+        requireText(a.nip(), "nip");
+        if (a.nidn() == null) {
+            throw new IllegalArgumentException("nidn must be an Optional");
+        }
+        a.nidn().ifPresent(n -> {
+            if (!NIDN.matcher(n).matches()) {
+                throw new InvalidRequestException("nidn", "10 digits");
+            }
+        });
         requireText(a.skNumber(), "skNumber");
         if (a.skDate() == null) {
             throw new InvalidRequestException("skDate", "required");
@@ -167,8 +180,9 @@ public class PositionService {
         String path = storageService.storeAppointmentSk(sha256, a.skPdf());
         PortalAccount account = accountRepository.findByEmail(email)
                 .orElseGet(() -> accountRepository.save(PortalAccount.create(email, actor)));
-        PositionHolder holder = holderRepository.save(new PositionHolder(position, account, a.displayName().trim(),
-                a.skNumber().trim(), a.skDate(), sha256, path, a.termStart(), a.termEnd(), actor));
+        PositionHolder holder = holderRepository.save(PositionHolder.appoint(position, account, a.displayName().trim(),
+                a.nip().trim(), a.nidn().orElse(null), a.skNumber().trim(), a.skDate(), sha256, path, a.termStart(),
+                a.termEnd(), actor));
         account.getHoldings().add(holder);
         position.getHolders().add(holder);
 
@@ -176,6 +190,8 @@ public class PositionService {
         details.put("position", position.getUsername());
         details.put("email", email);
         details.put("displayName", holder.getDisplayName());
+        details.put("nip", holder.getNip());
+        holder.getNidn().ifPresent(n -> details.put("nidn", n));
         details.put("skNumber", holder.getAppointmentSkNumber());
         details.put("skDate", holder.getAppointmentSkDate().toString());
         details.put("skSha256", sha256);
@@ -213,7 +229,8 @@ public class PositionService {
             openBaoPkiService.revokeCertificate(cert.getCertificateSerial());
             details.put("revokedCertificate", cert.getCertificateSerial());
         });
-        details.put("rejectedDocuments", signingService.rejectWaitingFor(holder, "Jabatan berakhir: " + reason.trim(),
+        details.put("rejectedDocuments", signingService.rejectWaitingFor(holder, RejectionKind.HOLDER_ENDED,
+                "Jabatan berakhir: " + reason.trim(),
                 actor));
         auditService.log("PositionHolder", holderId, "ENDED", actor, details, ipAddress);
         log.info("Holder {} of {} ended by {}", holder.getPortalAccount().getEmail(), holder.getSigner().getUsername(),
@@ -229,7 +246,8 @@ public class PositionService {
         LocalDate today = LocalDate.now(properties.institution().timeZone());
         int rejected = 0;
         for (PositionHolder holder : holderRepository.findByEndedAtIsNullAndTermEndBefore(today)) {
-            rejected += signingService.rejectWaitingFor(holder, "Masa jabatan berakhir " + holder.getTermEnd(),
+            rejected += signingService.rejectWaitingFor(holder, RejectionKind.TERM_ENDED,
+                    "Masa jabatan berakhir " + holder.getTermEnd(),
                     "system");
         }
         return rejected;

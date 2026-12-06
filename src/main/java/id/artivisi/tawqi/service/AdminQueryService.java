@@ -156,7 +156,8 @@ public class AdminQueryService {
     }
 
     public record HolderRow(UUID id, UUID positionId, String positionCode, String title, UUID accountId,
-                            String email, String displayName, String skNumber, LocalDate skDate, String skSha256,
+                            String email, String displayName, String nip, String nidn, String skNumber,
+                            LocalDate skDate, String skSha256,
                             LocalDate termStart, LocalDate termEnd, HolderState state, Instant consentAcceptedAt,
                             Instant endedAt, String endReason, String endedBy, long pendingRequests) {
     }
@@ -288,8 +289,8 @@ public class AdminQueryService {
 
     private HolderRow holderRow(PositionHolder h) {
         return new HolderRow(h.getId(), h.getSigner().getId(), h.getSigner().getUsername(), h.getPosition(),
-                h.getPortalAccount().getId(), h.getPortalAccount().getEmail(), h.getDisplayName(),
-                h.getAppointmentSkNumber(), h.getAppointmentSkDate(), h.getAppointmentSkSha256(), h.getTermStart(),
+                h.getPortalAccount().getId(), h.getPortalAccount().getEmail(), h.getDisplayName(), h.getNip(),
+                h.getNidn().orElse(null), h.getAppointmentSkNumber(), h.getAppointmentSkDate(), h.getAppointmentSkSha256(), h.getTermStart(),
                 h.getTermEnd(), holderState(h), h.getConsentAcceptedAt(), h.getEndedAt(), h.getEndReason(),
                 h.getEndedBy(), requestRepository.findByHolderAndStatus(h, SigningRequestStatus.PENDING).size());
     }
