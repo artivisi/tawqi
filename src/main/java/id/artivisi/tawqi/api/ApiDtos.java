@@ -102,12 +102,16 @@ public final class ApiDtos {
     }
 
     /** GET /positions/{code}: the position and its holder in term today. */
+    /** {@code holder} null only in GET /positions, for a position with no holder in term today. */
     public record PositionResponse(String code, String title, Holder holder) {
     }
 
-    /** {@code nidn} null when the holder is not a lecturer. {@code activated}: may sign now. */
-    public record Holder(String name, String nip, String nidn, LocalDate termStart, LocalDate termEnd,
-                         boolean activated) {
+    /**
+     * {@code email}: the holder's institutional Google account, as named in the SK.
+     * {@code nidn} null when the holder is not a lecturer. {@code activated}: may sign now.
+     */
+    public record Holder(String name, String email, String nip, String nidn, LocalDate termStart,
+                         LocalDate termEnd, boolean activated) {
     }
 
     public record DocumentResponse(

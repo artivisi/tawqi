@@ -121,6 +121,7 @@ class DocumentApiTest {
                 .containsEntry("title", "Ketua Program Studi SI");
         assertThat((Map<String, Object>) response.getBody().get("holder"))
                 .containsEntry("name", "Dr. Ahmad Fauzi")
+                .containsEntry("email", kaprodi.getUsername() + "@test.local")
                 .containsEntry("nip", "1990010120260101")
                 .containsEntry("nidn", "0101019001")
                 .containsEntry("activated", true)
@@ -144,6 +145,25 @@ class DocumentApiTest {
         ResponseEntity<Map> response = get(silincahKey, "/api/v1/positions/" + code, Map.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat((String) response.getBody().get("detail")).contains("has no holder in term on");
+    }
+
+    /** Every position granted to the client; a position with no holder in term today has a null holder. */
+    @Test
+    void positionsListsGrantedPositionsOnly() {
+        String code = "waket3-" + UUID.randomUUID().toString().substring(0, 8);
+        positionService.createPosition(new PositionService.NewPosition(code, "Wakil Ketua III", Set.of(letterType),
+                Set.of(silincahName)), "test", null);
+        ResponseEntity<List> response = get(silincahKey, "/api/v1/positions", List.class);
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        List<Map<String, Object>> positions = response.getBody();
+        assertThat(positions).extracting(p -> p.get("code"))
+                .containsExactlyInAnyOrder(kaprodi.getUsername(), code);
+        assertThat(positions).filteredOn(p -> p.get("code").equals(code)).singleElement()
+                .satisfies(p -> assertThat(p.get("holder")).isNull());
+        assertThat(positions).filteredOn(p -> p.get("code").equals(kaprodi.getUsername())).singleElement()
+                .satisfies(p -> assertThat((Map<String, Object>) p.get("holder"))
+                        .containsEntry("email", kaprodi.getUsername() + "@test.local"));
+        assertThat(get(kioskKey, "/api/v1/positions", List.class).getBody()).isEmpty();
     }
 
     @Test
