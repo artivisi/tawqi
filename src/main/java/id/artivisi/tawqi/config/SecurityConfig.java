@@ -107,7 +107,7 @@ public class SecurityConfig {
                         .logoutSuccessUrl("/masuk?keluar"))
                 .headers(h -> h
                         .contentSecurityPolicy(csp -> csp.policyDirectives(
-                                "default-src 'none'; style-src 'self'; img-src 'self' data:; "
+                                "default-src 'none'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
                                         + "form-action 'self'; frame-ancestors 'none'; base-uri 'none'"))
                         .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)));
         return http.build();

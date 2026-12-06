@@ -8,58 +8,52 @@
     <link rel="stylesheet" th:href="@{/css/tawqi.css}">
 </head>
 <body class="admin">
-<header class="site-header">
-    <div class="wrap site-header-row">
-        <div>
-            <p class="site-institution" th:text="${institutionName}">Institusi</p>
-            <p class="site-service">Tanda Tangan Elektronik · Admin</p>
+<div class="admin-shell">
+    <aside class="admin-sidebar">
+        <div class="brand">
+            <span class="brand-seal" aria-hidden="true"></span>
+            <div>
+                <p class="site-institution" th:text="${institutionName}">Institusi</p>
+                <p class="site-service">Admin tanda tangan elektronik</p>
+            </div>
         </div>
-        <form th:replace="~{fragments/role :: switch}"></form>
-        <form method="post" th:action="@{/keluar}" class="site-account">
-            <span th:text="${userEmail}">nama@institusi.ac.id</span>
-            <button type="submit" class="link-button">Keluar</button>
-        </form>
+        <nav class="admin-nav" aria-label="Menu admin" th:attr="data-nav-group=${navGroup}">
+            <a th:href="@{/admin}" th:classappend="${navGroup == 'RINGKASAN'} ? 'active'"
+               th:attr="aria-current=${navGroup == 'RINGKASAN'} ? 'page'">Ringkasan</a>
+            <p class="nav-heading">Pengaturan tanda tangan</p>
+            <a th:href="@{/admin/jabatan}" th:classappend="${navItem == 'jabatan'} ? 'active'">Jabatan</a>
+            <a th:href="@{/admin/pejabat}" th:classappend="${navItem == 'pejabat'} ? 'active'">Pejabat</a>
+            <a th:href="@{/admin/key-institusi}" th:classappend="${navItem == 'key-institusi'} ? 'active'">Tanda tangan otomatis</a>
+            <a th:href="@{/admin/jenis-dokumen}" th:classappend="${navItem == 'jenis-dokumen'} ? 'active'">Jenis dokumen</a>
+            <p class="nav-heading">Dokumen &amp; audit</p>
+            <a th:href="@{/admin/dokumen}" th:classappend="${navItem == 'dokumen'} ? 'active'">Dokumen</a>
+            <a th:href="@{/admin/audit}" th:classappend="${navItem == 'audit'} ? 'active'">Audit log</a>
+            <p class="nav-heading">Sistem &amp; integrasi</p>
+            <a th:href="@{/admin/aplikasi}" th:classappend="${navItem == 'aplikasi'} ? 'active'">Aplikasi</a>
+            <a th:href="@{/admin/pengiriman}" th:classappend="${navItem == 'pengiriman'} ? 'active'">Pengiriman</a>
+            <a th:href="@{/admin/sistem}" th:classappend="${navItem == 'sistem'} ? 'active'">Status sistem</a>
+            <a th:href="@{/admin/admin}" th:classappend="${navItem == 'admin'} ? 'active'">Admin</a>
+        </nav>
+    </aside>
+    <div class="admin-main">
+        <header class="admin-topbar">
+            <form th:replace="~{fragments/role :: switch}"></form>
+            <form method="post" th:action="@{/keluar}" class="site-account">
+                <span th:text="${userEmail}">nama@institusi.ac.id</span>
+                <button type="submit" class="link-button">Keluar</button>
+            </form>
+        </header>
+        <main class="admin-content">
+            <section class="status status-valid" th:if="${done != null}" data-flash="done">
+                <p th:text="${done}">Tersimpan.</p>
+            </section>
+            <section class="status status-invalid" th:if="${error != null}" data-flash="error">
+                <p class="status-label">Tidak disimpan</p>
+                <p class="code" th:text="${error}">Alasan</p>
+            </section>
+            <th:block layout:fragment="content"></th:block>
+        </main>
     </div>
-</header>
-<nav class="admin-nav" th:attr="data-nav-group=${navGroup}">
-    <div class="nav-groups">
-        <div class="wrap">
-            <a th:href="@{/admin}" th:classappend="${navGroup == 'RINGKASAN'} ? 'active'">Ringkasan</a>
-            <a th:href="@{/admin/jabatan}" th:classappend="${navGroup == 'PENGATURAN'} ? 'active'">Pengaturan tanda tangan</a>
-            <a th:href="@{/admin/dokumen}" th:classappend="${navGroup == 'DATA'} ? 'active'">Dokumen &amp; audit</a>
-            <a th:href="@{/admin/aplikasi}" th:classappend="${navGroup == 'SISTEM'} ? 'active'">Sistem &amp; integrasi</a>
-        </div>
-    </div>
-    <div class="nav-items" th:unless="${navGroup == 'RINGKASAN'}">
-        <div class="wrap" th:switch="${navGroup}">
-            <th:block th:case="'PENGATURAN'">
-                <a th:href="@{/admin/jabatan}" th:classappend="${navItem == 'jabatan'} ? 'active'">Jabatan</a>
-                <a th:href="@{/admin/pejabat}" th:classappend="${navItem == 'pejabat'} ? 'active'">Pejabat</a>
-                <a th:href="@{/admin/key-institusi}" th:classappend="${navItem == 'key-institusi'} ? 'active'">Tanda tangan otomatis</a>
-                <a th:href="@{/admin/jenis-dokumen}" th:classappend="${navItem == 'jenis-dokumen'} ? 'active'">Jenis dokumen</a>
-            </th:block>
-            <th:block th:case="'DATA'">
-                <a th:href="@{/admin/dokumen}" th:classappend="${navItem == 'dokumen'} ? 'active'">Dokumen</a>
-                <a th:href="@{/admin/audit}" th:classappend="${navItem == 'audit'} ? 'active'">Audit log</a>
-            </th:block>
-            <th:block th:case="'SISTEM'">
-                <a th:href="@{/admin/aplikasi}" th:classappend="${navItem == 'aplikasi'} ? 'active'">Aplikasi</a>
-                <a th:href="@{/admin/pengiriman}" th:classappend="${navItem == 'pengiriman'} ? 'active'">Pengiriman</a>
-                <a th:href="@{/admin/sistem}" th:classappend="${navItem == 'sistem'} ? 'active'">Status sistem</a>
-                <a th:href="@{/admin/admin}" th:classappend="${navItem == 'admin'} ? 'active'">Admin</a>
-            </th:block>
-        </div>
-    </div>
-</nav>
-<main class="wrap">
-    <section class="status status-valid" th:if="${done != null}" data-flash="done">
-        <p th:text="${done}">Tersimpan.</p>
-    </section>
-    <section class="status status-invalid" th:if="${error != null}" data-flash="error">
-        <p class="status-label">Tidak disimpan</p>
-        <p class="code" th:text="${error}">Alasan</p>
-    </section>
-    <th:block layout:fragment="content"></th:block>
-</main>
+</div>
 </body>
 </html>

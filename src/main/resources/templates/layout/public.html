@@ -9,9 +9,12 @@
 </head>
 <body class="public">
 <header class="site-header">
-    <div class="wrap">
-        <p class="site-institution" th:text="${institutionName}">Institusi</p>
-        <p class="site-service">Verifikasi Dokumen Elektronik</p>
+    <div class="wrap brand">
+        <span class="brand-seal" aria-hidden="true"></span>
+        <div>
+            <p class="site-institution" th:text="${institutionName}">Institusi</p>
+            <p class="site-service">Verifikasi dokumen elektronik</p>
+        </div>
     </div>
 </header>
 <main class="wrap" layout:fragment="content"></main>

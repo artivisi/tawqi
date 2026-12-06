@@ -8,28 +8,28 @@
 <main layout:fragment="content">
 
     <th:block th:if="${check != null}" th:switch="${check.problem() != null ? check.problem().name() : 'VALID'}">
-        <section class="status status-invalid" data-status="invalid" th:case="'NOT_A_PDF'">
+        <section class="status status-hero status-invalid" data-status="invalid" th:case="'NOT_A_PDF'">
             <p class="status-label">Bukan PDF</p>
             <p>File yang diunggah tidak dapat dibaca sebagai PDF.</p>
         </section>
-        <section class="status status-invalid" data-status="invalid" th:case="'NO_SIGNATURE'">
+        <section class="status status-hero status-invalid" data-status="invalid" th:case="'NO_SIGNATURE'">
             <p class="status-label">Tanpa tanda tangan</p>
             <p>PDF ini tidak memiliki tanda tangan elektronik.</p>
         </section>
-        <section class="status status-invalid" data-status="invalid" th:case="'MODIFIED_AFTER_SIGNING'">
+        <section class="status status-hero status-invalid" data-status="invalid" th:case="'MODIFIED_AFTER_SIGNING'">
             <p class="status-label">Diubah</p>
             <p>PDF ini diubah setelah ditandatangani.</p>
         </section>
-        <section class="status status-invalid" data-status="invalid" th:case="'FOREIGN_SIGNER'">
+        <section class="status status-hero status-invalid" data-status="invalid" th:case="'FOREIGN_SIGNER'">
             <p class="status-label">Bukan dari institusi ini</p>
             <p>Tanda tangan elektronik pada PDF ini tidak diterbitkan oleh
                 <span th:text="${institutionName}">institusi</span>.</p>
         </section>
-        <section class="status status-invalid" data-status="invalid" th:case="'INVALID_SIGNATURE'">
+        <section class="status status-hero status-invalid" data-status="invalid" th:case="'INVALID_SIGNATURE'">
             <p class="status-label">Tanda tangan tidak valid</p>
             <p>Tanda tangan elektronik pada PDF ini tidak cocok dengan isinya.</p>
         </section>
-        <section class="status status-unknown" data-status="unmatched" th:case="*">
+        <section class="status status-hero status-unknown" data-status="unmatched" th:case="*">
             <p class="status-label">Tidak terdaftar</p>
             <p>Tanda tangan elektronik pada PDF ini valid, tetapi PDF ini tidak sama dengan dokumen yang
                 tersimpan. Pindai kode QR pada dokumen untuk melihat versi yang diterbitkan.</p>

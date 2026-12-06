@@ -1,6 +1,7 @@
 package id.artivisi.tawqi.portal;
 
 import id.artivisi.tawqi.config.TawqiProperties;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.ControllerAdvice;
@@ -17,8 +18,9 @@ public class PortalModelAdvice {
     }
 
     @ModelAttribute
-    void common(Model model, @AuthenticationPrincipal PortalUser user) {
+    void common(Model model, @AuthenticationPrincipal PortalUser user, HttpServletRequest request) {
         model.addAttribute("institutionName", properties.institution().name());
+        model.addAttribute("currentPath", request.getRequestURI().substring(request.getContextPath().length()));
         if (user != null) {
             model.addAttribute("userEmail", user.email());
             model.addAttribute("activeRole", user.activeRole().name());

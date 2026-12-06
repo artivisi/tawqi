@@ -7,20 +7,20 @@
 <body>
 <main layout:fragment="content">
 
-    <section class="status status-invalid" th:if="${!doc.signatureValid}" data-status="invalid">
+    <section class="status status-hero status-invalid" th:if="${!doc.signatureValid}" data-status="invalid">
         <p class="status-label">Tanda tangan tidak valid</p>
         <p>Tanda tangan elektronik pada dokumen ini gagal diperiksa. Jangan gunakan dokumen ini sebelum
             mendapat konfirmasi dari <span th:text="${institutionName}">institusi</span>.</p>
     </section>
 
-    <section class="status status-revoked" th:if="${doc.signatureValid and doc.revoked}" data-status="revoked">
+    <section class="status status-hero status-revoked" th:if="${doc.signatureValid and doc.revoked}" data-status="revoked">
         <p class="status-label">Dicabut</p>
         <p>Dokumen ini dicabut pada <strong th:text="${@fmt.date(doc.revokedAt)}">1 Januari 2026</strong>
             dan tidak berlaku lagi.</p>
         <p>Alasan pencabutan: <span th:text="${doc.revocationReason}">alasan</span></p>
     </section>
 
-    <section class="status status-valid" th:if="${doc.signatureValid and !doc.revoked}" data-status="valid">
+    <section class="status status-hero status-valid" th:if="${doc.signatureValid and !doc.revoked}" data-status="valid">
         <p class="status-label">Sah</p>
         <p>Dokumen ini diterbitkan oleh <span th:text="${institutionName}">institusi</span> dan belum dicabut.</p>
     </section>

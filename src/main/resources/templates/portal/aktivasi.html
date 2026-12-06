@@ -80,7 +80,7 @@
         </th:block>
 
         <th:block th:if="${totpQr != null}">
-            <h2>Daftarkan aplikasi authenticator</h2>
+            <h2 th:unless="${state.pending().isEmpty()}">Daftarkan aplikasi authenticator</h2>
             <p>Pindai kode QR ini dengan Google Authenticator, Microsoft Authenticator, atau aplikasi sejenis di
                 ponsel.</p>
             <p class="qr"><img th:src="${totpQr}" width="240" height="240" alt="Kode QR pendaftaran authenticator"></p>
