@@ -1,7 +1,8 @@
 /*
- * Tawqi. Visual language of security printing: ink-green bands with guilloche linework,
- * a scalloped seal for verification states, brass reserved for the seal and the current
- * place in navigation. Mobile first: the verify page is mostly opened from a phone after
+ * Tawqi. Visual language of security printing: ink bands with guilloche linework, a
+ * scalloped seal for verification states, the accent reserved for the current place in
+ * navigation. The two brand colours come from /css/theme.css (tawqi.branding); every other
+ * shade is derived here, and the checks in TawqiProperties.Branding use the same mixes. Mobile first: the verify page is mostly opened from a phone after
  * scanning a QR code. Admin pages are desktop first.
  */
 
@@ -17,22 +18,22 @@
     src: url("../fonts/plus-jakarta-sans-800.woff2") format("woff2"); }
 
 :root {
-    /* Ink */
-    --ink-900: #0d2729;
-    --ink-800: #123436;
-    --ink-700: #1b4a4b;
-    --ink-100: #e3ecea;
-    --ink-50: #f1f5f4;
+    /* Ink: the primary brand colour and its shades. --ink-900 matches Colors.headerBand. */
+    --ink-900: color-mix(in srgb, var(--brand-primary) 55%, #000);
+    --ink-800: color-mix(in srgb, var(--brand-primary) 78%, #000);
+    --ink-700: var(--brand-primary);
+    --ink-100: color-mix(in srgb, var(--brand-primary) 13%, #fff);
+    --ink-50: color-mix(in srgb, var(--brand-primary) 6%, #fff);
     /* Surfaces and text */
-    --ground: #eceff0;
+    --ground: color-mix(in srgb, var(--brand-primary) 5%, #eef0f1);
     --paper: #ffffff;
-    --text: #162022;
-    --muted: #5b6869;
-    --line: #d9dfdf;
-    --line-strong: #c3cccc;
-    /* Seal */
-    --brass: #a8874a;
-    --brass-light: #d8bf86;
+    --text: #171c21;
+    --muted: #5a646e;
+    --line: #dbe0e5;
+    --line-strong: #c4ccd4;
+    /* Accent. --brass-light matches Colors.headerAccent. */
+    --brass: var(--brand-accent);
+    --brass-light: color-mix(in srgb, var(--brand-accent) 65%, #fff);
     /* States */
     --valid: #16664a;
     --valid-bg: #e7f2ec;
@@ -43,16 +44,16 @@
     --warn: #7f5c00;
     --warn-bg: #fbf4e1;
     --warn-line: #ead79f;
-    --unknown: #485556;
-    --unknown-bg: #edf0f0;
-    --unknown-line: #cfd6d6;
+    --unknown: #4a5561;
+    --unknown-bg: #eef0f3;
+    --unknown-line: #d0d6dd;
 
     --font: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --radius-lg: 14px;
     --radius: 10px;
     --radius-sm: 7px;
-    --shadow: 0 1px 0 rgba(13, 39, 41, .03), 0 1px 2px rgba(13, 39, 41, .06), 0 8px 24px -12px rgba(13, 39, 41, .12);
+    --shadow: 0 1px 0 rgba(16, 24, 32, .03), 0 1px 2px rgba(16, 24, 32, .06), 0 8px 24px -12px rgba(16, 24, 32, .12);
     --focus: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink-700);
 }
 
@@ -96,7 +97,7 @@ main.wrap { padding-top: 1.75rem; padding-bottom: 3rem; }
     background-image: url("../img/guilloche.svg"), linear-gradient(160deg, var(--ink-800) 0%, var(--ink-900) 70%);
     background-size: 360px 160px, auto;
     background-position: center 30%, 0 0;
-    border-bottom: 1px solid #071a1b;
+    border-bottom: 1px solid color-mix(in srgb, var(--brand-primary) 35%, #000);
 }
 .site-header p { margin: 0; }
 .site-header .wrap { padding-top: 1.1rem; padding-bottom: 1.1rem; }
@@ -104,11 +105,9 @@ main.wrap { padding-top: 1.75rem; padding-bottom: 3rem; }
     flex-wrap: wrap; }
 
 .brand { display: flex; align-items: center; gap: .85rem; min-width: 0; }
-.brand-seal {
-    flex: none; width: 2.4rem; height: 2.4rem;
-    background: var(--brass-light);
-    -webkit-mask: url("../img/seal-mark.svg") center / contain no-repeat;
-    mask: url("../img/seal-mark.svg") center / contain no-repeat;
+.brand-logo {
+    flex: none; display: block; width: auto; height: 2.75rem; max-width: 6rem; object-fit: contain;
+    padding: .3rem; background: #fff; border-radius: 9px; box-shadow: 0 1px 3px rgba(0, 0, 0, .25);
 }
 .site-institution { font-weight: 700; font-size: 1.08rem; letter-spacing: -.01em; line-height: 1.3; }
 .site-service { color: rgba(255, 255, 255, .72); font-size: .86rem; }
@@ -256,13 +255,13 @@ blockquote {
     line-height: 1.3;
     text-decoration: none;
     cursor: pointer;
-    box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 1px 2px rgba(13, 39, 41, .2);
+    box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 1px 2px rgba(0, 0, 0, .2);
 }
 .button:hover { background: var(--ink-800); color: #fff; }
 .button-secondary { background: var(--revoked); border-color: #7f241f; }
 .button-secondary:hover { background: #82251f; }
 .button-plain { background: var(--paper); color: var(--ink-700); border-color: var(--line-strong);
-    box-shadow: 0 1px 2px rgba(13, 39, 41, .06); }
+    box-shadow: 0 1px 2px rgba(16, 24, 32, .06); }
 .button-plain:hover { background: var(--ink-50); color: var(--ink-900); }
 
 form label { display: block; font-weight: 600; font-size: .92rem; margin: .9rem 0 .4rem; color: var(--ink-900); }
@@ -270,10 +269,10 @@ form label { display: block; font-weight: 600; font-size: .92rem; margin: .9rem 
     display: block; width: 100%; font: inherit; font-size: .95rem; color: var(--text);
     padding: .55rem .75rem; border: 1px solid var(--line-strong); border-radius: var(--radius-sm);
     background: var(--paper); margin-bottom: .85rem;
-    box-shadow: inset 0 1px 2px rgba(13, 39, 41, .05);
+    box-shadow: inset 0 1px 2px rgba(16, 24, 32, .05);
 }
-.text-input:hover, form textarea:hover { border-color: #a9b5b5; }
-.text-input:focus, form textarea:focus, .code-input:focus { outline: none; border-color: var(--ink-700); box-shadow: 0 0 0 3px rgba(27, 74, 75, .18); }
+.text-input:hover, form textarea:hover { border-color: #a8b2bc; }
+.text-input:focus, form textarea:focus, .code-input:focus { outline: none; border-color: var(--ink-700); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink-700) 18%, transparent); }
 form textarea { min-height: 5rem; resize: vertical; }
 form input[type=file] {
     display: block; width: 100%; margin-bottom: .85rem; padding: .9rem; font: inherit; font-size: .9rem;
@@ -379,7 +378,7 @@ body.admin { background: var(--ground); }
 }
 .guide {
     background: var(--ink-50); border: 1px solid var(--ink-100); border-radius: var(--radius-lg);
-    padding: 1.1rem 1.2rem; font-size: .88rem; line-height: 1.55; color: #2a3739;
+    padding: 1.1rem 1.2rem; font-size: .88rem; line-height: 1.55; color: #29323b;
 }
 .guide h2 { font-size: .95rem; font-weight: 700; color: var(--ink-900); margin: 0 0 .65rem;
     padding-bottom: .55rem; border-bottom: 1px solid var(--ink-100); }
@@ -407,7 +406,7 @@ body.admin { background: var(--ground); }
 .table th:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .table th:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
 .table td { border-bottom: 1px solid var(--line); padding: .7rem; vertical-align: top; overflow-wrap: anywhere; }
-.table tbody tr:hover td { background: #f8faf9; }
+.table tbody tr:hover td { background: color-mix(in srgb, var(--ink-50) 50%, #fff); }
 .table tr:last-child td { border-bottom: 0; }
 .table td p { margin: .15rem 0 0; }
 .table td.nowrap { overflow-wrap: normal; }
@@ -426,7 +425,7 @@ body.admin { background: var(--ground); }
     background: var(--warn-bg); color: var(--warn); border-color: var(--warn-line); }
 .badge-rejected, .badge-locked, .badge-ended, .badge-revoked, .badge-term_over {
     background: var(--revoked-bg); color: var(--revoked); border-color: var(--revoked-line); }
-.badge-admin { background: var(--ink-100); color: var(--ink-700); border-color: #c9d9d6; }
+.badge-admin { background: var(--ink-100); color: var(--ink-700); border-color: color-mix(in srgb, var(--brand-primary) 25%, #fff); }
 
 /* Overview figures */
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr)); gap: 1rem; }

@@ -70,3 +70,8 @@ tawqi:
     from: ${TAWQI_MAIL_FROM}
     # Comma-separated, e.g. it@tazkia.ac.id,sdm@tazkia.ac.id
     security-notice-recipients: ${TAWQI_MAIL_SECURITY_NOTICE_RECIPIENTS}
+  branding:
+    primary-color: ${TAWQI_BRANDING_PRIMARY_COLOR}
+    accent-color: ${TAWQI_BRANDING_ACCENT_COLOR}
+    # Absolute path of an .svg or .png file, copied to the server by instance.yml
+    logo: ${TAWQI_BRANDING_LOGO}

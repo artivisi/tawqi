@@ -65,3 +65,7 @@ tawqi:
   mail:
     from: Tawqi Dev <noreply@tazkia.ac.id>
     security-notice-recipients: it@tazkia.ac.id,sdm@tazkia.ac.id
+  branding:
+    primary-color: "#1b4a4b"
+    accent-color: "#a8874a"
+    logo: docker/branding/tawqi.svg

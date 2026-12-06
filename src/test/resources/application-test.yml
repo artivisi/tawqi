@@ -27,6 +27,10 @@ tawqi:
     security-notice-recipients: it@test.local,sdm@test.local
     poll-seconds: 1
     retry-delay-seconds: 1
+  branding:
+    primary-color: "#1b4a4b"
+    accent-color: "#a8874a"
+    logo: docker/branding/tawqi.svg
 
 # Google client and SMTP point at the containers in TawqiTestConfig (system properties).
 spring:

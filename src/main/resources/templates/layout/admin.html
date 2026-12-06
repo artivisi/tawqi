@@ -6,12 +6,13 @@
     <meta name="robots" content="noindex, nofollow">
     <title layout:title-pattern="$CONTENT_TITLE · Admin · $LAYOUT_TITLE" th:text="${institutionName}">Institusi</title>
     <link rel="stylesheet" th:href="@{/css/tawqi.css}">
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
 </head>
 <body class="admin">
 <div class="admin-shell">
     <aside class="admin-sidebar">
         <div class="brand">
-            <span class="brand-seal" aria-hidden="true"></span>
+            <img class="brand-logo" th:src="@{/brand/logo}" alt="">
             <div>
                 <p class="site-institution" th:text="${institutionName}">Institusi</p>
                 <p class="site-service">Admin tanda tangan elektronik</p>

@@ -51,6 +51,15 @@
     group: "{{ tawqi_user }}"
     mode: "0700"
 
+- name: Install the institution logo
+  ansible.builtin.copy:
+    src: "{{ client_dir }}/{{ tawqi_branding_logo }}"
+    dest: "{{ tawqi_branding_logo_file }}"
+    owner: root
+    group: "{{ tawqi_user }}"
+    mode: "0640"
+  notify: Restart Tawqi instance
+
 - name: Install environment file
   ansible.builtin.template:
     src: tawqi.env.j2

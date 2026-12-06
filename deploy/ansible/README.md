@@ -38,7 +38,7 @@ Host (`group_vars/all.yml`):
 | `nginx_verify_rate`, `nginx_verify_burst` | instance, setup-ssl | `5r/s`, `20` |
 | `certbot_email` | setup-ssl | ACME account email |
 
-Installation (`instances/<code>.yml`): `tawqi_code` (`^[a-z0-9]+$`), `tawqi_institution_name`, `tawqi_time_zone`, `tawqi_sign_host`, `tawqi_verify_host`, `tawqi_document_code_prefix` (`^[A-Z0-9]+$`), `tawqi_server_port`, `tawqi_management_port` (distinct across installations; checked against other env files on the host), `tawqi_java_heap_max`. Secrets (`secrets/<code>/tawqi.yml`, written by `institution.yml`): `tawqi_db_password`, `tawqi_openbao_role_id`, `tawqi_openbao_secret_id`.
+Installation (`instances/<code>.yml`): `tawqi_code` (`^[a-z0-9]+$`), `tawqi_institution_name`, `tawqi_time_zone`, `tawqi_sign_host`, `tawqi_verify_host`, `tawqi_document_code_prefix` (`^[A-Z0-9]+$`), `tawqi_server_port`, `tawqi_management_port` (distinct across installations; checked against other env files on the host), `tawqi_java_heap_max`, `tawqi_branding_primary_color` and `tawqi_branding_accent_color` (`#rrggbb`; contrast checked at startup), `tawqi_branding_logo` (`.svg` or `.png`, path under the client directory; `instance.yml` copies it to `/opt/tawqi-<code>/logo.<ext>`). Secrets (`secrets/<code>/tawqi.yml`, written by `institution.yml`): `tawqi_db_password`, `tawqi_openbao_role_id`, `tawqi_openbao_secret_id`.
 
 Derived from `tawqi_code` (`vars/instance.yml`, not configurable): user and unit `tawqi-<code>`, database and role `tawqi_<code>`, mounts `pki-<code>` / `transit-<code>`, storage `/var/lib/tawqi/<code>`, verify base URL `https://<verify host>/d/`. Transit key prefix `signer-` and webhook key `webhook-secrets` are fixed by `docker/openbao/institution.sh`.
 

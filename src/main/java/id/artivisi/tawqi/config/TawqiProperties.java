@@ -9,8 +9,11 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import java.net.URI;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
@@ -29,7 +32,8 @@ public record TawqiProperties(
         @Valid @NotNull Signing signing,
         @Valid @NotNull Webhook webhook,
         @Valid @NotNull Portal portal,
-        @Valid @NotNull Mail mail) {
+        @Valid @NotNull Mail mail,
+        @Valid @NotNull Branding branding) {
 
     /**
      * Legal body this installation signs for. {@code name} becomes O= in every certificate.
@@ -130,5 +134,45 @@ public record TawqiProperties(
             @NotNull @Positive Integer pollSeconds,
             @NotNull @Positive Integer retryCount,
             @NotNull @Positive Integer retryDelaySeconds) {
+    }
+
+    /**
+     * The institution's look on every page: {@code primaryColor} for header bands, buttons and
+     * links (white text on it), {@code accentColor} for the current place in navigation, and
+     * {@code logo}, an SVG or PNG file shown in the header. Shades are derived in the
+     * stylesheet; the checks below hold for the derived header shade too.
+     */
+    public record Branding(
+            @NotBlank @Pattern(regexp = "#[0-9a-fA-F]{6}") String primaryColor,
+            @NotBlank @Pattern(regexp = "#[0-9a-fA-F]{6}") String accentColor,
+            @NotBlank String logo) {
+
+        /** Text contrast WCAG AA for normal text. */
+        public static final double MIN_CONTRAST = 4.5;
+
+        @AssertTrue(message = "must be a readable .svg or .png file")
+        public boolean isLogoReadable() {
+            if (logo == null || logo.isBlank()) {
+                return true; // reported by @NotBlank
+            }
+            String name = logo.toLowerCase(Locale.ROOT);
+            return (name.endsWith(".svg") || name.endsWith(".png")) && Files.isReadable(Path.of(logo));
+        }
+
+        @AssertTrue(message = "must give white text a contrast of at least 4.5:1")
+        public boolean isPrimaryColorReadable() {
+            if (!Colors.isHex(primaryColor)) {
+                return true; // reported by @Pattern
+            }
+            return Colors.contrast("#ffffff", primaryColor) >= MIN_CONTRAST;
+        }
+
+        @AssertTrue(message = "must give a contrast of at least 4.5:1 on the header (accent lightened, primary darkened)")
+        public boolean isAccentColorReadable() {
+            if (!Colors.isHex(primaryColor) || !Colors.isHex(accentColor)) {
+                return true; // reported by @Pattern
+            }
+            return Colors.contrast(Colors.headerAccent(accentColor), Colors.headerBand(primaryColor)) >= MIN_CONTRAST;
+        }
     }
 }

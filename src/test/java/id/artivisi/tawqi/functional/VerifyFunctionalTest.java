@@ -42,6 +42,20 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
                 Set.of(letterType));
     }
 
+    /** tawqi.branding: colours as a stylesheet and the logo, on both hosts. */
+    @Test
+    void brandingIsServedOnBothHosts() {
+        for (String base : List.of(verifyUrl(""), signUrl(""))) {
+            com.microsoft.playwright.Response css = page.navigate(base + "/css/theme.css");
+            assertThat(css.status()).isEqualTo(200);
+            assertThat(css.headerValue("content-type")).startsWith("text/css");
+            assertThat(css.text()).contains("--brand-primary: #1b4a4b;").contains("--brand-accent: #a8874a;");
+            com.microsoft.playwright.Response logo = page.navigate(base + "/brand/logo");
+            assertThat(logo.status()).isEqualTo(200);
+            assertThat(logo.headerValue("content-type")).startsWith("image/svg+xml");
+        }
+    }
+
     /** Manual §1: scan the QR code on the document, then compare the page with the paper. */
     @Test
     void scanQrCodeOfValidDocument() {

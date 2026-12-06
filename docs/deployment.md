@@ -89,6 +89,9 @@ Every installation-specific value is required. The application refuses to start,
 | Google OAuth client, type Web application, user type Internal (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); redirect URI `https://<sign-host>/login/oauth2/code/google` | client `tawqi-stmik` in project `tawqi` |
 | SMTP relay (`SMTP_HOST`, `SMTP_PORT`; STARTTLS required, no SMTP login) and sender `tawqi.mail.from` | `smtp-relay.gmail.com`, `587`, `noreply@tazkia.ac.id` |
 | `tawqi.mail.security-notice-recipients` (copy of every activation and authenticator enrollment; IT and SDM, outside the control of a single mailbox) | IT and SDM addresses (not yet set) |
+| `tawqi.branding.primary-color` (header bands, buttons, links; white text on it needs 4.5:1) | `#194189` |
+| `tawqi.branding.accent-color` (current menu item; lightened on the darkened header it needs 4.5:1) | `#EE7B1D` |
+| `tawqi.branding.logo` (`.svg` or `.png`, shown on a white tile in the header) | `/opt/tawqi-stmik/logo.svg` |
 | `tawqi.storage.path` | `/var/lib/tawqi/stmik` |
 | Database URL and credentials | `tawqi_stmik` |
 | OpenBao AppRole | `tawqi-stmik` |

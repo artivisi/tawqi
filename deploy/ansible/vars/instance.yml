@@ -6,6 +6,8 @@ tawqi_service: "tawqi-{{ tawqi_code }}"
 tawqi_app_dir: "/opt/tawqi-{{ tawqi_code }}"
 tawqi_jar: "{{ tawqi_app_dir }}/tawqi.jar"
 tawqi_env_file: "{{ tawqi_app_dir }}/tawqi.env"
+# Copy of tawqi_branding_logo (a path under the client directory); keeps its extension.
+tawqi_branding_logo_file: "{{ tawqi_app_dir }}/logo{{ (tawqi_branding_logo | splitext | last | lower) }}"
 tawqi_storage_path: "{{ tawqi_storage_root }}/{{ tawqi_code }}"
 tawqi_db_name: "tawqi_{{ tawqi_code }}"
 tawqi_pki_mount: "pki-{{ tawqi_code }}"

@@ -22,7 +22,7 @@ public class HostRoutingFilter extends OncePerRequestFilter {
     /** Paths served by the verify host only. */
     static final List<String> PUBLIC_PREFIXES = List.of("/d/", "/verify", "/crl", "/ca.pem");
     /** Static assets served on both hosts. */
-    static final List<String> SHARED_PREFIXES = List.of("/css/", "/fonts/", "/img/", "/vendor/", "/favicon.ico");
+    static final List<String> SHARED_PREFIXES = List.of("/css/", "/fonts/", "/img/", "/brand/", "/vendor/", "/favicon.ico");
 
     private final String signHost;
     private final String verifyHost;

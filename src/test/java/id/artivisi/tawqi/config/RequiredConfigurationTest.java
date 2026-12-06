@@ -42,7 +42,10 @@ class RequiredConfigurationTest {
             "tawqi.mail.security-notice-recipients=it@tazkia.ac.id,sdm@tazkia.ac.id",
             "tawqi.mail.poll-seconds=15",
             "tawqi.mail.retry-count=5",
-            "tawqi.mail.retry-delay-seconds=60");
+            "tawqi.mail.retry-delay-seconds=60",
+            "tawqi.branding.primary-color=#194189",
+            "tawqi.branding.accent-color=#ee7b1d",
+            "tawqi.branding.logo=docker/branding/tawqi.svg");
 
     @Configuration
     @EnableConfigurationProperties(TawqiProperties.class)
@@ -96,6 +99,24 @@ class RequiredConfigurationTest {
         runner.withPropertyValues(props.toArray(String[]::new)).run(ctx -> {
             assertThat(ctx).hasFailed();
             assertThat(rootMessage(ctx.getStartupFailure())).contains("must point to tawqi.hosts.verify");
+        });
+    }
+
+    @Test
+    void brandingIsRefusedWhenUnreadable() {
+        assertRefused("tawqi.branding.primary-color=#f0c040", "must give white text a contrast of at least 4.5:1");
+        assertRefused("tawqi.branding.accent-color=#203040", "must give a contrast of at least 4.5:1 on the header");
+        assertRefused("tawqi.branding.logo=docker/branding/missing.svg", "must be a readable .svg or .png file");
+        assertRefused("tawqi.branding.logo=docker/docker-compose.yml", "must be a readable .svg or .png file");
+    }
+
+    private void assertRefused(String replacement, String message) {
+        String key = replacement.substring(0, replacement.indexOf('=') + 1);
+        List<String> props = new ArrayList<>(COMPLETE);
+        props.replaceAll(p -> p.startsWith(key) ? replacement : p);
+        runner.withPropertyValues(props.toArray(String[]::new)).run(ctx -> {
+            assertThat(ctx).as(replacement).hasFailed();
+            assertThat(rootMessage(ctx.getStartupFailure())).as(replacement).contains(message);
         });
     }
 

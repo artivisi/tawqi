@@ -24,6 +24,9 @@
       - tawqi_smtp_port
       - tawqi_google_client_id
       - tawqi_google_client_secret
+      - tawqi_branding_primary_color
+      - tawqi_branding_accent_color
+      - tawqi_branding_logo
       - nginx_verify_rate
       - nginx_verify_burst
 
@@ -37,6 +40,20 @@
   ansible.builtin.fail:
     msg: "tawqi_document_code_prefix must match ^[A-Z0-9]+$, got '{{ tawqi_document_code_prefix }}'"
   when: tawqi_document_code_prefix is not match('^[A-Z0-9]+$')
+
+- name: Validate branding colours
+  # Contrast is checked by the application at startup (TawqiProperties.Branding).
+  ansible.builtin.fail:
+    msg: "{{ item.key }} must be #rrggbb, got '{{ item.value }}'"
+  loop: "{{ {'tawqi_branding_primary_color': tawqi_branding_primary_color, 'tawqi_branding_accent_color': tawqi_branding_accent_color} | dict2items }}"
+  when: item.value is not match('^#[0-9a-fA-F]{6}$')
+
+- name: Validate branding logo
+  ansible.builtin.fail:
+    msg: "tawqi_branding_logo must be an .svg or .png file under {{ client_dir }}, got '{{ tawqi_branding_logo }}'"
+  when: >-
+    (tawqi_branding_logo | splitext | last | lower) not in ['.svg', '.png']
+    or not ((client_dir ~ '/' ~ tawqi_branding_logo) is file)
 
 - name: Validate hostnames differ
   ansible.builtin.fail:
