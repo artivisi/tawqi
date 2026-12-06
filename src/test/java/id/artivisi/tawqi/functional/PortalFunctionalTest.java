@@ -14,8 +14,7 @@ import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.PortalAccountService;
-import id.artivisi.tawqi.service.PortalAccountService.IdentityCheck;
-import id.artivisi.tawqi.service.PortalAccountService.PersonalSignerRegistration;
+import id.artivisi.tawqi.service.PositionService;
 import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.service.Totp;
 import id.artivisi.tawqi.support.Fixtures;
@@ -48,6 +47,8 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     @Autowired
     private PortalAccountService accountService;
     @Autowired
+    private PositionService positionService;
+    @Autowired
     private PortalAccountRepository accountRepository;
     @Autowired
     private SigningService signingService;
@@ -78,7 +79,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     /** Manual §1 and §2: activate from the client application's button, then sign from the email link. */
     @Test
     void activateThenSignFromEmailLink() {
-        register(username, "Wakil Ketua I", true);
+        register(LocalDate.of(2024, 2, 19));
         assertThat(await().atMost(Duration.ofSeconds(20)).until(() -> Mailbox.to(email), m -> !m.isEmpty()).getFirst()
                 .text()).contains("/aktivasi");
 
@@ -224,15 +225,16 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-stage=YOUR_TURN]")).containsText("Surat Tugas Bersama");
     }
 
-    /** Activation waits for the in-person identity check. */
+    /** An appointment whose term starts later is listed, not activated; no certificate before the term. */
     @Test
-    void activationWaitsForIdentityCheck() {
-        register(username, "Wakil Ketua I", false);
+    void upcomingTermIsNotActivated() {
+        register(LocalDate.now().plusDays(10));
         page.navigate(signUrl("/aktivasi"));
         login("sub-" + username, email, true, "test.local");
 
-        assertThat(page.locator("[data-status=identity-not-checked]")).isVisible();
-        assertThat(page.locator("#kode")).hasCount(0);
+        page.waitForURL("**/aktivasi**");
+        assertThat(page.locator("[data-position=not-in-term]")).containsText("Wakil Ketua I");
+        assertThat(page.locator("[data-position=pending]")).hasCount(0);
     }
 
     @Test
@@ -242,7 +244,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-refusal=NOT_REGISTERED]")).isVisible();
         manualScreenshot("penanda-tangan/belum-terdaftar");
 
-        register(username, "Wakil Ketua I", true);
+        register(LocalDate.of(2024, 2, 19));
         page.navigate(signUrl("/dokumen"));
         login("sub-" + username, email, false, "test.local");
         assertThat(page.locator("[data-refusal=EMAIL_NOT_VERIFIED]")).isVisible();
@@ -273,12 +275,13 @@ class PortalFunctionalTest extends PlaywrightTestBase {
 
     // ---------------------------------------------------------------- helpers
 
-    private void register(String user, String position, boolean identityChecked) {
-        accountService.registerPersonalSigner(new PersonalSignerRegistration(user, "Endy Muhardin, S.T., M.E.", email,
-                position, "003/SK-SDM/STMIK-TZK/II/2024", LocalDate.of(2024, 2, 19), LocalDate.of(2024, 2, 19),
-                LocalDate.now().plusYears(1), Set.of(letterType), Set.of(clientName),
-                identityChecked ? new IdentityCheck(Instant.now(), "Admin Uji", "KTP, SK 003/SK-SDM/STMIK-TZK/II/2024")
-                        : null), "test");
+    /** Creates position {@code username} (Wakil Ketua I) and appoints {@code email} from a test SK. */
+    private void register(LocalDate termStart) {
+        var position = positionService.createPosition(new PositionService.NewPosition(username, "Wakil Ketua I",
+                Set.of(letterType), Set.of(clientName)), "test", null);
+        positionService.appoint(new PositionService.Appointment(position.getId(), email, "Endy Muhardin, S.T., M.E.",
+                "003/SK-SDM/STMIK-TZK/II/2024", LocalDate.of(2024, 2, 19), termStart, LocalDate.now().plusYears(1),
+                Fixtures.pdf(1), true), "test", null);
     }
 
     private List<Mailbox.Mail> activationNotices(String to) {
@@ -292,7 +295,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
 
     /** Registers, logs in and activates; returns the TOTP secret. */
     private String registerAndActivate() {
-        register(username, "Wakil Ketua I", true);
+        register(LocalDate.of(2024, 2, 19));
         page.navigate(signUrl("/aktivasi"));
         login("sub-" + username, email, true, "test.local");
         page.waitForURL("**/aktivasi**");

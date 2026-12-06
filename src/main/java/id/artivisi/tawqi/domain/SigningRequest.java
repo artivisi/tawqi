@@ -23,6 +23,11 @@ public class SigningRequest extends BaseAuditableEntity {
     @JoinColumn(name = "signer_id", nullable = false)
     private Signer signer;
 
+    /** Position: the holder in term at submission, the only one who may sign. Institutional: null. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "holder_id", updatable = false)
+    private PositionHolder holder;
+
     @Column(name = "sequence_order", nullable = false)
     private int sequenceOrder;
 
@@ -53,6 +58,19 @@ public class SigningRequest extends BaseAuditableEntity {
 
     public void setSigner(Signer signer) {
         this.signer = signer;
+    }
+
+    public PositionHolder getHolder() {
+        return holder;
+    }
+
+    public void setHolder(PositionHolder holder) {
+        this.holder = holder;
+    }
+
+    /** Name shown for this signature: the holder's (position) or the key's display name (institutional). */
+    public String signerName() {
+        return holder != null ? holder.getDisplayName() : signer.getDisplayName();
     }
 
     public int getSequenceOrder() {

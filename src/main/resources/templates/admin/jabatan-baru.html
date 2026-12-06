@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Buat jabatan</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Buat jabatan</h1>
+    <p class="lead">Jabatan dibuat sekali. Pemegangnya ditetapkan di halaman jabatan dari SK pengangkatan.</p>
+    <div class="with-guide">
+    <div>
+
+    <form class="card form-grid" method="post" th:action="@{/admin/jabatan}">
+        <label for="title">Nama jabatan</label>
+        <div>
+            <input id="title" name="title" class="text-input" th:value="${form.title()}" required>
+            <p class="hint">Seperti tertulis di SK, misalnya Koordinator Program Studi Sistem Informasi. Tercantum di
+                sertifikat dan di bawah nama pejabat pada dokumen.</p>
+        </div>
+
+        <label for="code">Kode jabatan</label>
+        <div>
+            <input id="code" name="code" class="text-input code" th:value="${form.code()}"
+                   pattern="[a-z0-9][a-z0-9.\-]*" required>
+            <p class="hint">Digunakan aplikasi saat mengirim dokumen (<span class="code">signers[].username</span>),
+                misalnya <span class="code">kaprodi.si</span>. Tetap sama saat pemegang jabatan berganti. Huruf kecil,
+                angka, titik, dan tanda hubung. Tidak dapat diubah.</p>
+        </div>
+
+        <div class="form-full" th:insert="~{admin/fragments :: documentTypeChoice(${documentTypes}, ${form.documentTypes()})}"></div>
+
+        <fieldset class="choices form-full">
+            <legend>Aplikasi yang boleh mengirim dokumen untuk jabatan ini</legend>
+            <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi.</p>
+            <div class="choice-grid">
+            <label class="choice" th:each="c : ${clients}">
+                <input type="checkbox" name="apiClients" th:value="${c.name()}"
+                       th:checked="${form.apiClients().contains(c.name())}">
+                <span class="choice-text"><span class="choice-name" th:text="${c.name()}">aplikasi</span></span>
+            </label>
+            </div>
+        </fieldset>
+
+        <div class="form-full">
+            <button type="submit" class="button">Buat jabatan</button>
+            <a class="button button-plain" th:href="@{/admin/jabatan}">Batal</a>
+        </div>
+    </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: position}"></aside>
+    </div>
+</div>
+</body>
+</html>

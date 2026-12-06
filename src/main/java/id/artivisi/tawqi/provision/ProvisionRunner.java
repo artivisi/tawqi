@@ -7,6 +7,7 @@ import id.artivisi.tawqi.repository.SignerRepository;
 import id.artivisi.tawqi.service.AdminService;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.PortalAccountService;
+import id.artivisi.tawqi.service.PositionService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -16,6 +17,7 @@ import java.nio.file.StandardOpenOption;
 import java.nio.file.attribute.PosixFilePermissions;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Arrays;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -25,13 +27,14 @@ import org.springframework.boot.context.properties.bind.Binder;
 import org.springframework.boot.context.properties.source.ConfigurationPropertySources;
 import org.springframework.boot.env.YamlPropertySourceLoader;
 import org.springframework.context.annotation.Profile;
+import org.springframework.core.env.EnumerablePropertySource;
 import org.springframework.core.env.PropertySource;
 import org.springframework.core.io.FileSystemResource;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Loads document types, API clients, personal signers and admins into an installation, for the
+ * Loads document types, API clients, positions and admins into an installation, for the
  * first admin and for repeatable setups
  * (profile {@code provision}, run once next to the service with its environment and
  * {@code spring.main.web-application-type=none}). All entries are written in one transaction,
@@ -52,13 +55,16 @@ public class ProvisionRunner implements ApplicationRunner {
     private final SignerRepository signerRepository;
     private final PortalAccountService portalAccountService;
     private final AdminService adminService;
+    private final PositionService positionService;
     private final TransactionTemplate transaction;
 
     public ProvisionRunner(ProvisionProperties properties, DocumentTypeRepository documentTypeRepository,
                            ApiClientRepository apiClientRepository, ApiClientService apiClientService,
                            SignerRepository signerRepository, PortalAccountService portalAccountService,
-                           AdminService adminService, TransactionTemplate transaction) {
+                           AdminService adminService, PositionService positionService,
+                           TransactionTemplate transaction) {
         this.adminService = adminService;
+        this.positionService = positionService;
         this.signerRepository = signerRepository;
         this.portalAccountService = portalAccountService;
         this.properties = properties;
@@ -92,17 +98,9 @@ public class ProvisionRunner implements ApplicationRunner {
                 lines.add(c.name() + ".api-key=" + issued.apiKey());
                 lines.add(c.name() + ".webhook-secret=" + issued.webhookSecret());
             }
-            for (ProvisionFile.PersonalSignerEntry p : file.personalSigners()) {
-                if (signerRepository.findByUsernameAndDeletedAtIsNull(p.username()).isPresent()) {
-                    throw new IllegalStateException("Provision refused: signer exists: " + p.username());
-                }
-                ProvisionFile.IdentityCheckEntry check = p.identityCheck();
-                portalAccountService.registerPersonalSigner(new PortalAccountService.PersonalSignerRegistration(
-                        p.username(), p.displayName(), p.email(), p.position(), p.appointmentSkNumber(),
-                        p.appointmentSkDate(), p.termStart(), p.termEnd(), new HashSet<>(p.documentTypes()),
-                        new HashSet<>(p.apiClients()), check == null ? null
-                                : new PortalAccountService.IdentityCheck(check.checkedAt(), check.checkedBy(),
-                                        check.documents())), ACTOR);
+            for (ProvisionFile.PositionEntry p : file.positions()) {
+                positionService.createPosition(new PositionService.NewPosition(p.code(), p.title(),
+                        new HashSet<>(p.documentTypes()), new HashSet<>(p.apiClients())), ACTOR, null);
             }
             for (ProvisionFile.PortalReturnUrlEntry r : file.portalReturnUrls()) {
                 apiClientRepository.findByName(r.client())
@@ -123,9 +121,9 @@ public class ProvisionRunner implements ApplicationRunner {
                 writeCredentials(credentials, lines);
             }
         });
-        log.info("Provisioned {} document types, {} API clients, {} personal signers, {} return URLs, "
+        log.info("Provisioned {} document types, {} API clients, {} positions, {} return URLs, "
                         + "{} client scopes, {} TOTP resets, {} admins{}",
-                file.documentTypes().size(), file.apiClients().size(), file.personalSigners().size(),
+                file.documentTypes().size(), file.apiClients().size(), file.positions().size(),
                 file.portalReturnUrls().size(), file.apiClientScopes().size(), file.totpResets().size(),
                 file.admins().size(),
                 file.apiClients().isEmpty() ? "" : "; credentials written to " + credentials.toAbsolutePath());
@@ -138,14 +136,21 @@ public class ProvisionRunner implements ApplicationRunner {
         }
         try {
             List<PropertySource<?>> sources = new YamlPropertySourceLoader().load("provision", resource);
+            for (PropertySource<?> source : sources) {
+                if (source instanceof EnumerablePropertySource<?> e && Arrays.stream(e.getPropertyNames())
+                        .anyMatch(n -> n.startsWith("provision.personal-signers"))) {
+                    throw new IllegalStateException("Provision file " + path + ": personal-signers is no longer "
+                            + "supported; list positions, and appoint holders on the admin pages with the SK PDF");
+                }
+            }
             ProvisionFile file = new Binder(ConfigurationPropertySources.from(sources))
                     .bind("provision", ProvisionFile.class)
                     .orElseThrow(() -> new IllegalStateException("Provision file " + path + " has no 'provision' root"));
-            if (file.documentTypes() == null || file.apiClients() == null || file.personalSigners() == null
+            if (file.documentTypes() == null || file.apiClients() == null || file.positions() == null
                     || file.portalReturnUrls() == null || file.apiClientScopes() == null
                     || file.totpResets() == null || file.admins() == null) {
                 throw new IllegalStateException("Provision file " + path + " must list document-types, api-clients, "
-                        + "personal-signers, portal-return-urls, api-client-scopes, totp-resets and admins "
+                        + "positions, portal-return-urls, api-client-scopes, totp-resets and admins "
                         + "(an empty list is allowed)");
             }
             for (ProvisionFile.ApiClientScopeEntry c : file.apiClientScopes()) {
@@ -154,18 +159,10 @@ public class ProvisionRunner implements ApplicationRunner {
                             + ": api-client-scopes entries need client and at least one document type");
                 }
             }
-            for (ProvisionFile.PersonalSignerEntry p : file.personalSigners()) {
-                if (p.username() == null || p.displayName() == null || p.email() == null || p.position() == null
-                        || p.appointmentSkNumber() == null || p.appointmentSkDate() == null || p.termStart() == null
-                        || p.termEnd() == null || p.documentTypes() == null || p.apiClients() == null) {
-                    throw new IllegalStateException("Provision file " + path + ": personal signer " + p.username()
-                            + " needs username, display-name, email, position, appointment-sk-number, "
-                            + "appointment-sk-date, term-start, term-end, document-types and api-clients");
-                }
-                ProvisionFile.IdentityCheckEntry c = p.identityCheck();
-                if (c != null && (c.checkedAt() == null || c.checkedBy() == null || c.documents() == null)) {
-                    throw new IllegalStateException("Provision file " + path + ": identity-check of " + p.username()
-                            + " needs checked-at, checked-by and documents");
+            for (ProvisionFile.PositionEntry p : file.positions()) {
+                if (p.code() == null || p.title() == null || p.documentTypes() == null || p.apiClients() == null) {
+                    throw new IllegalStateException("Provision file " + path + ": position " + p.code()
+                            + " needs code, title, document-types and api-clients");
                 }
             }
             for (ProvisionFile.PortalReturnUrlEntry r : file.portalReturnUrls()) {

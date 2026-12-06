@@ -17,6 +17,7 @@ import id.artivisi.tawqi.repository.SignerRepository;
 import id.artivisi.tawqi.service.AdminService;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.PortalAccountService;
+import id.artivisi.tawqi.service.PositionService;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,29 +63,13 @@ class ProvisionRunnerTest {
                     - name: prov-app
                       document-types: [PROV_SURAT, PROV_PENGUMUMAN]
                       signers: []
-                  personal-signers:
-                    - username: prov-waket1
-                      display-name: Dr. Uji Coba, M.T.
-                      email: Prov.Waket1@Test.Local
-                      position: Wakil Ketua I
-                      appointment-sk-number: 003/SK/2024
-                      appointment-sk-date: 2024-02-19
-                      term-start: 2024-02-19
-                      term-end: 2099-08-31
+                  positions:
+                    - code: prov-waket1
+                      title: Wakil Ketua I
                       document-types: [PROV_SURAT]
                       api-clients: [prov-app]
-                      identity-check:
-                        checked-at: 2026-11-27T03:00:00Z
-                        checked-by: Admin Uji
-                        documents: KTP, SK 003/SK/2024
-                    - username: prov-kaprodi
-                      display-name: Dr. Uji Coba, M.T.
-                      email: prov.waket1@test.local
-                      position: Ketua Program Studi
-                      appointment-sk-number: 010/SK/2024
-                      appointment-sk-date: 2024-02-19
-                      term-start: 2024-02-19
-                      term-end: 2099-08-31
+                    - code: prov-kaprodi
+                      title: Ketua Program Studi
                       document-types: [PROV_PENGUMUMAN]
                       api-clients: []
                   portal-return-urls:
@@ -94,7 +79,7 @@ class ProvisionRunnerTest {
                     - client: prov-app
                       document-types: [PROV_SURAT]
                   totp-resets: []
-                  admins: [prov.waket1@test.local, prov.admin@test.local]
+                  admins: [prov.admin@test.local]
                 """);
         r.add("tawqi.provision.file", FILE::toString);
         r.add("tawqi.provision.credentials-file", CREDENTIALS::toString);
@@ -117,41 +102,37 @@ class ProvisionRunnerTest {
     @Autowired
     private AdminService adminService;
     @Autowired
+    private PositionService positionService;
+    @Autowired
     private TransactionTemplate transaction;
 
-    /** admins: an official's existing account gets the role; a person without a position gets an account. */
+    /** admins: a person without a position gets an account with the admin role. */
     @Test
     void grantsAdmins() {
-        assertThat(portalAccountRepository.findByEmail("prov.waket1@test.local").orElseThrow().isAdmin()).isTrue();
         PortalAccount adminOnly = portalAccountRepository.findByEmail("prov.admin@test.local").orElseThrow();
         assertThat(adminOnly.isAdmin()).isTrue();
         assertThat(adminOnly.getAdminGrantedBy()).isEqualTo("provision");
-        Integer positions = transaction.execute(s -> portalAccountRepository.findById(adminOnly.getId())
-                .orElseThrow().getSigners().size());
-        assertThat(positions).isZero();
+        Integer holdings = transaction.execute(s -> portalAccountRepository.findById(adminOnly.getId())
+                .orElseThrow().getHoldings().size());
+        assertThat(holdings).isZero();
     }
 
+    /** positions: created without holders; holders are appointed on the admin page with the SK. */
     @Test
-    void registersPositionsOfOnePersonUnderOneAccount() {
-        PortalAccount account = portalAccountRepository.findByEmail("prov.waket1@test.local").orElseThrow();
-        assertThat(account.isIdentityChecked()).isTrue();
-        assertThat(account.getIdentityCheckedBy()).isEqualTo("Admin Uji");
-        assertThat(account.isTotpEnrolled()).isFalse();
-
+    void createsPositionsWithoutHolders() {
         transaction.executeWithoutResult(s -> {
             Signer waket = signerRepository.findByUsernameAndDeletedAtIsNull("prov-waket1").orElseThrow();
             Signer kaprodi = signerRepository.findByUsernameAndDeletedAtIsNull("prov-kaprodi").orElseThrow();
-            assertThat(waket.getPortalAccount().getId()).isEqualTo(account.getId());
-            assertThat(kaprodi.getPortalAccount().getId()).isEqualTo(account.getId());
+            assertThat(waket.getPosition()).isEqualTo("Wakil Ketua I");
+            assertThat(waket.getHolders()).isEmpty();
+            assertThat(kaprodi.getAllowedDocumentTypes()).extracting(DocumentType::getCode)
+                    .containsExactly("PROV_PENGUMUMAN");
             ApiClient client = apiClientRepository.findByName("prov-app").orElseThrow();
             assertThat(client.getSigners()).extracting(Signer::getUsername).containsExactly("prov-waket1");
             assertThat(client.getPortalReturnUrl()).isEqualTo("https://prov-app.test.local/");
         });
-        // Not activated: two positions waiting, no certificate yet.
-        assertThat(portalAccountService.activationState(account.getId()).pending()).hasSize(2);
-        assertThat(mailMessageRepository.findByRecipientOrderByCreatedAtAsc("prov.waket1@test.local"))
-                .extracting(MailMessage::getKind)
-                .containsExactly(MailMessage.Kind.ACTIVATION_INVITE, MailMessage.Kind.ACTIVATION_INVITE);
+        assertThat(mailMessageRepository.findAll()).extracting(MailMessage::getKind)
+                .doesNotContain(MailMessage.Kind.ACTIVATION_INVITE);
     }
 
     @Test
@@ -177,7 +158,7 @@ class ProvisionRunnerTest {
         Path other = DIR.resolve("again.env");
         ProvisionRunner again = new ProvisionRunner(new ProvisionProperties(FILE.toString(), other.toString()),
                 documentTypeRepository, apiClientRepository, apiClientService, signerRepository,
-                portalAccountService, adminService, transaction);
+                portalAccountService, adminService, positionService, transaction);
 
         assertThatThrownBy(() -> again.run(new DefaultApplicationArguments()))
                 .hasMessageContaining("document type exists: PROV_SURAT");
@@ -190,7 +171,7 @@ class ProvisionRunnerTest {
         ProvisionRunner again = new ProvisionRunner(
                 new ProvisionProperties(FILE.toString(), CREDENTIALS.toString()),
                 documentTypeRepository, apiClientRepository, apiClientService, signerRepository,
-                portalAccountService, adminService, transaction);
+                portalAccountService, adminService, positionService, transaction);
 
         assertThatThrownBy(() -> again.run(new DefaultApplicationArguments()))
                 .hasMessageContaining("credentials file exists");

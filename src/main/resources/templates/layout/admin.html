@@ -25,7 +25,7 @@
     <div class="nav-groups">
         <div class="wrap">
             <a th:href="@{/admin}" th:classappend="${navGroup == 'RINGKASAN'} ? 'active'">Ringkasan</a>
-            <a th:href="@{/admin/pejabat}" th:classappend="${navGroup == 'PENGATURAN'} ? 'active'">Pengaturan tanda tangan</a>
+            <a th:href="@{/admin/jabatan}" th:classappend="${navGroup == 'PENGATURAN'} ? 'active'">Pengaturan tanda tangan</a>
             <a th:href="@{/admin/dokumen}" th:classappend="${navGroup == 'DATA'} ? 'active'">Dokumen &amp; audit</a>
             <a th:href="@{/admin/aplikasi}" th:classappend="${navGroup == 'SISTEM'} ? 'active'">Sistem &amp; integrasi</a>
         </div>
@@ -33,6 +33,7 @@
     <div class="nav-items" th:unless="${navGroup == 'RINGKASAN'}">
         <div class="wrap" th:switch="${navGroup}">
             <th:block th:case="'PENGATURAN'">
+                <a th:href="@{/admin/jabatan}" th:classappend="${navItem == 'jabatan'} ? 'active'">Jabatan</a>
                 <a th:href="@{/admin/pejabat}" th:classappend="${navItem == 'pejabat'} ? 'active'">Pejabat</a>
                 <a th:href="@{/admin/key-institusi}" th:classappend="${navItem == 'key-institusi'} ? 'active'">Tanda tangan otomatis</a>
                 <a th:href="@{/admin/jenis-dokumen}" th:classappend="${navItem == 'jenis-dokumen'} ? 'active'">Jenis dokumen</a>

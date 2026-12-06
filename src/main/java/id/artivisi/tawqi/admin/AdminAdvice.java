@@ -53,7 +53,8 @@ public class AdminAdvice {
         String path = request.getRequestURI().substring(request.getContextPath().length());
         String item = path.equals("/admin") ? "ringkasan" : path.substring("/admin/".length()).split("/")[0];
         NavGroup group = switch (item) {
-            case "jenis-dokumen", "pejabat", "penanda-tangan", "key-institusi" -> NavGroup.PENGATURAN;
+            case "jenis-dokumen", "jabatan", "pejabat", "pemegang", "penanda-tangan", "key-institusi" ->
+                    NavGroup.PENGATURAN;
             case "dokumen", "audit", "audit.csv" -> NavGroup.DATA;
             case "aplikasi", "pengiriman", "sistem", "admin" -> NavGroup.SISTEM;
             default -> NavGroup.RINGKASAN;

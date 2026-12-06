@@ -3,7 +3,7 @@ package id.artivisi.tawqi.service;
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.MailMessage;
-import id.artivisi.tawqi.domain.Signer;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.SigningRequest;
 import id.artivisi.tawqi.repository.MailMessageRepository;
 import id.artivisi.tawqi.repository.SigningRequestRepository;
@@ -64,15 +64,15 @@ public class MailService {
     public void onSignatureRequested(SignatureRequested event) {
         SigningRequest request = signingRequestRepository.findById(event.signingRequestId())
                 .orElseThrow(() -> new IllegalStateException("Signing request vanished: " + event.signingRequestId()));
-        Signer signer = request.getSigner();
+        PositionHolder holder = request.getHolder();
         Document doc = request.getWorkflow().getDocument();
         String link = properties.hosts().signBaseUrl() + "dokumen/" + doc.getId();
         String from = doc.getApiClient() != null ? doc.getApiClient().getName() : doc.getSubmittedBy();
         String subject = "Menunggu tanda tangan: " + doc.getTitle();
         String body = lines(
-                "Yth. " + signer.getDisplayName() + ",",
+                "Yth. " + holder.getDisplayName() + ",",
                 "",
-                "Dokumen berikut menunggu tanda tangan elektronik sebagai " + signer.getPosition() + ".",
+                "Dokumen berikut menunggu tanda tangan elektronik sebagai " + holder.getPosition() + ".",
                 "",
                 "Jenis dokumen : " + doc.getDocumentType().getName(),
                 "Judul         : " + doc.getTitle(),
@@ -89,18 +89,20 @@ public class MailService {
                 "",
                 "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + properties.institution().name()
                         + ".");
-        repository.save(new MailMessage(MailMessage.Kind.SIGNATURE_REQUESTED, signer.getPortalAccount().getEmail(),
+        repository.save(new MailMessage(MailMessage.Kind.SIGNATURE_REQUESTED, holder.getPortalAccount().getEmail(),
                 subject, body, doc, Instant.now(), "system"));
     }
 
-    /** Invitation to activate a newly registered position. */
-    public void enqueueActivationInvite(String email, Signer signer, String actor) {
+    /** Invitation to activate a new appointment. */
+    public void enqueueActivationInvite(PositionHolder holder, String actor) {
+        String email = holder.getPortalAccount().getEmail();
         String institution = properties.institution().name();
         String body = lines(
-                "Yth. " + signer.getDisplayName() + ",",
+                "Yth. " + holder.getDisplayName() + ",",
                 "",
                 "Jabatan berikut didaftarkan sebagai penanda tangan elektronik " + institution + ":",
-                signer.getPosition() + " (SK " + signer.getAppointmentSkNumber() + ")",
+                holder.getPosition() + " (SK " + holder.getAppointmentSkNumber() + ", masa jabatan "
+                        + DATE.format(holder.getTermStart()) + " sampai " + DATE.format(holder.getTermEnd()) + ")",
                 "",
                 "Aktivasi tanda tangan elektronik:",
                 properties.hosts().signBaseUrl() + "aktivasi",
@@ -118,12 +120,12 @@ public class MailService {
     public void onSignatureMade(SignatureMade event) {
         SigningRequest request = signingRequestRepository.findById(event.signingRequestId())
                 .orElseThrow(() -> new IllegalStateException("Signing request vanished: " + event.signingRequestId()));
-        Signer signer = request.getSigner();
+        PositionHolder holder = request.getHolder();
         Document doc = request.getWorkflow().getDocument();
         String body = lines(
-                "Yth. " + signer.getDisplayName() + ",",
+                "Yth. " + holder.getDisplayName() + ",",
                 "",
-                "Dokumen berikut sudah ditandatangani secara elektronik sebagai " + signer.getPosition() + ".",
+                "Dokumen berikut sudah ditandatangani secara elektronik sebagai " + holder.getPosition() + ".",
                 "",
                 "Jenis dokumen : " + doc.getDocumentType().getName(),
                 "Judul         : " + doc.getTitle(),
@@ -140,7 +142,7 @@ public class MailService {
                 "",
                 "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + properties.institution().name()
                         + ".");
-        repository.save(new MailMessage(MailMessage.Kind.SIGNED, signer.getPortalAccount().getEmail(),
+        repository.save(new MailMessage(MailMessage.Kind.SIGNED, holder.getPortalAccount().getEmail(),
                 "Sudah ditandatangani: " + doc.getTitle(), body, doc, Instant.now(), "system"));
     }
 
@@ -149,14 +151,14 @@ public class MailService {
      * every security notice recipient. {@code activated} is empty for a re-enrollment after
      * a TOTP reset.
      */
-    public void enqueueActivated(String email, List<Signer> activated, boolean authenticatorEnrolled,
+    public void enqueueActivated(String email, List<PositionHolder> activated, boolean authenticatorEnrolled,
                                  Instant at, String ipAddress) {
         List<String> what = new ArrayList<>();
         if (authenticatorEnrolled) {
             what.add("- Aplikasi authenticator didaftarkan untuk akun ini.");
         }
-        for (Signer s : activated) {
-            what.add("- Jabatan diaktifkan: " + s.getPosition() + " (SK " + s.getAppointmentSkNumber() + ")");
+        for (PositionHolder h : activated) {
+            what.add("- Jabatan diaktifkan: " + h.getPosition() + " (SK " + h.getAppointmentSkNumber() + ")");
         }
         if (what.isEmpty()) {
             throw new IllegalArgumentException("Activation notice for " + email + " with nothing activated");

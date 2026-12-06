@@ -5,14 +5,15 @@
 #   ./deploy.sh <client> <instance> provision.yml -e provision_app=<name>
 #
 # Input (plain, committed): <client_dir>/provision/<instance>/<name>.yml, a `provision` root
-#   with document-types, api-clients, personal-signers, portal-return-urls, api-client-scopes,
+#   with document-types, api-clients, positions, portal-return-urls, api-client-scopes,
 #   totp-resets and admins
 #   (every section present; empty lists allowed). api-clients is empty, or exactly one entry
 #   named <name>.
 # Output, only when api-clients is not empty (Ansible Vault, committed):
 #   <client_dir>/secrets/<instance>/apps/<name>.yml with tawqi_base_url, tawqi_api_key,
 #   tawqi_webhook_secret. Refuses to run when it exists.
-# Signers, return URLs and TOTP resets need no output: the runner refuses an existing signer.
+# Positions, return URLs and TOTP resets need no output: the runner refuses an existing position
+# code. Holders are appointed on the admin pages with the SK PDF, never from a provision file.
 # The run is one transaction on the server (ProvisionRunner); the key and secret exist in
 # plain text only in a root-owned temporary directory that is removed afterwards.
 

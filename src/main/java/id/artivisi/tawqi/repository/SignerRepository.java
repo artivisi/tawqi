@@ -13,7 +13,7 @@ public interface SignerRepository extends JpaRepository<Signer, UUID> {
 
     boolean existsByUsername(String username);
 
-    List<Signer> findByTypeOrderByDisplayNameAsc(SignerType type);
+    List<Signer> findByTypeOrderByUsernameAsc(SignerType type);
 
     List<Signer> findByDeletedAtIsNullOrderByUsernameAsc();
 }

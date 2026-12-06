@@ -30,12 +30,6 @@
         </section>
     </th:block>
 
-    <section class="status status-unknown" th:if="${!state.account().isIdentityChecked()}" data-status="identity-not-checked">
-        <p class="status-label">Menunggu pemeriksaan identitas</p>
-        <p>Aktivasi dibuka setelah admin memeriksa identitas secara langsung (KTP dan SK pengangkatan).
-            Hubungi admin layanan tanda tangan elektronik.</p>
-    </section>
-
     <section class="card" th:unless="${state.active().isEmpty()}">
         <h2>Jabatan aktif</h2>
         <ul class="signers">
@@ -51,19 +45,20 @@
         <p th:if="${state.complete()}"><a th:href="@{/dokumen}">Buka daftar dokumen</a></p>
     </section>
 
-    <section class="card" th:unless="${state.outOfTerm().isEmpty()}">
+    <section class="card" th:unless="${state.notInTerm().isEmpty()}">
         <h2>Di luar masa jabatan</h2>
         <ul class="signers">
-            <li th:each="s : ${state.outOfTerm()}">
+            <li th:each="s : ${state.notInTerm()}" data-position="not-in-term">
                 <p th:text="${s.position}">Jabatan</p>
                 <p class="muted">Masa jabatan <span th:text="${@fmt.date(s.termStart)}">mulai</span> sampai
-                    <span th:text="${@fmt.date(s.termEnd)}">akhir</span>. Tidak dapat diaktifkan.</p>
+                    <span th:text="${@fmt.date(s.termEnd)}">akhir</span>. Aktivasi dibuka saat masa jabatan
+                    dimulai.</p>
             </li>
         </ul>
     </section>
 
     <form class="card" method="post" th:action="@{/aktivasi}"
-          th:if="${state.account().isIdentityChecked() and !state.complete()}">
+          th:if="${!state.complete()}">
         <h1 th:text="${state.pending().isEmpty()} ? 'Daftarkan aplikasi authenticator' : 'Aktivasi tanda tangan elektronik'">Aktivasi</h1>
 
         <th:block th:unless="${state.pending().isEmpty()}">

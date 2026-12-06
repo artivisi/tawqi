@@ -70,6 +70,29 @@ final class DemoLetterRenderer {
         }
     }
 
+    /** Stand-in appointment SK for a demo official: marked as demo data, naming the email. */
+    static byte[] renderAppointmentSk(String institution, DemoSeed.SignerSeed s) {
+        try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            PDPage page = new PDPage(PDRectangle.A4);
+            doc.addPage(page);
+            PDType1Font regular = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
+            PDType1Font bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
+            try (PDPageContentStream cs = new PDPageContentStream(doc, page)) {
+                float y = PDRectangle.A4.getHeight() - MARGIN;
+                y = line(cs, bold, 15, institution, MARGIN, y);
+                y = line(cs, bold, 12, "SURAT KEPUTUSAN " + s.appointmentSkNumber() + " (DATA DEMO)", MARGIN, y - 18);
+                y = line(cs, regular, 11, "Mengangkat " + s.displayName() + " (" + s.email() + ")", MARGIN, y - 12);
+                y = line(cs, regular, 11, "sebagai " + s.position() + ", " + DATE.format(s.termStart()) + " sampai "
+                        + DATE.format(s.termEnd()) + ".", MARGIN, y);
+                line(cs, regular, 11, "Ditetapkan " + DATE.format(s.appointmentSkDate()), MARGIN, y - 12);
+            }
+            doc.save(out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Failed to render demo SK for " + s.username(), e);
+        }
+    }
+
     private static float line(PDPageContentStream cs, PDType1Font font, float size, String text, float x, float y)
             throws IOException {
         cs.beginText();

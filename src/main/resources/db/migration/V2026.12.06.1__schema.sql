@@ -1,4 +1,4 @@
--- Tawqi schema.
+-- Tawqi schema (consolidated 2026-12-06; installations created before it are reset).
 -- Signer types: docs/signer-types.md. Verification fields: docs/legal-and-usage.md and
 -- docs/developer-guide/README.md. Every value is set explicitly by the application;
 -- columns have no defaults except where noted.
@@ -15,55 +15,52 @@ CREATE TABLE document_types (
     CONSTRAINT chk_document_type_code CHECK (code ~ '^[A-Z][A-Z0-9_]*$')
 );
 
--- Signers --------------------------------------------------------------------
+-- Signers and positions --------------------------------------------------------
 
+-- A signer is what applications address: a position (personal; its holders change) or an
+-- institutional key (unattended signing). docs/signer-types.md.
 CREATE TABLE signers (
     id UUID PRIMARY KEY,
-    username VARCHAR(255) NOT NULL UNIQUE,
-    display_name VARCHAR(255) NOT NULL,
-    email VARCHAR(255),
-    created_at TIMESTAMPTZ NOT NULL,
-    created_by VARCHAR(255) NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    updated_by VARCHAR(255) NOT NULL,
-    deleted_at TIMESTAMPTZ,
     type VARCHAR(20) NOT NULL,
+    -- Stable code applications send (signers[].username, institutionalKey); never reused.
+    username VARCHAR(255) NOT NULL,
+    -- Personal: position title, printed under the holder's name and in the certificate (T).
     position VARCHAR(255),
-    appointment_sk_number VARCHAR(255),
-    appointment_sk_date DATE,
-    term_start DATE,
-    term_end DATE,
+    -- Institutional: certificate CN, unit, and the SK that authorises unattended signing.
+    display_name VARCHAR(255),
     unit_name VARCHAR(255),
     authorising_sk_number VARCHAR(255),
     authorising_sk_date DATE,
     accountable_position VARCHAR(255),
+    -- Ended (position abolished, key withdrawn): no longer addressable. Holders are ended first.
+    deleted_at TIMESTAMPTZ,
+    end_reason TEXT,
+    ended_by VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    updated_by VARCHAR(255) NOT NULL,
+    CONSTRAINT uq_signers_username UNIQUE (username),
+    CONSTRAINT chk_signer_username CHECK (username ~ '^[a-z0-9][a-z0-9.-]*$'),
     CONSTRAINT chk_signer_type CHECK (type IN ('PERSONAL', 'INSTITUTIONAL')),
     CONSTRAINT chk_signer_personal CHECK (type <> 'PERSONAL' OR (
-        email IS NOT NULL
-        AND position IS NOT NULL
-        AND appointment_sk_number IS NOT NULL
-        AND appointment_sk_date IS NOT NULL
-        AND term_start IS NOT NULL
-        AND term_end IS NOT NULL
-        AND term_end > term_start
+        position IS NOT NULL
+        AND display_name IS NULL
         AND unit_name IS NULL
         AND authorising_sk_number IS NULL
         AND authorising_sk_date IS NULL
         AND accountable_position IS NULL)),
     CONSTRAINT chk_signer_institutional CHECK (type <> 'INSTITUTIONAL' OR (
-        unit_name IS NOT NULL
+        display_name IS NOT NULL
+        AND unit_name IS NOT NULL
         AND authorising_sk_number IS NOT NULL
         AND authorising_sk_date IS NOT NULL
         AND accountable_position IS NOT NULL
-        AND email IS NULL
-        AND position IS NULL
-        AND appointment_sk_number IS NULL
-        AND appointment_sk_date IS NULL
-        AND term_start IS NULL
-        AND term_end IS NULL))
+        AND position IS NULL)),
+    CONSTRAINT chk_signer_ended
+        CHECK ((deleted_at IS NULL) = (end_reason IS NULL) AND (deleted_at IS NULL) = (ended_by IS NULL))
 );
 
-CREATE INDEX idx_signers_username ON signers (username);
 CREATE INDEX idx_signers_deleted_at ON signers (deleted_at);
 
 CREATE FUNCTION signers_type_immutable() RETURNS trigger AS $$
@@ -86,29 +83,107 @@ CREATE TABLE signer_document_types (
     PRIMARY KEY (signer_id, document_type_code)
 );
 
--- Signer certificates: each links a signer to an OpenBao Transit key and the certificate
--- issued for that key's public key.
-CREATE TABLE signer_certificates (
+-- Portal accounts: one person. Google login (OIDC subject) and TOTP.
+CREATE TABLE portal_accounts (
     id UUID PRIMARY KEY,
-    signer_id UUID NOT NULL REFERENCES signers(id),
-    transit_key_name VARCHAR(255) NOT NULL,
-    certificate_serial VARCHAR(255),
-    issued_at TIMESTAMPTZ,
-    expires_at TIMESTAMPTZ,
-    revoked_at TIMESTAMPTZ,
-    active BOOLEAN NOT NULL DEFAULT FALSE,
+    -- Institutional address; matched against the OIDC email claim at first login.
+    email VARCHAR(255) NOT NULL,
+    -- OIDC "sub", bound at first login; later logins are matched by it.
+    oidc_subject VARCHAR(255),
+    -- TOTP secret, encrypted with OpenBao Transit (tawqi.openbao.totp-secret-key).
+    totp_secret_ciphertext TEXT,
+    totp_enrolled_at TIMESTAMPTZ,
+    -- Last accepted TOTP time step: a code is accepted once.
+    totp_last_step BIGINT,
+    totp_failed_attempts INT NOT NULL,
+    totp_locked_until TIMESTAMPTZ,
+    last_login_at TIMESTAMPTZ,
+    -- Admin role (docs/manual/01-admin.md): the first admin by provisioning, later ones on the admin pages.
+    admin_granted_at TIMESTAMPTZ,
+    admin_granted_by VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL,
     created_by VARCHAR(255) NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
     updated_by VARCHAR(255) NOT NULL,
-    certificate_pem TEXT,
-    issuing_ca_pem TEXT
+    CONSTRAINT uq_portal_accounts_email UNIQUE (email),
+    CONSTRAINT uq_portal_accounts_oidc_subject UNIQUE (oidc_subject),
+    CONSTRAINT chk_portal_account_email CHECK (email = lower(email) AND email LIKE '_%@_%'),
+    CONSTRAINT chk_portal_account_totp CHECK (
+        (totp_secret_ciphertext IS NULL) = (totp_enrolled_at IS NULL)
+        AND (totp_enrolled_at IS NOT NULL OR totp_last_step IS NULL)
+        AND totp_failed_attempts >= 0),
+    CONSTRAINT chk_portal_account_admin CHECK ((admin_granted_at IS NULL) = (admin_granted_by IS NULL))
+);
+
+-- Position holders: one person in one position under one appointment SK. The SK names the
+-- person's institutional email (docs/legal-and-usage.md, requirement 5); its PDF is stored
+-- and hashed. Holders of one position never overlap in term while not ended.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
+CREATE TABLE position_holders (
+    id UUID PRIMARY KEY,
+    signer_id UUID NOT NULL REFERENCES signers(id),
+    portal_account_id UUID NOT NULL REFERENCES portal_accounts(id),
+    -- Certificate CN: the holder's name with titles, as written in the SK.
+    display_name VARCHAR(255) NOT NULL,
+    appointment_sk_number VARCHAR(255) NOT NULL,
+    appointment_sk_date DATE NOT NULL,
+    appointment_sk_sha256 VARCHAR(64) NOT NULL,
+    -- Relative to tawqi.storage.path.
+    appointment_sk_path VARCHAR(1000) NOT NULL,
+    term_start DATE NOT NULL,
+    term_end DATE NOT NULL,
+    -- Consent statement accepted at activation.
+    consent_accepted_at TIMESTAMPTZ,
+    -- Ended before or at the end of term (moved, replaced, misuse); the certificate is revoked.
+    ended_at TIMESTAMPTZ,
+    end_reason TEXT,
+    ended_by VARCHAR(255),
+    created_at TIMESTAMPTZ NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    updated_by VARCHAR(255) NOT NULL,
+    CONSTRAINT chk_position_holder_term CHECK (term_end > term_start),
+    CONSTRAINT chk_position_holder_sk_sha256 CHECK (appointment_sk_sha256 ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT chk_position_holder_ended
+        CHECK ((ended_at IS NULL) = (end_reason IS NULL) AND (ended_at IS NULL) = (ended_by IS NULL)),
+    CONSTRAINT ex_position_holder_term EXCLUDE USING gist (
+        signer_id WITH =, daterange(term_start, term_end, '[]') WITH &&) WHERE (ended_at IS NULL)
+);
+
+CREATE INDEX idx_position_holders_signer ON position_holders (signer_id);
+CREATE INDEX idx_position_holders_account ON position_holders (portal_account_id);
+
+-- Signer certificates: each links an OpenBao Transit key to the certificate issued for its
+-- public key. Personal: one per holder (holder_id set), expiring at the holder's term end.
+-- Institutional: holder_id null.
+CREATE TABLE signer_certificates (
+    id UUID PRIMARY KEY,
+    signer_id UUID NOT NULL REFERENCES signers(id),
+    holder_id UUID REFERENCES position_holders(id),
+    transit_key_name VARCHAR(255) NOT NULL,
+    certificate_serial VARCHAR(255) NOT NULL,
+    certificate_pem TEXT NOT NULL,
+    issuing_ca_pem TEXT NOT NULL,
+    issued_at TIMESTAMPTZ NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    active BOOLEAN NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    revocation_reason TEXT,
+    created_at TIMESTAMPTZ NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    updated_by VARCHAR(255) NOT NULL,
+    CONSTRAINT chk_signer_certificate_revoked
+        CHECK ((revoked_at IS NULL) = (revocation_reason IS NULL) AND (revoked_at IS NULL OR NOT active))
 );
 
 CREATE INDEX idx_signer_certificates_signer_id ON signer_certificates (signer_id);
-CREATE INDEX idx_signer_certificates_active ON signer_certificates (active);
--- At most one active certificate per signer.
-CREATE UNIQUE INDEX uq_signer_certificates_active ON signer_certificates (signer_id) WHERE active;
+-- At most one active certificate per holder, and per institutional key.
+CREATE UNIQUE INDEX uq_signer_certificates_active_holder ON signer_certificates (holder_id)
+    WHERE active AND holder_id IS NOT NULL;
+CREATE UNIQUE INDEX uq_signer_certificates_active_key ON signer_certificates (signer_id)
+    WHERE active AND holder_id IS NULL;
 
 -- Client applications and their API keys (docs/developer-guide/README.md, "Authentication";
 -- docs/manual/01-admin.md §3.2).
@@ -121,6 +196,9 @@ CREATE TABLE api_clients (
     key_hash VARCHAR(64) NOT NULL,
     -- HMAC secret for webhooks, encrypted with OpenBao Transit (tawqi.openbao.webhook-secret-key).
     webhook_secret_ciphertext TEXT NOT NULL,
+    -- Where the portal sends an official back after activation started from this client
+    -- (sign.<host>/aktivasi?client=<name>). Taken from here, never from the request.
+    portal_return_url VARCHAR(1000),
     revoked_at TIMESTAMPTZ,
     revoked_by VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL,
@@ -130,7 +208,9 @@ CREATE TABLE api_clients (
     CONSTRAINT uq_api_clients_name UNIQUE (name),
     CONSTRAINT uq_api_clients_key_hash UNIQUE (key_hash),
     CONSTRAINT chk_api_clients_name CHECK (name ~ '^[a-z0-9][a-z0-9-]*$'),
-    CONSTRAINT chk_api_clients_revoked CHECK ((revoked_at IS NULL) = (revoked_by IS NULL))
+    CONSTRAINT chk_api_clients_revoked CHECK ((revoked_at IS NULL) = (revoked_by IS NULL)),
+    CONSTRAINT chk_api_client_portal_return_url
+        CHECK (portal_return_url IS NULL OR portal_return_url ~ '^https?://[^/?#]+/')
 );
 
 -- Document types the client may submit.
@@ -140,8 +220,8 @@ CREATE TABLE api_client_document_types (
     PRIMARY KEY (api_client_id, document_type_code)
 );
 
--- Signers the client may address: personal signers for POST /documents,
--- institutional signers for POST /documents/sign-now.
+-- Signers the client may address: positions for POST /documents, institutional keys for
+-- POST /documents/sign-now.
 CREATE TABLE api_client_signers (
     api_client_id UUID NOT NULL REFERENCES api_clients(id),
     signer_id UUID NOT NULL REFERENCES signers(id),
@@ -261,11 +341,13 @@ CREATE TABLE signing_workflows (
 CREATE INDEX idx_signing_workflows_document_id ON signing_workflows (document_id);
 
 -- Signing requests: one per signer, with that signer's visible signature box
--- (PDF points, bottom-left origin; page -1 = last page).
+-- (PDF points, bottom-left origin; page -1 = last page). A position's request is bound at
+-- submission to the holder in term that day; only that holder signs it. Institutional: null.
 CREATE TABLE signing_requests (
     id UUID PRIMARY KEY,
     workflow_id UUID NOT NULL REFERENCES signing_workflows(id),
     signer_id UUID NOT NULL REFERENCES signers(id),
+    holder_id UUID REFERENCES position_holders(id),
     sequence_order INT NOT NULL,
     status VARCHAR(20) NOT NULL,
     rejection_reason TEXT,
@@ -288,6 +370,7 @@ CREATE TABLE signing_requests (
 
 CREATE INDEX idx_signing_requests_workflow_id ON signing_requests (workflow_id);
 CREATE INDEX idx_signing_requests_signer_id ON signing_requests (signer_id);
+CREATE INDEX idx_signing_requests_holder_id ON signing_requests (holder_id);
 CREATE INDEX idx_signing_requests_status ON signing_requests (status);
 
 -- Webhook deliveries (docs/developer-guide/README.md, "Webhooks"). Written in the same
@@ -315,6 +398,34 @@ CREATE TABLE webhook_deliveries (
 
 CREATE INDEX idx_webhook_deliveries_status ON webhook_deliveries (status);
 CREATE INDEX idx_webhook_deliveries_document ON webhook_deliveries (document_id);
+
+-- Outgoing email: activation invitations, documents waiting for a signer, and detection
+-- notices (ACTIVATED to the holder and tawqi.mail.security-notice-recipients; SIGNED to the holder). Written in the
+-- transaction that causes it; sent by a poller with retries. FAILED rows stay for the admin.
+CREATE TABLE mail_outbox (
+    id UUID PRIMARY KEY,
+    kind VARCHAR(40) NOT NULL,
+    recipient VARCHAR(255) NOT NULL,
+    subject VARCHAR(500) NOT NULL,
+    body TEXT NOT NULL,
+    document_id UUID REFERENCES documents(id),
+    status VARCHAR(20) NOT NULL,
+    attempts INT NOT NULL,
+    next_attempt_at TIMESTAMPTZ NOT NULL,
+    last_attempt_at TIMESTAMPTZ,
+    last_error TEXT,
+    sent_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL,
+    created_by VARCHAR(255) NOT NULL,
+    updated_at TIMESTAMPTZ NOT NULL,
+    updated_by VARCHAR(255) NOT NULL,
+    CONSTRAINT chk_mail_kind CHECK (kind IN ('ACTIVATION_INVITE', 'SIGNATURE_REQUESTED', 'ACTIVATED', 'SIGNED')),
+    CONSTRAINT chk_mail_status CHECK (status IN ('PENDING', 'SENT', 'FAILED')),
+    CONSTRAINT chk_mail_sent CHECK ((status = 'SENT') = (sent_at IS NOT NULL))
+);
+
+CREATE INDEX idx_mail_outbox_due ON mail_outbox (status, next_attempt_at);
+CREATE INDEX idx_mail_outbox_document ON mail_outbox (document_id);
 
 -- Audit entries: append-only log.
 CREATE TABLE audit_entries (

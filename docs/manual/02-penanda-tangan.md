@@ -19,7 +19,7 @@ Login ditolak jika akun Google tersebut tidak terdaftar sebagai penanda tangan. 
 
 ## 2. Aktivasi
 
-Dijalankan satu kali untuk setiap jabatan, setelah admin memeriksa identitas secara langsung (KTP dan SK pengangkatan). Email undangan aktivasi dikirim saat admin mendaftarkan jabatan. Sebelum pemeriksaan identitas tercatat, halaman aktivasi hanya menampilkan pemberitahuan untuk menghubungi admin.
+Dijalankan satu kali untuk setiap pengangkatan. Email undangan aktivasi dikirim saat admin menetapkan pejabat sebagai pemegang jabatan dari SK pengangkatan, yang mencantumkan email Google institusi pejabat. Jabatan yang masa jabatannya belum mulai tercantum di halaman aktivasi dan baru dapat diaktifkan pada hari pertama masa jabatan.
 
 1. Periksa data yang akan tercantum di sertifikat: nama, jabatan, institusi, nomor dan tanggal SK, masa jabatan. Jika ada yang salah, hentikan aktivasi dan hubungi admin.
 2. Pindai kode QR dengan aplikasi _authenticator_. Tanpa kamera, masukkan kunci yang tertulis di bawah kode QR.
@@ -36,7 +36,7 @@ Persetujuan dicatat beserta waktunya dan menjadi bukti persetujuan penanda tanga
 
 Setiap aktivasi, termasuk pendaftaran ulang _authenticator_ setelah ganti ponsel, dilaporkan lewat email ke pemilik akun dan ke alamat IT dan SDM institusi. Jika menerima email aktivasi yang tidak dilakukan sendiri, segera hubungi admin.
 
-Pejabat dengan dua jabatan, misalnya Wakil Ketua I dan Ketua Program Studi, memakai satu akun Google dan satu aplikasi _authenticator_. Setiap jabatan memiliki sertifikat sendiri.
+Pejabat dengan dua jabatan, misalnya Wakil Ketua I dan Ketua Program Studi, menggunakan satu akun Google dan satu aplikasi _authenticator_. Setiap jabatan memiliki sertifikat sendiri.
 
 ## 3. Menandatangani dokumen
 
@@ -65,8 +65,8 @@ Tolak dokumen yang isinya salah atau di luar kewenangan jabatan. Isi alasan peno
 
 ## 5. Ponsel hilang atau ganti ponsel
 
-Kode dari aplikasi _authenticator_ hanya ada di ponsel yang didaftarkan. Jika ponsel hilang atau diganti, hubungi admin. Admin memeriksa identitas ulang, lalu menghapus pendaftaran _authenticator_. Setelah itu buka **Aktivasi** dan daftarkan aplikasi _authenticator_ di ponsel baru. Sertifikat jabatan tidak berubah.
+Kode dari aplikasi _authenticator_ hanya ada di ponsel yang didaftarkan. Jika ponsel hilang atau diganti, hubungi admin. Admin menghapus pendaftaran _authenticator_ atas permintaan pejabat. Setelah itu buka **Aktivasi** dan daftarkan aplikasi _authenticator_ di ponsel baru. Sertifikat jabatan tidak berubah.
 
 ## 6. Masa jabatan berakhir
 
-Jabatan yang masa jabatannya berakhir tidak dapat dipakai menandatangani. Admin mencabut sertifikat jabatan tersebut. Dokumen yang ditandatangani sebelumnya tetap sah.
+Sertifikat jabatan berlaku sampai akhir hari terakhir masa jabatan di SK. Setelah itu pejabat tidak dapat lagi menandatangani sebagai jabatan tersebut, dan dokumen yang masih menunggu ditolak agar aplikasi pengirim mengirimkannya ke pemegang berikutnya. Dokumen yang ditandatangani sebelumnya tetap sah. Pengangkatan kembali untuk masa jabatan berikutnya memerlukan aktivasi baru.

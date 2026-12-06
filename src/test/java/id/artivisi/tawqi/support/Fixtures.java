@@ -9,11 +9,11 @@ import com.google.zxing.NotFoundException;
 import com.google.zxing.client.j2se.BufferedImageLuminanceSource;
 import com.google.zxing.common.HybridBinarizer;
 import id.artivisi.tawqi.domain.DocumentType;
-import id.artivisi.tawqi.domain.PortalAccount;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
-import id.artivisi.tawqi.repository.PortalAccountRepository;
+import id.artivisi.tawqi.service.PositionService;
 import id.artivisi.tawqi.service.SignerService;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -41,13 +41,13 @@ public class Fixtures {
 
     private final DocumentTypeRepository documentTypeRepository;
     private final SignerService signerService;
-    private final PortalAccountRepository portalAccountRepository;
+    private final PositionService positionService;
 
     public Fixtures(DocumentTypeRepository documentTypeRepository, SignerService signerService,
-                    PortalAccountRepository portalAccountRepository) {
+                    PositionService positionService) {
         this.documentTypeRepository = documentTypeRepository;
         this.signerService = signerService;
-        this.portalAccountRepository = portalAccountRepository;
+        this.positionService = positionService;
     }
 
     public String documentType(String code, String name) {
@@ -61,16 +61,25 @@ public class Fixtures {
                 LocalDate.now().plusYears(3));
     }
 
-    /** A personal signer with the given term of office, activated (certificate issued). */
+    /**
+     * A position with one holder appointed from a test SK for the given term, activated
+     * (certificate issued). Returns the position; its code is what applications send.
+     */
     public Signer activePersonalSigner(String displayName, String position, Set<String> documentTypes,
                                        LocalDate termStart, LocalDate termEnd) {
-        String username = "p-" + UUID.randomUUID().toString().substring(0, 8);
-        PortalAccount account = portalAccountRepository.save(PortalAccount.create(username + "@test.local", "test"));
-        Signer signer = signerService.create(Signer.personal(username, displayName, account,
-                position, "SK-001/2026", LocalDate.of(2026, 1, 2),
-                termStart, termEnd, "test"), documentTypes, "test");
-        signerService.issueCertificate(signer, "test");
+        String code = "p-" + UUID.randomUUID().toString().substring(0, 8);
+        Signer signer = positionService.createPosition(new PositionService.NewPosition(code, position, documentTypes,
+                Set.of()), "test", null);
+        PositionHolder holder = appoint(signer, code + "@test.local", displayName, termStart, termEnd);
+        signerService.issueHolderCertificate(holder, "test");
         return signer;
+    }
+
+    /** Appoints {@code email} to {@code position} from a test SK; not activated. */
+    public PositionHolder appoint(Signer position, String email, String displayName, LocalDate termStart,
+                                  LocalDate termEnd) {
+        return positionService.appoint(new PositionService.Appointment(position.getId(), email, displayName,
+                "SK-001/2026", LocalDate.of(2026, 1, 2), termStart, termEnd, pdf(1), true), "test", null);
     }
 
     public Signer activeInstitutionalSigner(String displayName, String unit, Set<String> documentTypes) {
@@ -78,7 +87,7 @@ public class Fixtures {
         Signer signer = signerService.create(Signer.institutional(username, displayName, unit,
                 "SK-KETUA-07/2026", LocalDate.of(2026, 3, 1), "Kepala Bagian Akademik", "test"),
                 documentTypes, "test");
-        signerService.issueCertificate(signer, "test");
+        signerService.issueInstitutionalCertificate(signer, "test");
         return signer;
     }
 

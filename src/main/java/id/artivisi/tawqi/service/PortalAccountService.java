@@ -3,8 +3,7 @@ package id.artivisi.tawqi.service;
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.PortalAccount;
-import id.artivisi.tawqi.domain.Signer;
-import id.artivisi.tawqi.domain.SignerType;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.repository.ApiClientRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
@@ -19,6 +18,7 @@ import java.util.Map;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.UUID;
+import org.hibernate.Hibernate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -27,9 +27,8 @@ import org.springframework.vault.core.VaultTemplate;
 import org.springframework.vault.core.VaultTransitOperations;
 
 /**
- * Signer portal accounts (docs/signer-types.md): registration of personal signers, Google
- * login admission, TOTP, and activation. One account per person; one personal signer per
- * position the person holds.
+ * Signer portal accounts (docs/signer-types.md): Google login admission, TOTP, and
+ * activation. One account per person; one holding per position the person is appointed to.
  */
 @Service
 public class PortalAccountService {
@@ -63,54 +62,6 @@ public class PortalAccountService {
         this.auditService = auditService;
         this.transit = openBaoTemplate.opsForTransit(properties.openbao().transitMount());
         this.properties = properties;
-    }
-
-    // ---------------------------------------------------------------- registration
-
-    /** In-person identity check (docs/manual/01-admin.md §1). */
-    public record IdentityCheck(Instant checkedAt, String checkedBy, String documents) {
-    }
-
-    /** One position of one person, from the appointment SK. */
-    public record PersonalSignerRegistration(
-            String username, String displayName, String email, String position,
-            String appointmentSkNumber, LocalDate appointmentSkDate, LocalDate termStart, LocalDate termEnd,
-            Set<String> documentTypes, Set<String> apiClients, IdentityCheck identityCheck) {
-    }
-
-    /**
-     * Registers a position. The person's account is created on their first position and
-     * reused for later ones (same email). Grants the listed API clients the right to address
-     * the signer. Queues the activation invitation.
-     */
-    @Transactional
-    public Signer registerPersonalSigner(PersonalSignerRegistration r, String actor) {
-        String email = PortalAccount.normalizeEmail(r.email());
-        requireAllowedDomain(email);
-        PortalAccount account = accountRepository.findByEmail(email)
-                .orElseGet(() -> accountRepository.save(PortalAccount.create(email, actor)));
-        if (r.identityCheck() != null && !account.isIdentityChecked()) {
-            account.recordIdentityCheck(r.identityCheck().checkedAt(), r.identityCheck().checkedBy(),
-                    r.identityCheck().documents(), actor);
-            auditService.log("PortalAccount", account.getId(), "IDENTITY_CHECKED", actor, Map.of(
-                    "checkedAt", r.identityCheck().checkedAt().toString(),
-                    "checkedBy", r.identityCheck().checkedBy(),
-                    "documents", r.identityCheck().documents()), null);
-        }
-        Signer signer = signerService.create(Signer.personal(r.username(), r.displayName(), account, r.position(),
-                r.appointmentSkNumber(), r.appointmentSkDate(), r.termStart(), r.termEnd(), actor),
-                r.documentTypes(), actor);
-        account.getSigners().add(signer);
-        for (String clientName : r.apiClients()) {
-            ApiClient client = apiClientRepository.findByName(clientName)
-                    .orElseThrow(() -> new IllegalArgumentException("Unknown API client: " + clientName));
-            client.getSigners().add(signer);
-            auditService.log("ApiClient", client.getId(), "SIGNER_GRANTED", actor,
-                    Map.of("signer", signer.getUsername()), null);
-        }
-        mailService.enqueueActivationInvite(email, signer, actor);
-        log.info("Registered personal signer {} ({}) for account {}", signer.getUsername(), signer.getPosition(), email);
-        return signer;
     }
 
     // ---------------------------------------------------------------- login
@@ -171,9 +122,15 @@ public class PortalAccountService {
         return account;
     }
 
-    /** Holds at least one personal signer that has not ended. */
-    public static boolean hasPosition(PortalAccount account) {
-        return account.getSigners().stream().anyMatch(s -> s.getType() == SignerType.PERSONAL && !s.isEnded());
+    /** Holds a position now or later: a holding not ended whose term has not passed. */
+    @Transactional(readOnly = true)
+    public boolean holdsPosition(UUID accountId) {
+        return hasPosition(account(accountId));
+    }
+
+    private boolean hasPosition(PortalAccount account) {
+        LocalDate today = LocalDate.now(properties.institution().timeZone());
+        return account.getHoldings().stream().anyMatch(h -> !h.isEnded() && !h.getTermEnd().isBefore(today));
     }
 
     private LoginRefusedException refused(LoginRefusal reason, OidcIdentity id, String detail) {
@@ -239,9 +196,13 @@ public class PortalAccountService {
 
     // ---------------------------------------------------------------- activation
 
-    /** What the activation page shows. {@code pending}: positions without an active certificate. */
-    public record ActivationState(PortalAccount account, List<Signer> pending, List<Signer> active,
-                                  List<Signer> outOfTerm) {
+    /**
+     * What the activation page shows. {@code pending}: holdings in term without an active
+     * certificate; {@code active}: with one; {@code notInTerm}: not ended, term not started yet
+     * or over, no certificate.
+     */
+    public record ActivationState(PortalAccount account, List<PositionHolder> pending, List<PositionHolder> active,
+                                  List<PositionHolder> notInTerm) {
         public boolean complete() {
             return pending.isEmpty() && account.isTotpEnrolled();
         }
@@ -251,46 +212,43 @@ public class PortalAccountService {
     public ActivationState activationState(UUID accountId) {
         PortalAccount account = account(accountId);
         LocalDate today = LocalDate.now(properties.institution().timeZone());
-        List<Signer> pending = new ArrayList<>();
-        List<Signer> active = new ArrayList<>();
-        List<Signer> outOfTerm = new ArrayList<>();
-        for (Signer s : account.getSigners()) {
-            if (s.getDeletedAt() != null) {
+        List<PositionHolder> pending = new ArrayList<>();
+        List<PositionHolder> active = new ArrayList<>();
+        List<PositionHolder> notInTerm = new ArrayList<>();
+        for (PositionHolder h : account.getHoldings()) {
+            if (h.isEnded() || h.getTermEnd().isBefore(today)) {
                 continue;
             }
-            if (certificateRepository.findBySignerAndActiveTrue(s).isPresent()) {
-                active.add(s);
-            } else if (!s.isInTerm(today)) {
-                outOfTerm.add(s);
+            Hibernate.initialize(h.getSigner());
+            if (certificateRepository.findByHolderAndActiveTrue(h).isPresent()) {
+                active.add(h);
+            } else if (h.isCurrent(today)) {
+                pending.add(h);
             } else {
-                pending.add(s);
+                notInTerm.add(h);
             }
         }
-        return new ActivationState(account, pending, active, outOfTerm);
+        return new ActivationState(account, pending, active, notInTerm);
     }
 
-    public enum ActivationResult { ACTIVATED, IDENTITY_NOT_CHECKED, CONSENT_REQUIRED, WRONG_CODE, LOCKED,
-        NOTHING_PENDING }
+    public enum ActivationResult { ACTIVATED, CONSENT_REQUIRED, WRONG_CODE, LOCKED, NOTHING_PENDING }
 
     /**
-     * Activates every pending position, or only enrolls TOTP when every position is active
-     * (after a TOTP reset): enrolls TOTP when the account has none
-     * ({@code enrollmentSecret} from the page, confirmed by {@code code}), otherwise checks
-     * {@code code} against the enrolled secret; records consent; creates the Transit key and
-     * issues the certificate per position.
+     * Activates every pending holding, or only enrolls TOTP when none is pending (after a
+     * TOTP reset): enrolls TOTP when the account has none ({@code enrollmentSecret} from the
+     * page, confirmed by {@code code}), otherwise checks {@code code} against the enrolled
+     * secret; records consent; creates the Transit key and issues the certificate per holding.
+     * Every activation is reported by email to the holder and the security notice recipients.
      */
     @Transactional
     public ActivationResult activate(UUID accountId, String enrollmentSecret, String code, boolean consent,
                                      String ipAddress) {
         ActivationState state = activationState(accountId);
         PortalAccount account = state.account();
-        if (!account.isIdentityChecked()) {
-            return ActivationResult.IDENTITY_NOT_CHECKED;
-        }
         if (state.complete()) {
             return ActivationResult.NOTHING_PENDING;
         }
-        // Consent is per position; a TOTP-only enrollment (after a reset) has no position to activate.
+        // Consent is per holding; a TOTP-only enrollment (after a reset) has no holding to activate.
         if (!state.pending().isEmpty() && !consent) {
             return ActivationResult.CONSENT_REQUIRED;
         }
@@ -313,18 +271,18 @@ public class PortalAccountService {
                     step.getAsLong(), now);
             auditService.log("PortalAccount", accountId, "TOTP_ENROLLED", account.getEmail(), Map.of(), ipAddress);
         }
-        for (Signer s : state.pending()) {
-            s.acceptConsent(now);
+        for (PositionHolder h : state.pending()) {
+            h.acceptConsent(now);
             Map<String, Object> details = new LinkedHashMap<>();
-            details.put("signer", s.getUsername());
-            details.put("position", s.getPosition());
+            details.put("position", h.getSigner().getUsername());
+            details.put("title", h.getPosition());
             details.put("consentStatementSha256", Commands.sha256Hex(
                     CONSENT_STATEMENT.getBytes(StandardCharsets.UTF_8)));
-            auditService.log("Signer", s.getId(), "CONSENT_ACCEPTED", account.getEmail(), details, ipAddress);
-            signerService.issueCertificate(s, account.getEmail());
+            auditService.log("PositionHolder", h.getId(), "CONSENT_ACCEPTED", account.getEmail(), details, ipAddress);
+            signerService.issueHolderCertificate(h, account.getEmail());
         }
         mailService.enqueueActivated(account.getEmail(), state.pending(), enrolled, now, ipAddress);
-        log.info("Activated {} position(s) for {}", state.pending().size(), account.getEmail());
+        log.info("Activated {} holding(s) for {}", state.pending().size(), account.getEmail());
         return ActivationResult.ACTIVATED;
     }
 

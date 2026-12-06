@@ -6,20 +6,26 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 import com.microsoft.playwright.Browser;
+import com.microsoft.playwright.options.FilePayload;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.MailMessage;
 import id.artivisi.tawqi.domain.PortalAccount;
 import id.artivisi.tawqi.domain.Signer;
+import id.artivisi.tawqi.domain.SigningRequestStatus;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.AuditEntryRepository;
 import id.artivisi.tawqi.repository.MailMessageRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
+import id.artivisi.tawqi.repository.PositionHolderRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
+import id.artivisi.tawqi.repository.SigningRequestRepository;
 import id.artivisi.tawqi.service.AdminService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.OpenBaoPkiService;
+import id.artivisi.tawqi.service.PositionService;
+import id.artivisi.tawqi.service.SignerService;
 import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.support.Fixtures;
 import id.artivisi.tawqi.support.Http;
@@ -43,8 +49,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * docs/manual/01-admin.md in a desktop browser: an admin logs in with Google (an OIDC
- * container stands in for Google) and registers officials, records identity checks, ends
- * positions, issues API keys, revokes documents, reads the audit log and retries delivery.
+ * container stands in for Google), creates positions, appoints and ends holders from the SK,
+ * issues API keys, revokes documents, reads the audit log and retries delivery.
  * Screenshots taken here are the ones the manual shows.
  */
 class AdminFunctionalTest extends PlaywrightTestBase {
@@ -70,6 +76,13 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     @Autowired
     private TransactionTemplate tx;
 
+    @Autowired
+    private SignerService signerService;
+    @Autowired
+    private PositionHolderRepository holderRepository;
+    @Autowired
+    private SigningRequestRepository signingRequestRepository;
+
     private String id;
     private String adminEmail;
     private String letterType;
@@ -87,77 +100,140 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         adminService.grantAdmin(adminEmail, "test", null);
     }
 
-    /** Manual §1: register a position, record the identity check; the invitation goes out. */
+    /** Manual §1: create a position, appoint its holder from the SK PDF; the invitation goes out. */
     @Test
-    void registerOfficialAndRecordIdentityCheck() {
+    void createPositionAndAppointHolder() throws Exception {
         String email = "kaak." + id + "@test.local";
+        String code = "kaak-" + id;
         loginAsAdmin();
-        assertThat(page.locator("[data-tile=awaiting-identity]")).isVisible();
+        assertThat(page.locator("[data-tile=without-holder]")).isVisible();
         manualScreenshot("admin/ringkasan");
 
-        page.navigate(signUrl("/admin/pejabat/baru"));
+        page.navigate(signUrl("/admin/jabatan/baru"));
+        page.fill("#title", "Kepala Bagian Administrasi Akademik dan Kemahasiswaan");
+        page.fill("#code", code);
+        page.check("input[name=documentTypes][value=" + letterType + "]");
+        manualScreenshot("admin/jabatan-baru");
+        page.click("form[action$='/admin/jabatan'] button[type=submit]");
+
+        assertThat(page.locator("[data-flash=done]")).containsText("Tetapkan pemegangnya");
+        assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "NO_HOLDER");
+
+        byte[] sk = Fixtures.pdf(1);
+        page.setInputFiles("#skFile", new FilePayload("sk-009.pdf", "application/pdf", sk));
         page.fill("#email", email);
         page.fill("#displayName", "Wahyudin, S.Kom., M.E.");
-        page.fill("#position", "Kepala Bagian Administrasi Akademik dan Kemahasiswaan");
-        page.fill("#username", "kaak-" + id);
         page.fill("#skNumber", "009/SK-SDM/STMIK-TZK/II/2024");
         page.fill("#skDate", "2024-02-19");
         page.fill("#termStart", "2024-02-19");
         page.fill("#termEnd", LocalDate.now().plusYears(1).toString());
-        page.check("input[name=documentTypes][value=" + letterType + "]");
-        manualScreenshot("admin/pejabat-baru");
-        page.click("form[action$='/admin/pejabat'] button[type=submit]");
+        page.check("input[name=emailNamedInSk]");
+        manualScreenshot("admin/tetapkan-pemegang");
+        page.click("[data-section=appoint] button[type=submit]");
 
-        assertThat(page.locator("[data-flash=done]")).containsText("didaftarkan");
-        assertThat(page.locator("[data-position=kaak-" + id + "] [data-state]"))
+        assertThat(page.locator("[data-flash=done]")).containsText("Undangan aktivasi dikirim ke " + email);
+        assertThat(page.locator("tr[data-holder='" + email + "'] [data-state]"))
                 .hasAttribute("data-state", "AWAITING_ACTIVATION");
+        assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "AWAITING_ACTIVATION");
         assertThat(await().atMost(Duration.ofSeconds(20)).until(() -> Mailbox.to(email), m -> !m.isEmpty())
                 .getFirst().subject()).startsWith("Aktivasi tanda tangan elektronik");
+        assertThat(page.locator("tr[data-action=APPOINTED]")).containsText(Commands.sha256Hex(sk));
 
-        page.fill("#checkedBy", "Admin Uji, Bagian SDM");
-        page.fill("#documents", "KTP, SK 009/SK-SDM/STMIK-TZK/II/2024");
-        manualScreenshot("admin/pemeriksaan-identitas");
-        page.click("[data-section=identity] button[type=submit]");
-
-        assertThat(page.locator("[data-flash=done]")).containsText("Pemeriksaan identitas dicatat");
-        PortalAccount account = accountRepository.findByEmail(email).orElseThrow();
-        assertThat(account.isIdentityChecked()).isTrue();
-        assertThat(account.getIdentityCheckedBy()).isEqualTo("Admin Uji, Bagian SDM");
-        assertThat(page.locator("tr[data-action=IDENTITY_CHECKED]")).containsText(adminEmail);
+        String href = page.locator("tr[data-holder='" + email + "'] a[href$='sk.pdf']").getAttribute("href");
+        var download = Http.client(port, SIGN_HOST).get().uri(href).header("Cookie", sessionCookie()).retrieve()
+                .toEntity(byte[].class);
+        assertThat(download.getHeaders().getContentType().toString()).isEqualTo("application/pdf");
+        assertThat(download.getBody()).isEqualTo(sk);
     }
 
-    /** An admin acting on their own account is allowed and recorded as SELF_ACTION. */
+    /** A second holder whose term overlaps the current one is refused with the reason. */
+    @Test
+    void overlappingAppointmentIsRefused() {
+        Signer position = fixtures.activePersonalSigner("Dr. Lama, M.T.", "Ketua Program Studi", Set.of(letterType));
+        loginAsAdmin();
+        page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
+        page.setInputFiles("#skFile", new FilePayload("sk.pdf", "application/pdf", Fixtures.pdf(1)));
+        page.fill("#email", "baru." + id + "@test.local");
+        page.fill("#displayName", "Dr. Baru, M.T.");
+        page.fill("#skNumber", "020/SK/2026");
+        page.fill("#skDate", LocalDate.now().toString());
+        page.fill("#termStart", LocalDate.now().toString());
+        page.fill("#termEnd", LocalDate.now().plusYears(4).toString());
+        page.check("input[name=emailNamedInSk]");
+        page.click("[data-section=appoint] button[type=submit]");
+
+        assertThat(page.locator("[data-flash=error]")).containsText("overlaps Dr. Lama, M.T.");
+        assertThat(page.locator("#displayName")).hasValue("Dr. Baru, M.T.");
+    }
+
+    /** An admin appointing themselves is allowed and recorded as SELF_ACTION on their account. */
     @Test
     void selfActionIsRecorded() {
+        Signer position = tx.execute(s -> adminService.createPosition(new PositionService.NewPosition(
+                "self-" + id, "Ketua Program Studi", Set.of(letterType), Set.of()), "test", null));
         loginAsAdmin();
+        page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
+        page.setInputFiles("#skFile", new FilePayload("sk.pdf", "application/pdf", Fixtures.pdf(1)));
+        page.fill("#email", adminEmail);
+        page.fill("#displayName", "Admin Uji");
+        page.fill("#skNumber", "030/SK/2026");
+        page.fill("#skDate", LocalDate.now().toString());
+        page.fill("#termStart", LocalDate.now().toString());
+        page.fill("#termEnd", LocalDate.now().plusYears(4).toString());
+        page.check("input[name=emailNamedInSk]");
+        page.click("[data-section=appoint] button[type=submit]");
+        assertThat(page.locator("[data-flash=done]")).isVisible();
+
         PortalAccount self = accountRepository.findByEmail(adminEmail).orElseThrow();
         page.navigate(signUrl("/admin/pejabat/" + self.getId()));
-        page.fill("#checkedBy", "Diri sendiri");
-        page.fill("#documents", "KTP");
-        page.click("[data-section=identity] button[type=submit]");
-
-        assertThat(page.locator("[data-flash=done]")).isVisible();
-        assertThat(page.locator("tr[data-action=SELF_ACTION]")).containsText("IDENTITY_CHECKED");
+        assertThat(page.locator("tr[data-action=SELF_ACTION]")).containsText("HOLDER_APPOINTED");
     }
 
-    /** Manual §2: ending a position revokes its certificate, which then appears on the CRL. */
+    /**
+     * Manual §2: ending a holder revokes the certificate (CRL) and rejects the documents waiting
+     * for it; the next holder of the same code receives new submissions.
+     */
     @Test
-    void endingPositionRevokesCertificate() {
-        Signer signer = fixtures.activePersonalSigner("Dr. Lama, M.T.", "Ketua Program Studi", Set.of(letterType));
-        String serial = certificateRepository.findBySignerAndActiveTrue(signer).orElseThrow().getCertificateSerial();
+    void endingHolderRevokesCertificateAndHandsOver() {
+        Signer position = fixtures.activePersonalSigner("Dr. Lama, M.T.", "Ketua Program Studi", Set.of(letterType));
+        String serial = certificateRepository.findBySignerOrderByIssuedAtDesc(position).getFirst()
+                .getCertificateSerial();
+        Document waiting = signingService.submit(submit(position, "Menunggu " + id), null, "silincah", "10.0.0.1")
+                .document();
         loginAsAdmin();
 
-        page.navigate(signUrl("/admin/penanda-tangan/" + signer.getId()));
+        page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
         assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "ACTIVE");
-        page.fill("#reason", "Masa jabatan berakhir");
-        manualScreenshot("admin/hentikan-jabatan");
-        page.click("form[action$=akhiri] button[type=submit]");
+        page.click("[data-section=holders] summary");
+        page.fill("[data-section=holders] textarea[name=reason]", "Diganti, SK 021/SK/2026");
+        manualScreenshot("admin/akhiri-pemegang");
+        page.click("[data-section=holders] form[action$=akhiri] button[type=submit]");
 
-        assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "ENDED");
-        assertThat(page.locator("[data-certificate=revoked]")).containsText("Masa jabatan berakhir");
-        assertThat(certificateRepository.findBySignerAndActiveTrue(signer)).isEmpty();
-        assertThat(signerRepository.findById(signer.getId()).orElseThrow().isEnded()).isTrue();
+        assertThat(page.locator("[data-flash=done]")).isVisible();
+        assertThat(page.locator("[data-section=holders] [data-state]")).hasAttribute("data-state", "ENDED");
+        assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "NO_HOLDER");
+        assertThat(page.locator("[data-certificate=revoked]")).containsText("Diganti");
         assertThat(crlSerials()).contains(new BigInteger(serial.replace(":", "").replace("-", ""), 16));
+        assertThat(signingService.document(waiting.getId()).getStatus()).isEqualTo(DocumentStatus.REJECTED);
+
+        var next = fixtures.appoint(position, "baru." + id + "@test.local", "Dr. Baru, M.T.", LocalDate.now(),
+                LocalDate.now().plusYears(4));
+        signerService.issueHolderCertificate(next, "test");
+        Document resubmitted = signingService.submit(submit(position, "Kirim ulang " + id), null, "silincah",
+                "10.0.0.1").document();
+        signingService.sign(resubmitted.getId(), position.getUsername(), "10.0.0.2");
+        assertThat(signingService.document(resubmitted.getId()).getStatus()).isEqualTo(DocumentStatus.SIGNED);
+        List<UUID> signedByNext = tx.execute(st -> signingRequestRepository.findByHolderAndStatus(
+                holderRepository.findById(next.getId()).orElseThrow(), SigningRequestStatus.SIGNED)
+                .stream().map(r -> r.getWorkflow().getDocument().getId()).toList());
+        assertThat(signedByNext).containsExactly(resubmitted.getId());
+    }
+
+    private Commands.Submit submit(Signer position, String title) {
+        return new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, title,
+                new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
+                List.of(new Commands.SignerAssignment(position.getUsername(), BOX_RIGHT)),
+                WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
     }
 
     /** Manual §3.2: the API key is shown once; a new key replaces the old one at once. */
@@ -250,8 +326,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     @Test
     void adminPagesNeedTheAdminRole() {
         Signer official = fixtures.activePersonalSigner("Dr. Biasa, M.T.", "Ketua Program Studi", Set.of(letterType));
-        String officialEmail = tx.execute(s -> signerRepository.findById(official.getId()).orElseThrow()
-                .getPortalAccount().getEmail());
+        String officialEmail = holderEmail(official);
         page.navigate(signUrl("/dokumen"));
         googleLogin("sub-" + officialEmail, officialEmail, true, "test.local");
         assertThat(page.navigate(signUrl("/admin")).status()).isEqualTo(403);
@@ -271,8 +346,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     void officialWhoIsAdminSwitchesRole() {
         Signer official = fixtures.activePersonalSigner("Endy Muhardin, S.T., M.E.", "Wakil Ketua I",
                 Set.of(letterType));
-        String email = tx.execute(s -> signerRepository.findById(official.getId()).orElseThrow()
-                .getPortalAccount().getEmail());
+        String email = holderEmail(official);
         adminService.grantAdmin(email, "test", null);
         page.navigate(signUrl("/"));
         googleLogin("sub-" + email, email, true, "test.local");
@@ -377,5 +451,10 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    private String holderEmail(Signer position) {
+        return tx.execute(st -> signerRepository.findById(position.getId()).orElseThrow().getHolders().getFirst()
+                .getPortalAccount().getEmail());
     }
 }

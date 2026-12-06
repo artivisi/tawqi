@@ -19,8 +19,9 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A personal or institutional signer (docs/signer-types.md). Per-type columns are
- * enforced by check constraints; use the factory methods.
+ * What applications address (docs/signer-types.md): a position (personal), whose holders
+ * change over time, or an institutional key. Per-type columns are enforced by check
+ * constraints; use the factory methods.
  */
 @Entity
 @Table(name = "signers")
@@ -30,38 +31,17 @@ public class Signer extends BaseAuditableEntity {
     @Column(name = "type", nullable = false, updatable = false)
     private SignerType type;
 
-    /** Portal login (personal) or institutionalKey value in sign-now (institutional). */
+    /** Stable code applications send: position code (personal) or institutionalKey (institutional). */
     @Column(name = "username", nullable = false, unique = true, updatable = false)
     private String username;
 
-    /** Certificate CN: official's name with titles, or unit/service name. */
-    @Column(name = "display_name", nullable = false)
-    private String displayName;
-
-    /** Personal: the person holding this position. Institutional: null. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "portal_account_id")
-    private PortalAccount portalAccount;
-
-    /** Personal: when the consent statement was accepted at this position's activation. */
-    @Column(name = "consent_accepted_at")
-    private Instant consentAcceptedAt;
-
-    // Personal
-    @Column(name = "position")
+    /** Personal: position title (certificate T, printed under the holder's name). */
+    @Column(name = "position", updatable = false)
     private String position;
 
-    @Column(name = "appointment_sk_number")
-    private String appointmentSkNumber;
-
-    @Column(name = "appointment_sk_date")
-    private LocalDate appointmentSkDate;
-
-    @Column(name = "term_start")
-    private LocalDate termStart;
-
-    @Column(name = "term_end")
-    private LocalDate termEnd;
+    /** Institutional: certificate CN (unit or service name). Personal: null; the holder's name is used. */
+    @Column(name = "display_name")
+    private String displayName;
 
     // Institutional
     @Column(name = "unit_name")
@@ -82,7 +62,7 @@ public class Signer extends BaseAuditableEntity {
             inverseJoinColumns = @JoinColumn(name = "document_type_code"))
     private Set<DocumentType> allowedDocumentTypes = new HashSet<>();
 
-    /** When the signer was ended (term over, moved, misuse); null while it may sign. */
+    /** When the position was abolished or the key withdrawn; null while it is addressable. */
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -95,22 +75,18 @@ public class Signer extends BaseAuditableEntity {
     @OneToMany(mappedBy = "signer")
     private List<SignerCertificate> certificates = new ArrayList<>();
 
+    @OneToMany(mappedBy = "signer")
+    private List<PositionHolder> holders = new ArrayList<>();
+
     protected Signer() {
     }
 
-    public static Signer personal(String username, String displayName, PortalAccount account, String position,
-                                  String appointmentSkNumber, LocalDate appointmentSkDate,
-                                  LocalDate termStart, LocalDate termEnd, String actor) {
+    /** A position; its holders are {@link PositionHolder}s. */
+    public static Signer personal(String code, String position, String actor) {
         Signer s = new Signer();
         s.type = SignerType.PERSONAL;
-        s.username = username;
-        s.displayName = displayName;
-        s.portalAccount = account;
+        s.username = code;
         s.position = position;
-        s.appointmentSkNumber = appointmentSkNumber;
-        s.appointmentSkDate = appointmentSkDate;
-        s.termStart = termStart;
-        s.termEnd = termEnd;
         s.setCreatedBy(actor);
         s.setUpdatedBy(actor);
         return s;
@@ -156,45 +132,8 @@ public class Signer extends BaseAuditableEntity {
         return displayName;
     }
 
-    public PortalAccount getPortalAccount() {
-        return portalAccount;
-    }
-
-    public Instant getConsentAcceptedAt() {
-        return consentAcceptedAt;
-    }
-
-    public void acceptConsent(Instant at) {
-        if (type != SignerType.PERSONAL) {
-            throw new IllegalStateException("Consent applies to personal signers only: " + username);
-        }
-        this.consentAcceptedAt = at;
-        setUpdatedBy(portalAccount.getEmail());
-    }
-
-    /** Within the term of office from the appointment SK, on {@code date} (personal only). */
-    public boolean isInTerm(LocalDate date) {
-        return !date.isBefore(termStart) && !date.isAfter(termEnd);
-    }
-
     public String getPosition() {
         return position;
-    }
-
-    public String getAppointmentSkNumber() {
-        return appointmentSkNumber;
-    }
-
-    public LocalDate getAppointmentSkDate() {
-        return appointmentSkDate;
-    }
-
-    public LocalDate getTermStart() {
-        return termStart;
-    }
-
-    public LocalDate getTermEnd() {
-        return termEnd;
     }
 
     public String getUnitName() {
@@ -246,5 +185,10 @@ public class Signer extends BaseAuditableEntity {
 
     public List<SignerCertificate> getCertificates() {
         return certificates;
+    }
+
+    /** All holders of this position, ended ones included. */
+    public List<PositionHolder> getHolders() {
+        return holders;
     }
 }

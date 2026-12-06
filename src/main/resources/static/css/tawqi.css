@@ -158,9 +158,9 @@ main h1 { font-size: 1.4rem; margin: 0 0 .75rem; }
 .badge { display: inline-block; font-size: .75rem; font-weight: 700; border-radius: 999px; padding: .1rem .55rem;
     background: var(--unknown-bg); color: var(--unknown); vertical-align: middle; white-space: nowrap; }
 .badge-active, .badge-signed { background: var(--valid-bg); color: var(--valid); }
-.badge-awaiting_activation, .badge-pending { background: #fff8e1; color: #7a5b00; }
-.badge-out_of_term, .badge-rejected { background: var(--revoked-bg); color: var(--revoked); }
-.badge-ended, .badge-revoked { background: var(--revoked-bg); color: var(--revoked); }
+.badge-awaiting_activation, .badge-pending, .badge-no_holder, .badge-upcoming { background: #fff8e1; color: #7a5b00; }
+.badge-rejected, .badge-locked { background: var(--revoked-bg); color: var(--revoked); }
+.badge-ended, .badge-revoked, .badge-term_over { background: var(--revoked-bg); color: var(--revoked); }
 .badge-admin { background: #e6eefa; color: var(--accent); }
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(13rem, 1fr)); gap: .75rem; }
 .tile { display: flex; flex-direction: column; gap: .2rem; background: var(--paper); border: 1px solid var(--line);

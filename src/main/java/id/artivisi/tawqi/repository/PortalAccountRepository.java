@@ -16,5 +16,4 @@ public interface PortalAccountRepository extends JpaRepository<PortalAccount, UU
 
     long countByAdminGrantedAtIsNotNull();
 
-    long countByIdentityCheckedAtIsNull();
 }

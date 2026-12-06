@@ -62,7 +62,7 @@
 
     <form class="card" method="post" th:unless="${c.revoked()}" th:action="@{/admin/aplikasi/{id}/cabut(id=${c.id()})}">
         <h2>Cabut</h2>
-        <p class="muted">Untuk aplikasi yang dihentikan. Nama aplikasi tidak dapat dipakai lagi.</p>
+        <p class="muted">Untuk aplikasi yang dihentikan. Nama aplikasi tidak dapat digunakan lagi.</p>
         <button type="submit" class="button button-secondary">Cabut API key</button>
     </form>
 

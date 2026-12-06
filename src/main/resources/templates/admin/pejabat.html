@@ -8,7 +8,7 @@
 <div layout:fragment="content">
     <div class="heading-row">
         <h1>Pejabat</h1>
-        <a class="button" th:href="@{/admin/pejabat/baru}">Daftarkan jabatan</a>
+        <a class="button" th:href="@{/admin/jabatan}">Tetapkan pejabat di halaman jabatan</a>
     </div>
     <p class="lead">Pejabat yang menandatangani dokumen, satu baris per orang beserta jabatannya.</p>
     <div class="with-guide">
@@ -18,7 +18,7 @@
         <p class="muted" th:if="${accounts.isEmpty()}">Belum ada pejabat.</p>
         <table class="table" th:unless="${accounts.isEmpty()}">
             <thead>
-            <tr><th>Email</th><th>Jabatan</th><th>Identitas</th><th>Authenticator</th><th>Masuk terakhir</th></tr>
+            <tr><th>Email</th><th>Jabatan</th><th>Authenticator</th><th>Masuk terakhir</th></tr>
             </thead>
             <tbody>
             <tr th:each="a : ${accounts}" th:attr="data-account=${a.email()}">
@@ -31,10 +31,6 @@
                     <span class="muted" th:if="${a.positions().isEmpty()}">Tidak ada</span>
                     <span class="badge badge-awaiting_activation" th:if="${a.awaitingActivation() > 0}"
                           th:text="${a.awaitingActivation()} + ' menunggu aktivasi'">1 menunggu aktivasi</span>
-                </td>
-                <td th:attr="data-identity=${a.identityChecked()}">
-                    <span th:if="${a.identityChecked()}">Diperiksa</span>
-                    <span th:unless="${a.identityChecked()}" class="badge badge-out_of_term">Belum</span>
                 </td>
                 <td th:text="${a.totpEnrolled()} ? 'Terdaftar' : 'Belum'">Terdaftar</td>
                 <td class="nowrap" th:text="${a.lastLoginAt() != null} ? ${@fmt.dateTime(a.lastLoginAt())} : '-'">-</td>

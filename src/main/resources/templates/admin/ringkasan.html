@@ -15,13 +15,13 @@
     <div class="with-guide">
     <div>
     <div class="tiles">
-        <a class="tile" th:href="@{/admin/pejabat}" data-tile="awaiting-identity">
-            <span class="tile-value" th:text="${overview.awaitingIdentityCheck()}">0</span>
-            <span class="tile-label">Akun belum diperiksa identitasnya</span>
+        <a class="tile" th:href="@{/admin/jabatan}" data-tile="without-holder">
+            <span class="tile-value" th:text="${overview.positionsWithoutHolder()}">0</span>
+            <span class="tile-label">Jabatan tanpa pemegang hari ini</span>
         </a>
         <a class="tile" th:href="@{/admin/pejabat}" data-tile="awaiting-activation">
-            <span class="tile-value" th:text="${overview.positionsAwaitingActivation()}">0</span>
-            <span class="tile-label">Jabatan menunggu aktivasi</span>
+            <span class="tile-value" th:text="${overview.holdersAwaitingActivation()}">0</span>
+            <span class="tile-label">Pejabat menunggu aktivasi</span>
         </a>
         <a class="tile" th:href="@{/admin/dokumen(status='PENDING')}" data-tile="documents-pending">
             <span class="tile-value" th:text="${overview.documentsPending()}">0</span>

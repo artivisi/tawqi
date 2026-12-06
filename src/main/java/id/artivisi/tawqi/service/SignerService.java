@@ -2,14 +2,17 @@ package id.artivisi.tawqi.service;
 
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.DocumentType;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerCertificate;
+import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import org.bouncycastle.asn1.x500.X500Name;
@@ -54,21 +57,52 @@ public class SignerService {
         return saved;
     }
 
-    /**
-     * Creates the signer's Transit key and issues its certificate. Personal signers: at
-     * activation (docs/manual/02-penanda-tangan.md §1). Institutional: at creation (§3.1).
-     */
+    /** Creates an institutional key's Transit key and issues its certificate, valid one year (§3.1). */
     @Transactional
-    public SignerCertificate issueCertificate(Signer signer, String actor) {
-        certificateRepository.findBySignerAndActiveTrue(signer).ifPresent(c -> {
+    public SignerCertificate issueInstitutionalCertificate(Signer signer, String actor) {
+        if (signer.getType() != SignerType.INSTITUTIONAL) {
+            throw new IllegalArgumentException(signer.getUsername() + " is not an institutional key");
+        }
+        certificateRepository.findBySignerAndHolderIsNullAndActiveTrue(signer).ifPresent(c -> {
             throw new IllegalStateException("Signer " + signer.getUsername() + " already has an active certificate");
         });
-        String keyName = openBaoPkiService.createTransitKey(signer.getId().toString());
-        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subjectOf(signer), keyName,
-                notAfter(signer));
+        X500NameBuilder b = new X500NameBuilder(BCStyle.INSTANCE);
+        b.addRDN(BCStyle.CN, signer.getDisplayName());
+        b.addRDN(BCStyle.OU, signer.getUnitName());
+        b.addRDN(BCStyle.O, properties.institution().name());
+        return issue(signer, null, signer.getId().toString(), b.build(), Instant.now().plus(Duration.ofDays(365)),
+                actor);
+    }
+
+    /**
+     * Creates a position holder's Transit key and issues its certificate at activation
+     * (docs/manual/02-penanda-tangan.md §2). Subject: the holder's name, the position title,
+     * the institution. It expires at the end of the last day of the term in the SK
+     * (institution time zone).
+     */
+    @Transactional
+    public SignerCertificate issueHolderCertificate(PositionHolder holder, String actor) {
+        certificateRepository.findByHolderAndActiveTrue(holder).ifPresent(c -> {
+            throw new IllegalStateException("Holder " + holder.getId() + " of " + holder.getSigner().getUsername()
+                    + " already has an active certificate");
+        });
+        X500NameBuilder b = new X500NameBuilder(BCStyle.INSTANCE);
+        b.addRDN(BCStyle.CN, holder.getDisplayName());
+        b.addRDN(BCStyle.T, holder.getPosition());
+        b.addRDN(BCStyle.O, properties.institution().name());
+        ZoneId zone = properties.institution().timeZone();
+        Instant notAfter = holder.getTermEnd().plusDays(1).atStartOfDay(zone).toInstant().minusSeconds(1);
+        return issue(holder.getSigner(), holder, holder.getId().toString(), b.build(), notAfter, actor);
+    }
+
+    private SignerCertificate issue(Signer signer, PositionHolder holder, String keySuffix, X500Name subject,
+                                    Instant notAfter, String actor) {
+        String keyName = openBaoPkiService.createTransitKey(keySuffix);
+        CertificateInfo info = openBaoPkiService.issueCertificateForTransitKey(subject, keyName, notAfter);
 
         SignerCertificate cert = new SignerCertificate();
         cert.setSigner(signer);
+        cert.setHolder(holder);
         cert.setTransitKeyName(keyName);
         cert.setCertificateSerial(info.serialNumber());
         cert.setCertificatePem(info.certificatePem());
@@ -79,33 +113,14 @@ public class SignerService {
         cert.setCreatedBy(actor);
         cert.setUpdatedBy(actor);
         SignerCertificate saved = certificateRepository.save(cert);
-        auditService.log("Signer", signer.getId(), "CERTIFICATE_ISSUED", actor,
-                Map.of("serial", info.serialNumber(), "transitKey", keyName,
-                        "expiresAt", info.expiresAt().toString()), null);
-        return saved;
-    }
-
-    /**
-     * A personal signer's certificate expires at the end of the last day of the term in the
-     * appointment SK (institution time zone). An institutional key has no term: one year.
-     */
-    Instant notAfter(Signer signer) {
-        ZoneId zone = properties.institution().timeZone();
-        return switch (signer.getType()) {
-            case PERSONAL -> signer.getTermEnd().plusDays(1).atStartOfDay(zone).toInstant().minusSeconds(1);
-            case INSTITUTIONAL -> Instant.now().plus(Duration.ofDays(365));
-        };
-    }
-
-    /** Certificate subject per docs/signer-types.md. */
-    X500Name subjectOf(Signer signer) {
-        X500NameBuilder b = new X500NameBuilder(BCStyle.INSTANCE);
-        b.addRDN(BCStyle.CN, signer.getDisplayName());
-        switch (signer.getType()) {
-            case PERSONAL -> b.addRDN(BCStyle.T, signer.getPosition());
-            case INSTITUTIONAL -> b.addRDN(BCStyle.OU, signer.getUnitName());
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("serial", info.serialNumber());
+        details.put("transitKey", keyName);
+        details.put("expiresAt", info.expiresAt().toString());
+        if (holder != null) {
+            details.put("holder", holder.getId().toString());
         }
-        b.addRDN(BCStyle.O, properties.institution().name());
-        return b.build();
+        auditService.log("Signer", signer.getId(), "CERTIFICATE_ISSUED", actor, details, null);
+        return saved;
     }
 }

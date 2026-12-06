@@ -20,6 +20,7 @@ import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.Exceptions.ConflictException;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
 import id.artivisi.tawqi.service.Exceptions.NotPermittedException;
+import id.artivisi.tawqi.service.PositionService;
 import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.service.VerificationResult;
 import id.artivisi.tawqi.service.VerificationService;
@@ -64,6 +65,8 @@ class SigningServiceTest {
     private SignerCertificateRepository certificateRepository;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private PositionService positionService;
 
     private String letterType;
     private String memoType;
@@ -118,22 +121,21 @@ class SigningServiceTest {
         Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType),
                 LocalDate.now(JAKARTA).minusYears(1), termEnd);
 
-        assertThat(certificateRepository.findBySignerAndActiveTrue(signer).orElseThrow().getExpiresAt())
+        assertThat(certificateRepository.findBySignerOrderByIssuedAtDesc(signer).getFirst().getExpiresAt())
                 .isEqualTo(termEnd.plusDays(1).atStartOfDay(JAKARTA).toInstant().minusSeconds(1));
     }
 
-    /** The term in the SK is counted by the institution's date, not UTC. */
+    /** The term in the SK is counted by the institution's date, not UTC: no holder in term until tomorrow. */
     @Test
-    void signingBeforeTermStartIsRefused() {
+    void positionWithoutHolderInTermIsRefused() {
         Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType),
                 LocalDate.now(JAKARTA).plusDays(1), LocalDate.now(JAKARTA).plusYears(2));
-        Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "silincah",
-                "10.0.0.1").document();
 
-        assertThatThrownBy(() -> signingService.sign(doc.getId(), signer.getUsername(), "10.0.0.2"))
+        assertThatThrownBy(() -> signingService.submit(submit(letterType, WorkflowType.SINGLE,
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "silincah",
+                "10.0.0.1"))
                 .isInstanceOf(NotPermittedException.class)
-                .hasMessageContaining("outside the term of office");
+                .hasMessageContaining("has no holder in term on " + LocalDate.now(JAKARTA));
     }
 
     @Test
@@ -148,6 +150,25 @@ class SigningServiceTest {
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("expired at");
         assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.PENDING);
+    }
+
+    /** The daily job rejects documents still waiting for a holder whose term ended yesterday. */
+    @Test
+    void documentsWaitingAfterTermEndAreRejected() {
+        Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType));
+        Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "silincah",
+                "10.0.0.1").document();
+        LocalDate yesterday = LocalDate.now(JAKARTA).minusDays(1);
+        jdbc.update("UPDATE position_holders SET term_start = ?, term_end = ? WHERE signer_id = ?",
+                yesterday.minusYears(1), yesterday, signer.getId());
+
+        assertThat(positionService.rejectWaitingForTermsOver()).isGreaterThanOrEqualTo(1);
+        assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.REJECTED);
+        assertThat(jdbc.queryForObject("SELECT rejection_reason FROM signing_requests sr "
+                + "JOIN signing_workflows w ON w.id = sr.workflow_id WHERE w.document_id = ?", String.class,
+                doc.getId())).isEqualTo("Masa jabatan berakhir " + yesterday);
+        assertThat(positionService.rejectWaitingForTermsOver()).isZero();
     }
 
     @Test

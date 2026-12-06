@@ -5,6 +5,7 @@ import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.DocumentType;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerCertificate;
@@ -15,8 +16,10 @@ import id.artivisi.tawqi.domain.SigningWorkflow;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.DocumentRepository;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
+import id.artivisi.tawqi.repository.PositionHolderRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
+import id.artivisi.tawqi.repository.SigningRequestRepository;
 import id.artivisi.tawqi.repository.SigningWorkflowRepository;
 import id.artivisi.tawqi.service.Exceptions.ConflictException;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
@@ -65,6 +68,8 @@ public class SigningService {
     private final DocumentTypeRepository documentTypeRepository;
     private final SignerRepository signerRepository;
     private final SignerCertificateRepository signerCertificateRepository;
+    private final PositionHolderRepository positionHolderRepository;
+    private final SigningRequestRepository signingRequestRepository;
     private final SigningWorkflowRepository signingWorkflowRepository;
     private final PdfSignerService pdfSignerService;
     private final QrCodeService qrCodeService;
@@ -77,6 +82,8 @@ public class SigningService {
                           DocumentTypeRepository documentTypeRepository,
                           SignerRepository signerRepository,
                           SignerCertificateRepository signerCertificateRepository,
+                          PositionHolderRepository positionHolderRepository,
+                          SigningRequestRepository signingRequestRepository,
                           SigningWorkflowRepository signingWorkflowRepository,
                           PdfSignerService pdfSignerService,
                           QrCodeService qrCodeService,
@@ -88,6 +95,8 @@ public class SigningService {
         this.documentTypeRepository = documentTypeRepository;
         this.signerRepository = signerRepository;
         this.signerCertificateRepository = signerCertificateRepository;
+        this.positionHolderRepository = positionHolderRepository;
+        this.signingRequestRepository = signingRequestRepository;
         this.signingWorkflowRepository = signingWorkflowRepository;
         this.pdfSignerService = pdfSignerService;
         this.qrCodeService = qrCodeService;
@@ -131,7 +140,7 @@ public class SigningService {
                         a.username() + " is an institutional signer; use POST /documents/sign-now");
             }
             requireAllowed(signer, type);
-            activeCertificate(signer);
+            holderCertificate(currentHolder(signer, field + ".username"));
         }
         validatePdf(cmd.pdf(), cmd.signers().stream().map(Commands.SignerAssignment::placement).toList(),
                 "signers[].signaturePlacement");
@@ -147,7 +156,9 @@ public class SigningService {
         for (int i = 0; i < cmd.signers().size(); i++) {
             Commands.SignerAssignment a = cmd.signers().get(i);
             Signer signer = signerByUsername(a.username(), "signers[" + i + "].username");
-            workflow.getSigningRequests().add(newRequest(workflow, signer, i + 1, a.placement(), actor));
+            SigningRequest request = newRequest(workflow, signer, i + 1, a.placement(), actor);
+            request.setHolder(currentHolder(signer, "signers[" + i + "].username"));
+            workflow.getSigningRequests().add(request);
         }
         SigningWorkflow savedWorkflow = signingWorkflowRepository.save(workflow);
         // SINGLE has one request; SEQUENTIAL starts with the first.
@@ -165,7 +176,10 @@ public class SigningService {
 
     // ---------------------------------------------------------------- sign / reject (personal)
 
-    /** Signs as {@code signerUsername}. The caller has verified the signer's session and TOTP. */
+    /**
+     * Signs the request addressed to position {@code signerUsername}, as the holder bound to it
+     * at submission. The caller has verified that holder's session and TOTP.
+     */
     @Transactional
     public Document sign(UUID documentId, String signerUsername, String ipAddress) {
         Document doc = document(documentId);
@@ -183,19 +197,20 @@ public class SigningService {
             }
         }
         requireAllowed(signer, doc.getDocumentType());
-        requireInTerm(signer);
+        PositionHolder holder = request.getHolder();
+        requireCurrent(holder);
 
         boolean first = workflow.getSigningRequests().stream().noneMatch(r -> r.getStatus() == SigningRequestStatus.SIGNED);
         byte[] input = storageService.read(doc.getSignedStoragePath() != null
                 ? doc.getSignedStoragePath() : doc.getStoragePath());
         Instant now = Instant.now();
-        byte[] signed = signPdf(input, signer, doc, request.getPlacement(), first, now);
+        byte[] signed = signPdf(input, signer, holder, doc, request.getPlacement(), first, now);
 
         String fileName = "signed-" + request.getSequenceOrder() + ".pdf";
         doc.setSigned(storageService.store(doc.getDocumentCode(), fileName, signed), Commands.sha256Hex(signed));
         request.setStatus(SigningRequestStatus.SIGNED);
         request.setSignedAt(now);
-        request.setUpdatedBy(signer.getUsername());
+        request.setUpdatedBy(holder.getPortalAccount().getEmail());
 
         boolean allSigned = workflow.getSigningRequests().stream()
                 .allMatch(r -> r.getStatus() == SigningRequestStatus.SIGNED);
@@ -205,8 +220,9 @@ public class SigningService {
         }
         doc.setUpdatedBy(signer.getUsername());
 
-        audit(doc, "SIGNED", signer.getUsername(), ipAddress, Map.of(
+        audit(doc, "SIGNED", holder.getPortalAccount().getEmail(), ipAddress, Map.of(
                 "signer", signer.getUsername(),
+                "holder", holder.getId().toString(),
                 "sequenceOrder", request.getSequenceOrder(),
                 "inputSha256", Commands.sha256Hex(input),
                 "signedSha256", Commands.sha256Hex(signed)));
@@ -230,19 +246,53 @@ public class SigningService {
         requireStatus(doc, DocumentStatus.PENDING);
         Signer signer = signerByUsername(signerUsername, "signer");
         SigningRequest request = pendingRequest(workflow(doc), signer, doc);
+        String actor = request.getHolder().getPortalAccount().getEmail();
 
         request.setStatus(SigningRequestStatus.REJECTED);
         request.setRejectionReason(reason);
-        request.setUpdatedBy(signer.getUsername());
+        request.setUpdatedBy(actor);
         doc.setStatus(DocumentStatus.REJECTED);
-        doc.setUpdatedBy(signer.getUsername());
+        doc.setUpdatedBy(actor);
 
         Instant now = Instant.now();
-        audit(doc, "REJECTED", signer.getUsername(), ipAddress, Map.of("signer", signer.getUsername(), "reason", reason));
+        audit(doc, "REJECTED", actor, ipAddress, Map.of("signer", signer.getUsername(),
+                "holder", request.getHolder().getId().toString(), "reason", reason));
         events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason));
         // The reason is free text from the signer; it is in the audit entry, not the log.
         log.info("Document {} rejected by {}", doc.getDocumentCode(), signer.getUsername());
         return doc;
+    }
+
+    /**
+     * Rejects every document waiting for {@code holder} (holding ended, or its term over): the
+     * application receives a REJECTED webhook with {@code reason} and resubmits; the position
+     * then routes to its next holder. Returns the number of documents rejected.
+     */
+    @Transactional
+    public int rejectWaitingFor(PositionHolder holder, String reason, String actor) {
+        int rejected = 0;
+        for (SigningRequest request : signingRequestRepository.findByHolderAndStatus(holder,
+                SigningRequestStatus.PENDING)) {
+            Document doc = request.getWorkflow().getDocument();
+            if (doc.getStatus() != DocumentStatus.PENDING) {
+                continue;
+            }
+            request.setStatus(SigningRequestStatus.REJECTED);
+            request.setRejectionReason(reason);
+            request.setUpdatedBy(actor);
+            doc.setStatus(DocumentStatus.REJECTED);
+            doc.setUpdatedBy(actor);
+            Instant now = Instant.now();
+            audit(doc, "REJECTED_HOLDER_GONE", actor, null, Map.of("signer", holder.getSigner().getUsername(),
+                    "holder", holder.getId().toString(), "reason", reason));
+            events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REJECTED, now, reason));
+            rejected++;
+        }
+        if (rejected > 0) {
+            log.info("Rejected {} document(s) waiting for holder {} of {}: {}", rejected, holder.getId(),
+                    holder.getSigner().getUsername(), reason);
+        }
+        return rejected;
     }
 
     // ---------------------------------------------------------------- sign-now (pattern B)
@@ -278,7 +328,7 @@ public class SigningService {
 
         Instant now = Instant.now();
         // Sign before the document row is written: a OpenBao failure leaves no document record.
-        byte[] signed = signPdf(cmd.pdf(), signer, doc, cmd.placement(), true, now);
+        byte[] signed = signPdf(cmd.pdf(), signer, null, doc, cmd.placement(), true, now);
         doc.setSigned(storageService.store(doc.getDocumentCode(), "signed-1.pdf", signed), Commands.sha256Hex(signed));
         doc.setStatus(DocumentStatus.SIGNED);
         doc.setSignedAt(now);
@@ -354,9 +404,10 @@ public class SigningService {
                 .orElse(null);
     }
 
-    private byte[] signPdf(byte[] input, Signer signer, Document doc, SignaturePlacement placement,
-                           boolean withQr, Instant signingTime) {
-        SignerCertificate cert = activeCertificate(signer);
+    /** {@code holder}: the position holder signing; null for an institutional key. */
+    private byte[] signPdf(byte[] input, Signer signer, PositionHolder holder, Document doc,
+                           SignaturePlacement placement, boolean withQr, Instant signingTime) {
+        SignerCertificate cert = holder != null ? holderCertificate(holder) : institutionalCertificate(signer);
         if (!signingTime.isBefore(cert.getExpiresAt())) {
             throw new NotPermittedException("Certificate " + cert.getCertificateSerial() + " of signer "
                     + signer.getUsername() + " expired at " + cert.getExpiresAt());
@@ -366,7 +417,7 @@ public class SigningService {
         VisibleSignature visible = new VisibleSignature(
                 placement,
                 withQr ? qrCodeService.verificationUrl(doc.getVerificationToken()) : null,
-                signer.getDisplayName(),
+                holder != null ? holder.getDisplayName() : signer.getDisplayName(),
                 signer.roleLabel(),
                 properties.institution().name(),
                 doc.getDocumentCode());
@@ -448,11 +499,25 @@ public class SigningService {
                 .orElseThrow(() -> new InvalidRequestException(field, "unknown signer " + username));
     }
 
-    private SignerCertificate activeCertificate(Signer signer) {
-        return signerCertificateRepository.findBySignerAndActiveTrue(signer)
-                .orElseThrow(() -> new NotPermittedException("Signer " + signer.getUsername() + " ("
-                        + signer.getDisplayName() + ") has not activated their Tawqi signature, or their "
+    /** The holder of {@code position} in term today (institution's date). */
+    private PositionHolder currentHolder(Signer position, String field) {
+        LocalDate today = LocalDate.now(properties.institution().timeZone());
+        return positionHolderRepository.findCurrent(position, today)
+                .orElseThrow(() -> new NotPermittedException("Position " + position.getUsername() + " ("
+                        + position.getPosition() + ") has no holder in term on " + today + " (" + field + ")"));
+    }
+
+    private SignerCertificate holderCertificate(PositionHolder holder) {
+        return signerCertificateRepository.findByHolderAndActiveTrue(holder)
+                .orElseThrow(() -> new NotPermittedException("Position " + holder.getSigner().getUsername() + ": "
+                        + holder.getDisplayName() + " has not activated their Tawqi signature, or the "
                         + "certificate was revoked: no active certificate"));
+    }
+
+    private SignerCertificate institutionalCertificate(Signer signer) {
+        return signerCertificateRepository.findBySignerAndHolderIsNullAndActiveTrue(signer)
+                .orElseThrow(() -> new NotPermittedException("Institutional key " + signer.getUsername()
+                        + " has no active certificate"));
     }
 
     private static void requireAllowed(Signer signer, DocumentType type) {
@@ -462,13 +527,12 @@ public class SigningService {
         }
     }
 
-    /** The term in the appointment SK, by the date in the institution's time zone. */
-    private void requireInTerm(Signer signer) {
-        if (signer.getType() == SignerType.PERSONAL) {
-            if (!signer.isInTerm(LocalDate.now(properties.institution().timeZone()))) {
-                throw new NotPermittedException("Signer " + signer.getUsername() + " is outside the term of office "
-                        + signer.getTermStart() + " to " + signer.getTermEnd());
-            }
+    /** The holder is not ended and in the term of the SK, by the institution's date. */
+    private void requireCurrent(PositionHolder holder) {
+        if (!holder.isCurrent(LocalDate.now(properties.institution().timeZone()))) {
+            throw new NotPermittedException(holder.getDisplayName() + " no longer holds position "
+                    + holder.getSigner().getUsername() + " (term " + holder.getTermStart() + " to "
+                    + holder.getTermEnd() + (holder.isEnded() ? ", ended " + holder.getEndedAt() : "") + ")");
         }
     }
 

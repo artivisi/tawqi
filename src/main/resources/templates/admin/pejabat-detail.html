@@ -22,7 +22,7 @@
                 <span th:if="${account.totpEnrolledAt() != null}"
                       th:text="'Terdaftar ' + ${@fmt.dateTime(account.totpEnrolledAt())}">Terdaftar</span>
                 <span th:if="${account.totpEnrolledAt() == null}">Belum terdaftar</span>
-                <span class="badge badge-out_of_term" th:if="${account.totpLockedUntil() != null}"
+                <span class="badge badge-locked" th:if="${account.totpLockedUntil() != null}"
                       th:text="'Dikunci sampai ' + ${@fmt.dateTime(account.totpLockedUntil())}">Dikunci</span>
             </dd>
             <dt>Admin</dt>
@@ -34,50 +34,22 @@
         </dl>
     </section>
 
-    <section class="card" data-section="identity">
-        <h2>Pemeriksaan identitas</h2>
-        <dl class="fields" th:if="${account.identityCheckedAt() != null}">
-            <dt>Waktu</dt>
-            <dd th:text="${@fmt.dateTime(account.identityCheckedAt())}">waktu</dd>
-            <dt>Diperiksa oleh</dt>
-            <dd th:text="${account.identityCheckedBy()}">nama</dd>
-            <dt>Dokumen</dt>
-            <dd th:text="${account.identityDocuments()}">KTP, SK</dd>
-        </dl>
-        <form th:if="${account.identityCheckedAt() == null}" method="post"
-              th:action="@{/admin/pejabat/{id}/identitas(id=${account.id()})}">
-            <p>Pejabat belum dapat mengaktifkan tanda tangan. Pejabat datang langsung dengan KTP asli dan salinan SK
-                pengangkatan. Cocokkan nama dan foto di KTP dengan orangnya, lalu nama, jabatan, dan nomor SK dengan
-                data jabatan di bawah.</p>
-            <label for="checkedAt">Waktu pemeriksaan</label>
-            <input id="checkedAt" name="checkedAt" type="datetime-local" class="text-input"
-                   th:value="${#temporals.format(now, 'yyyy-MM-dd''T''HH:mm')}" required>
-            <label for="checkedBy">Diperiksa oleh (nama dan jabatan)</label>
-            <input id="checkedBy" name="checkedBy" class="text-input" required>
-            <label for="documents">Dokumen yang diperiksa</label>
-            <input id="documents" name="documents" class="text-input" placeholder="KTP, SK 003/SK-SDM/..." required>
-            <button type="submit" class="button">Catat pemeriksaan</button>
-        </form>
-    </section>
-
     <section class="card">
-        <div class="heading-row">
-            <h2>Jabatan</h2>
-            <a th:href="@{/admin/pejabat/baru(email=${account.email()})}">Tambah jabatan</a>
-        </div>
-        <p class="muted" th:if="${account.positions().isEmpty()}">Tidak ada jabatan. Akun ini hanya admin.</p>
-        <div class="table-scroll" th:unless="${account.positions().isEmpty()}">
+        <h2>Jabatan</h2>
+        <p class="muted" th:if="${account.holdings().isEmpty()}">Tidak ada jabatan. Akun ini hanya admin.</p>
+        <div class="table-scroll" th:unless="${account.holdings().isEmpty()}">
             <table class="table">
                 <thead>
                 <tr><th>Jabatan</th><th>Kode</th><th>SK</th><th>Masa jabatan</th><th>Status</th></tr>
                 </thead>
                 <tbody>
-                <tr th:each="p : ${account.positions()}" th:attr="data-position=${p.username()}">
-                    <td><a th:href="@{/admin/penanda-tangan/{id}(id=${p.id()})}" th:text="${p.roleLabel()}">Jabatan</a></td>
-                    <td class="code nowrap" th:text="${p.username()}">kode</td>
-                    <td class="nowrap" th:text="${p.skNumber()}">SK</td>
-                    <td class="nowrap" th:text="${@fmt.date(p.termStart())} + ' – ' + ${@fmt.date(p.termEnd())}">masa</td>
-                    <td th:insert="~{admin/fragments :: signerState(${p.state()})}"></td>
+                <tr th:each="h : ${account.holdings()}" th:attr="data-position=${h.positionCode()}">
+                    <td><a th:href="@{/admin/penanda-tangan/{id}(id=${h.positionId()})}" th:text="${h.title()}">Jabatan</a></td>
+                    <td class="code nowrap" th:text="${h.positionCode()}">kode</td>
+                    <td class="nowrap"><a th:href="@{/admin/pemegang/{id}/sk.pdf(id=${h.id()})}" target="_blank"
+                                          th:text="${h.skNumber()}">SK</a></td>
+                    <td class="nowrap" th:text="${@fmt.date(h.termStart())} + ' – ' + ${@fmt.date(h.termEnd())}">masa</td>
+                    <td th:insert="~{admin/fragments :: holderState(${h.state()})}"></td>
                 </tr>
                 </tbody>
             </table>
@@ -87,8 +59,9 @@
     <form class="card" method="post" th:if="${account.totpEnrolledAt() != null}"
           th:action="@{/admin/pejabat/{id}/reset-authenticator(id=${account.id()})}">
         <h2>Ponsel hilang atau diganti</h2>
-        <p class="muted">Periksa identitas pejabat secara langsung sebelum menghapus authenticator. Pejabat lalu
-            mendaftarkan ponsel baru di halaman aktivasi. Sertifikat jabatan tidak berubah.</p>
+        <p class="muted">Hapus hanya atas permintaan pejabat sendiri. Pejabat lalu mendaftarkan ponsel baru di halaman
+            aktivasi; pendaftaran itu dilaporkan lewat email ke pejabat, IT, dan SDM. Sertifikat jabatan tidak
+            berubah.</p>
         <button type="submit" class="button button-secondary">Hapus authenticator</button>
     </form>
 

@@ -80,10 +80,10 @@ public class PortalDocumentService {
     @Transactional(readOnly = true)
     public List<Item> items(UUID accountId) {
         PortalAccount account = accountService.account(accountId);
-        if (account.getSigners().isEmpty()) {
+        if (account.getHoldings().isEmpty()) {
             return List.of();
         }
-        return requestRepository.findBySignerInOrderByCreatedAtDesc(account.getSigners()).stream()
+        return requestRepository.findByHolderInOrderByCreatedAtDesc(account.getHoldings()).stream()
                 .filter(r -> r.getWorkflow().getDocument().getDeletedAt() == null)
                 .map(PortalDocumentService::toItem)
                 .toList();
@@ -136,13 +136,13 @@ public class PortalDocumentService {
         Signer signer = r.getSigner();
         List<OtherSigner> signers = r.getWorkflow().getSigningRequests().stream()
                 .sorted(Comparator.comparingInt(SigningRequest::getSequenceOrder))
-                .map(o -> new OtherSigner(o.getSequenceOrder(), o.getSigner().getDisplayName(),
+                .map(o -> new OtherSigner(o.getSequenceOrder(), o.signerName(),
                         o.getSigner().roleLabel(), o.getStatus(), o.getSignedAt()))
                 .toList();
         String sentBy = doc.getApiClient() != null ? doc.getApiClient().getName() : doc.getSubmittedBy();
         return new Item(doc.getId(), doc.getDocumentCode(), doc.getTitle(), doc.getDocumentType().getName(),
                 doc.getSubjectName(), doc.getSubjectIdentifierLabel(), doc.getSubjectIdentifier(), doc.getIssueDate(),
-                sentBy, r.getCreatedAt(), doc.getStatus(), signer.getUsername(), signer.getDisplayName(),
+                sentBy, r.getCreatedAt(), doc.getStatus(), signer.getUsername(), r.signerName(),
                 signer.getPosition(), r.getSequenceOrder(), stage(r, doc), r.getSignedAt(), r.getRejectionReason(),
                 signers);
     }

@@ -9,6 +9,7 @@ import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.DocumentType;
 import id.artivisi.tawqi.domain.MailMessage;
 import id.artivisi.tawqi.domain.PortalAccount;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerCertificate;
 import id.artivisi.tawqi.domain.SignerType;
@@ -21,6 +22,7 @@ import id.artivisi.tawqi.repository.DocumentRepository;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.MailMessageRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
+import id.artivisi.tawqi.repository.PositionHolderRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.repository.SignerRepository;
 import id.artivisi.tawqi.repository.SigningRequestRepository;
@@ -65,6 +67,8 @@ public class AdminQueryService {
     public static final int PAGE_SIZE = 50;
 
     private final PortalAccountRepository accountRepository;
+    private final PositionHolderRepository holderRepository;
+    private final StorageService storageService;
     private final SignerRepository signerRepository;
     private final SignerCertificateRepository certificateRepository;
     private final DocumentTypeRepository documentTypeRepository;
@@ -87,8 +91,11 @@ public class AdminQueryService {
                              SigningRequestRepository requestRepository, AuditEntryRepository auditRepository,
                              MailMessageRepository mailRepository, WebhookDeliveryRepository webhookRepository,
                              OpenBaoPkiService openBaoPkiService, OpenBaoHealthIndicator openBaoHealth,
-                             JsonMapper jsonMapper, TawqiProperties properties) {
+                             JsonMapper jsonMapper, TawqiProperties properties,
+                             PositionHolderRepository holderRepository, StorageService storageService) {
         this.accountRepository = accountRepository;
+        this.holderRepository = holderRepository;
+        this.storageService = storageService;
         this.signerRepository = signerRepository;
         this.certificateRepository = certificateRepository;
         this.documentTypeRepository = documentTypeRepository;
@@ -107,25 +114,40 @@ public class AdminQueryService {
 
     // ---------------------------------------------------------------- overview
 
-    public record Overview(long accounts, long awaitingIdentityCheck, long positionsAwaitingActivation,
+    public record Overview(long accounts, long positionsWithoutHolder, long holdersAwaitingActivation,
                            long documentsPending, long mailFailed, long webhooksFailed, boolean openBaoUp) {
     }
 
     public Overview overview() {
-        long awaitingActivation = signerRepository.findByDeletedAtIsNullOrderByUsernameAsc().stream()
-                .filter(s -> s.getType() == SignerType.PERSONAL)
-                .filter(s -> certificateRepository.findBySignerAndActiveTrue(s).isEmpty())
-                .count();
-        return new Overview(accountRepository.count(), accountRepository.countByIdentityCheckedAtIsNull(),
-                awaitingActivation, documentRepository.countByStatusAndDeletedAtIsNull(DocumentStatus.PENDING),
+        long withoutHolder = 0;
+        for (Signer s : signerRepository.findByDeletedAtIsNullOrderByUsernameAsc()) {
+            if (s.getType() == SignerType.PERSONAL && currentHolder(s) == null) {
+                withoutHolder++;
+            }
+        }
+        long awaitingActivation = holderRepository.findAll().stream()
+                .filter(h -> holderState(h) == HolderState.AWAITING_ACTIVATION).count();
+        return new Overview(accountRepository.count(), withoutHolder, awaitingActivation,
+                documentRepository.countByStatusAndDeletedAtIsNull(DocumentStatus.PENDING),
                 mailRepository.countByStatus(MailMessage.Status.FAILED),
                 webhookRepository.countByStatus(WebhookDelivery.Status.FAILED), openBaoUp());
     }
 
-    // ---------------------------------------------------------------- accounts and signers
+    // ---------------------------------------------------------------- accounts, positions, holders
 
-    public enum SignerState { AWAITING_ACTIVATION, ACTIVE, OUT_OF_TERM, ENDED }
+    /**
+     * Position: NO_HOLDER (no holder in term today), AWAITING_ACTIVATION, ACTIVE, ENDED.
+     * Institutional key: ACTIVE or ENDED.
+     */
+    public enum SignerState { NO_HOLDER, AWAITING_ACTIVATION, ACTIVE, ENDED }
 
+    /** UPCOMING: term not started; TERM_OVER: term passed without being ended. */
+    public enum HolderState { UPCOMING, AWAITING_ACTIVATION, ACTIVE, TERM_OVER, ENDED }
+
+    /**
+     * A position or institutional key. For a position, {@code displayName}, {@code accountId},
+     * {@code email}, the SK and term fields describe the holder in term today (null when none).
+     */
     public record SignerRow(UUID id, SignerType type, String username, String displayName, String roleLabel,
                             String skNumber, LocalDate skDate, LocalDate termStart, LocalDate termEnd,
                             String accountablePosition, UUID accountId, String email, List<String> documentTypes,
@@ -133,31 +155,36 @@ public class AdminQueryService {
                             Instant endedAt, String endReason, String endedBy, long pendingRequests) {
     }
 
-    public record AccountRow(UUID id, String email, boolean admin, boolean identityChecked, boolean totpEnrolled,
-                             Instant lastLoginAt, List<String> positions, long awaitingActivation) {
+    public record HolderRow(UUID id, UUID positionId, String positionCode, String title, UUID accountId,
+                            String email, String displayName, String skNumber, LocalDate skDate, String skSha256,
+                            LocalDate termStart, LocalDate termEnd, HolderState state, Instant consentAcceptedAt,
+                            Instant endedAt, String endReason, String endedBy, long pendingRequests) {
     }
 
-    public record AccountDetail(UUID id, String email, boolean oidcBound, Instant identityCheckedAt,
-                                String identityCheckedBy, String identityDocuments, Instant totpEnrolledAt,
+    public record AccountRow(UUID id, String email, boolean admin, boolean totpEnrolled, Instant lastLoginAt,
+                             List<String> positions, long awaitingActivation) {
+    }
+
+    public record AccountDetail(UUID id, String email, boolean oidcBound, Instant totpEnrolledAt,
                                 Instant totpLockedUntil, Instant lastLoginAt, Instant adminGrantedAt,
-                                String adminGrantedBy, List<SignerRow> positions, List<AuditRow> audit) {
+                                String adminGrantedBy, List<HolderRow> holdings, List<AuditRow> audit) {
         public boolean admin() {
             return adminGrantedAt != null;
         }
     }
 
-    /** Accounts holding at least one position, current or ended. Admin-only accounts are on {@link #admins()}. */
+    /** Accounts holding or having held a position. Admin-only accounts are on {@link #admins()}. */
     public List<AccountRow> accounts() {
         List<AccountRow> rows = new ArrayList<>();
         for (PortalAccount a : accountRepository.findAllByOrderByEmailAsc()) {
-            if (a.getSigners().isEmpty()) {
+            if (a.getHoldings().isEmpty()) {
                 continue;
             }
-            List<SignerRow> positions = a.getSigners().stream().map(this::signerRow).toList();
-            rows.add(new AccountRow(a.getId(), a.getEmail(), a.isAdmin(), a.isIdentityChecked(), a.isTotpEnrolled(),
-                    a.getLastLoginAt(),
-                    positions.stream().filter(p -> p.state() != SignerState.ENDED).map(SignerRow::roleLabel).toList(),
-                    positions.stream().filter(p -> p.state() == SignerState.AWAITING_ACTIVATION).count()));
+            List<HolderRow> holdings = a.getHoldings().stream().map(this::holderRow).toList();
+            rows.add(new AccountRow(a.getId(), a.getEmail(), a.isAdmin(), a.isTotpEnrolled(), a.getLastLoginAt(),
+                    holdings.stream().filter(h -> h.state() != HolderState.ENDED && h.state() != HolderState.TERM_OVER)
+                            .map(HolderRow::title).toList(),
+                    holdings.stream().filter(h -> h.state() == HolderState.AWAITING_ACTIVATION).count()));
         }
         return rows;
     }
@@ -169,25 +196,30 @@ public class AdminQueryService {
     public List<AdminRow> admins() {
         return accountRepository.findAllByOrderByEmailAsc().stream().filter(PortalAccount::isAdmin)
                 .map(a -> new AdminRow(a.getId(), a.getEmail(), a.getAdminGrantedAt(), a.getAdminGrantedBy(),
-                        a.getLastLoginAt(), !a.getSigners().isEmpty()))
+                        a.getLastLoginAt(), !a.getHoldings().isEmpty()))
                 .toList();
     }
 
     public AccountDetail account(UUID id) {
         PortalAccount a = accountRepository.findById(id)
                 .orElseThrow(() -> new NotFoundException("Portal account not found: " + id));
-        List<SignerRow> positions = a.getSigners().stream()
-                .sorted(Comparator.comparing(Signer::getCreatedAt))
-                .map(this::signerRow).toList();
+        List<HolderRow> holdings = holderRepository.findByPortalAccountOrderByTermStartDesc(a).stream()
+                .map(this::holderRow).toList();
         List<AuditRow> audit = new ArrayList<>(auditRows(auditRepository
                 .findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PortalAccount", id)));
-        return new AccountDetail(a.getId(), a.getEmail(), a.getOidcSubject() != null, a.getIdentityCheckedAt(),
-                a.getIdentityCheckedBy(), a.getIdentityDocuments(), a.getTotpEnrolledAt(), a.getTotpLockedUntil(),
-                a.getLastLoginAt(), a.getAdminGrantedAt(), a.getAdminGrantedBy(), positions, audit);
+        return new AccountDetail(a.getId(), a.getEmail(), a.getOidcSubject() != null, a.getTotpEnrolledAt(),
+                a.getTotpLockedUntil(), a.getLastLoginAt(), a.getAdminGrantedAt(), a.getAdminGrantedBy(), holdings,
+                audit);
+    }
+
+    /** Positions, ended ones included, by code. */
+    public List<SignerRow> positions() {
+        return signerRepository.findByTypeOrderByUsernameAsc(SignerType.PERSONAL).stream()
+                .map(this::signerRow).toList();
     }
 
     public List<SignerRow> institutionalSigners() {
-        return signerRepository.findByTypeOrderByDisplayNameAsc(SignerType.INSTITUTIONAL).stream()
+        return signerRepository.findByTypeOrderByUsernameAsc(SignerType.INSTITUTIONAL).stream()
                 .map(this::signerRow).toList();
     }
 
@@ -196,41 +228,85 @@ public class AdminQueryService {
         return signerRepository.findByDeletedAtIsNullOrderByUsernameAsc().stream().map(this::signerRow).toList();
     }
 
-    public record SignerDetail(SignerRow signer, List<CertificateRow> certificates, List<AuditRow> audit) {
+    /** {@code holders}: a position's holders, latest term first; empty for an institutional key. */
+    public record SignerDetail(SignerRow signer, List<HolderRow> holders, List<CertificateRow> certificates,
+                               List<AuditRow> audit) {
     }
 
     public SignerDetail signer(UUID id) {
         Signer s = signerRepository.findById(id).orElseThrow(() -> new NotFoundException("Signer not found: " + id));
-        return new SignerDetail(signerRow(s),
+        List<PositionHolder> holders = holderRepository.findBySignerOrderByTermStartDesc(s);
+        List<AuditRow> audit = new ArrayList<>(auditRows(
+                auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("Signer", id)));
+        for (PositionHolder h : holders) {
+            audit.addAll(auditRows(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PositionHolder",
+                    h.getId())));
+        }
+        audit.sort(Comparator.comparing(AuditRow::createdAt).reversed());
+        return new SignerDetail(signerRow(s), holders.stream().map(this::holderRow).toList(),
                 certificateRepository.findBySignerOrderByIssuedAtDesc(s).stream().map(this::certificateRow).toList(),
-                auditRows(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("Signer", id)));
+                audit);
+    }
+
+    /** The holder's appointment SK file, for the admin to open. */
+    public record AppointmentSk(String fileName, byte[] pdf) {
+    }
+
+    public AppointmentSk appointmentSk(UUID holderId) {
+        PositionHolder h = holderRepository.findById(holderId)
+                .orElseThrow(() -> new NotFoundException("Holder not found: " + holderId));
+        return new AppointmentSk("SK-" + h.getSigner().getUsername() + "-" + h.getTermStart() + ".pdf",
+                storageService.read(h.getAppointmentSkPath()));
+    }
+
+    private PositionHolder currentHolder(Signer position) {
+        return holderRepository.findCurrent(position, LocalDate.now(zone())).orElse(null);
     }
 
     private SignerRow signerRow(Signer s) {
         List<String> clients = apiClientRepository.findAllByOrderByNameAsc().stream()
                 .filter(c -> c.getSigners().contains(s)).map(ApiClient::getName).toList();
-        PortalAccount account = s.getPortalAccount();
-        return new SignerRow(s.getId(), s.getType(), s.getUsername(), s.getDisplayName(), s.roleLabel(),
-                s.getType() == SignerType.PERSONAL ? s.getAppointmentSkNumber() : s.getAuthorisingSkNumber(),
-                s.getType() == SignerType.PERSONAL ? s.getAppointmentSkDate() : s.getAuthorisingSkDate(),
-                s.getTermStart(), s.getTermEnd(), s.getAccountablePosition(),
-                account == null ? null : account.getId(), account == null ? null : account.getEmail(),
-                s.getAllowedDocumentTypes().stream().map(DocumentType::getCode).sorted().toList(), clients,
-                state(s), s.getConsentAcceptedAt(), s.getDeletedAt(), s.getEndReason(), s.getEndedBy(),
-                requestRepository.countBySignerAndStatus(s, SigningRequestStatus.PENDING));
+        List<String> types = s.getAllowedDocumentTypes().stream().map(DocumentType::getCode).sorted().toList();
+        if (s.getType() == SignerType.INSTITUTIONAL) {
+            return new SignerRow(s.getId(), s.getType(), s.getUsername(), s.getDisplayName(), s.roleLabel(),
+                    s.getAuthorisingSkNumber(), s.getAuthorisingSkDate(), null, null, s.getAccountablePosition(),
+                    null, null, types, clients, s.isEnded() ? SignerState.ENDED : SignerState.ACTIVE, null,
+                    s.getDeletedAt(), s.getEndReason(), s.getEndedBy(),
+                    requestRepository.countBySignerAndStatus(s, SigningRequestStatus.PENDING));
+        }
+        PositionHolder h = s.isEnded() ? null : currentHolder(s);
+        SignerState state = s.isEnded() ? SignerState.ENDED : h == null ? SignerState.NO_HOLDER
+                : certificateRepository.findByHolderAndActiveTrue(h).isPresent() ? SignerState.ACTIVE
+                : SignerState.AWAITING_ACTIVATION;
+        return new SignerRow(s.getId(), s.getType(), s.getUsername(), h == null ? null : h.getDisplayName(),
+                s.roleLabel(), h == null ? null : h.getAppointmentSkNumber(), h == null ? null : h.getAppointmentSkDate(),
+                h == null ? null : h.getTermStart(), h == null ? null : h.getTermEnd(), null,
+                h == null ? null : h.getPortalAccount().getId(), h == null ? null : h.getPortalAccount().getEmail(),
+                types, clients, state, h == null ? null : h.getConsentAcceptedAt(), s.getDeletedAt(), s.getEndReason(),
+                s.getEndedBy(), requestRepository.countBySignerAndStatus(s, SigningRequestStatus.PENDING));
     }
 
-    private SignerState state(Signer s) {
-        if (s.isEnded()) {
-            return SignerState.ENDED;
+    private HolderRow holderRow(PositionHolder h) {
+        return new HolderRow(h.getId(), h.getSigner().getId(), h.getSigner().getUsername(), h.getPosition(),
+                h.getPortalAccount().getId(), h.getPortalAccount().getEmail(), h.getDisplayName(),
+                h.getAppointmentSkNumber(), h.getAppointmentSkDate(), h.getAppointmentSkSha256(), h.getTermStart(),
+                h.getTermEnd(), holderState(h), h.getConsentAcceptedAt(), h.getEndedAt(), h.getEndReason(),
+                h.getEndedBy(), requestRepository.findByHolderAndStatus(h, SigningRequestStatus.PENDING).size());
+    }
+
+    private HolderState holderState(PositionHolder h) {
+        LocalDate today = LocalDate.now(zone());
+        if (h.isEnded()) {
+            return HolderState.ENDED;
         }
-        if (certificateRepository.findBySignerAndActiveTrue(s).isPresent()) {
-            return SignerState.ACTIVE;
+        if (today.isBefore(h.getTermStart())) {
+            return HolderState.UPCOMING;
         }
-        if (s.getType() == SignerType.PERSONAL && !s.isInTerm(LocalDate.now(zone()))) {
-            return SignerState.OUT_OF_TERM;
+        if (today.isAfter(h.getTermEnd())) {
+            return HolderState.TERM_OVER;
         }
-        return SignerState.AWAITING_ACTIVATION;
+        return certificateRepository.findByHolderAndActiveTrue(h).isPresent() ? HolderState.ACTIVE
+                : HolderState.AWAITING_ACTIVATION;
     }
 
     // ---------------------------------------------------------------- document types and clients
@@ -347,7 +423,7 @@ public class AdminQueryService {
 
     private RequestRow requestRow(SigningRequest r) {
         Signer s = r.getSigner();
-        return new RequestRow(r.getSequenceOrder(), s.getUsername(), s.getDisplayName(), s.roleLabel(),
+        return new RequestRow(r.getSequenceOrder(), s.getUsername(), r.signerName(), s.roleLabel(),
                 r.getStatus(), r.getSignedAt(), r.getRejectionReason());
     }
 
@@ -490,7 +566,8 @@ public class AdminQueryService {
 
     private CertificateRow certificateRow(SignerCertificate c) {
         Signer s = c.getSigner();
-        return new CertificateRow(s.getId(), s.getUsername(), s.getDisplayName(), c.getCertificateSerial(),
+        return new CertificateRow(s.getId(), s.getUsername(),
+                c.getHolder() != null ? c.getHolder().getDisplayName() : s.getDisplayName(), c.getCertificateSerial(),
                 c.getIssuedAt(), c.getExpiresAt(), c.isActive(), c.getRevokedAt(), c.getRevocationReason());
     }
 

@@ -12,7 +12,8 @@ import org.springframework.stereotype.Service;
 
 /**
  * Local file storage under tawqi.storage.path. Paths stored in the database are relative
- * to the root: {year}/{month}/{documentCode}/{file}.
+ * to the root: {year}/{month}/{documentCode}/{file} for documents,
+ * appointment-sk/{sha256}.pdf for appointment SKs.
  */
 @Service
 public class StorageService {
@@ -33,6 +34,27 @@ public class StorageService {
         try {
             Files.createDirectories(dir);
             Files.write(target, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        } catch (IOException e) {
+            throw new StorageUnavailableException("Failed to write " + target, e);
+        }
+        return relative.toString();
+    }
+
+    /**
+     * Stores an appointment SK under {@code appointment-sk/<sha256>.pdf}. One SK often appoints
+     * several officials: an existing file with the same hash is the same SK and is kept.
+     */
+    public String storeAppointmentSk(String sha256, byte[] content) {
+        if (!sha256.matches("[0-9a-f]{64}")) {
+            throw new IllegalArgumentException("Not a SHA-256 hex digest: " + sha256);
+        }
+        Path relative = Path.of("appointment-sk", sha256 + ".pdf");
+        Path target = resolve(relative.toString());
+        try {
+            Files.createDirectories(target.getParent());
+            if (!Files.exists(target)) {
+                Files.write(target, content, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+            }
         } catch (IOException e) {
             throw new StorageUnavailableException("Failed to write " + target, e);
         }

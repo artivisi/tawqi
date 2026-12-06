@@ -5,8 +5,17 @@
       th:attr="data-state=${state.name()}" th:switch="${state.name()}">
     <th:block th:case="'ACTIVE'">Aktif</th:block>
     <th:block th:case="'AWAITING_ACTIVATION'">Menunggu aktivasi</th:block>
-    <th:block th:case="'OUT_OF_TERM'">Di luar masa jabatan</th:block>
+    <th:block th:case="'NO_HOLDER'">Tanpa pemegang</th:block>
     <th:block th:case="'ENDED'">Dihentikan</th:block>
+</span>
+
+<span th:fragment="holderState(state)" class="badge" th:classappend="${'badge-' + state.name().toLowerCase()}"
+      th:attr="data-state=${state.name()}" th:switch="${state.name()}">
+    <th:block th:case="'UPCOMING'">Belum mulai</th:block>
+    <th:block th:case="'AWAITING_ACTIVATION'">Menunggu aktivasi</th:block>
+    <th:block th:case="'ACTIVE'">Aktif</th:block>
+    <th:block th:case="'TERM_OVER'">Masa jabatan selesai</th:block>
+    <th:block th:case="'ENDED'">Diakhiri</th:block>
 </span>
 
 <span th:fragment="documentStatus(status)" class="badge" th:classappend="${'badge-' + status.name().toLowerCase()}"

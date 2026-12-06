@@ -16,22 +16,27 @@ public class SignerCertificate extends BaseAuditableEntity {
     @JoinColumn(name = "signer_id", nullable = false)
     private Signer signer;
 
+    /** Personal: the holder this certificate was issued to. Institutional: null. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "holder_id", updatable = false)
+    private PositionHolder holder;
+
     @Column(name = "transit_key_name", nullable = false)
     private String transitKeyName;
 
-    @Column(name = "certificate_serial")
+    @Column(name = "certificate_serial", nullable = false)
     private String certificateSerial;
 
-    @Column(name = "certificate_pem", columnDefinition = "TEXT")
+    @Column(name = "certificate_pem", columnDefinition = "TEXT", nullable = false)
     private String certificatePem;
 
-    @Column(name = "issuing_ca_pem", columnDefinition = "TEXT")
+    @Column(name = "issuing_ca_pem", columnDefinition = "TEXT", nullable = false)
     private String issuingCaPem;
 
-    @Column(name = "issued_at")
+    @Column(name = "issued_at", nullable = false)
     private Instant issuedAt;
 
-    @Column(name = "expires_at")
+    @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
     @Column(name = "revoked_at")
@@ -56,6 +61,14 @@ public class SignerCertificate extends BaseAuditableEntity {
 
     public String getRevocationReason() {
         return revocationReason;
+    }
+
+    public PositionHolder getHolder() {
+        return holder;
+    }
+
+    public void setHolder(PositionHolder holder) {
+        this.holder = holder;
     }
 
     public Signer getSigner() {

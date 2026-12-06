@@ -6,7 +6,7 @@
 </head>
 <body>
 <div layout:fragment="content" th:with="s=${detail.signer()}">
-    <h1><span th:text="${s.displayName()}">Nama</span>
+    <h1><span th:text="${s.type().name() == 'PERSONAL'} ? ${s.roleLabel()} : ${s.displayName()}">Nama</span>
         <span th:replace="~{admin/fragments :: signerState(${s.state()})}"></span></h1>
     <div class="with-guide">
     <div>
@@ -15,16 +15,12 @@
         <h2 th:text="${s.type().name() == 'PERSONAL'} ? 'Jabatan' : 'Tanda tangan otomatis'">Jabatan</h2>
         <dl class="fields">
             <th:block th:if="${s.type().name() == 'PERSONAL'}">
-                <dt>Jabatan</dt>
-                <dd th:text="${s.roleLabel()}">Jabatan</dd>
-                <dt>Akun</dt>
-                <dd><a th:href="@{/admin/pejabat/{id}(id=${s.accountId()})}" th:text="${s.email()}">email</a></dd>
-                <dt>SK pengangkatan</dt>
-                <dd th:text="${s.skNumber()} + ', ' + ${@fmt.date(s.skDate())}">SK</dd>
-                <dt>Masa jabatan</dt>
-                <dd th:text="${@fmt.date(s.termStart())} + ' – ' + ${@fmt.date(s.termEnd())}">masa</dd>
-                <dt>Persetujuan</dt>
-                <dd th:text="${s.consentAcceptedAt() != null} ? 'Diterima ' + ${@fmt.dateTime(s.consentAcceptedAt())} : 'Belum (menunggu aktivasi)'">-</dd>
+                <dt>Pemegang saat ini</dt>
+                <dd th:if="${s.displayName() != null}">
+                    <a th:href="@{/admin/pejabat/{id}(id=${s.accountId()})}" th:text="${s.displayName()}">Nama</a>,
+                    <span th:text="${@fmt.date(s.termStart())} + ' – ' + ${@fmt.date(s.termEnd())}">masa</span>
+                </dd>
+                <dd th:if="${s.displayName() == null}" class="muted">Tidak ada pemegang dalam masa jabatan hari ini</dd>
             </th:block>
             <th:block th:if="${s.type().name() == 'INSTITUTIONAL'}">
                 <dt>Unit</dt>
@@ -53,16 +49,110 @@
         <button type="submit" class="button">Simpan jenis dokumen</button>
     </form>
 
+    <section class="card" th:if="${s.type().name() == 'PERSONAL'}" data-section="holders">
+        <h2>Pemegang jabatan</h2>
+        <p class="muted" th:if="${detail.holders().isEmpty()}">Belum ada. Tetapkan pemegang dari SK pengangkatan.</p>
+        <div class="table-scroll" th:unless="${detail.holders().isEmpty()}">
+            <table class="table">
+                <thead><tr><th>Nama</th><th>SK pengangkatan</th><th>Masa jabatan</th><th>Status</th></tr></thead>
+                <tbody>
+                <th:block th:each="h : ${detail.holders()}">
+                <tr th:attr="data-holder=${h.email()}">
+                    <td>
+                        <a th:href="@{/admin/pejabat/{id}(id=${h.accountId()})}" th:text="${h.displayName()}">Nama</a>
+                        <div class="muted small" th:text="${h.email()}">email</div>
+                    </td>
+                    <td>
+                        <a th:href="@{/admin/pemegang/{id}/sk.pdf(id=${h.id()})}" target="_blank"
+                           th:text="${h.skNumber()}">SK</a>
+                        <div class="muted small" th:text="${@fmt.date(h.skDate())}">tanggal</div>
+                    </td>
+                    <td class="nowrap" th:text="${@fmt.date(h.termStart())} + ' – ' + ${@fmt.date(h.termEnd())}">masa</td>
+                    <td>
+                        <span th:replace="~{admin/fragments :: holderState(${h.state()})}"></span>
+                        <div class="muted small" th:if="${h.endedAt() != null}"
+                             th:text="${@fmt.dateTime(h.endedAt())} + ' oleh ' + ${h.endedBy()} + ': ' + ${h.endReason()}">-</div>
+                        <div class="muted small" th:if="${h.pendingRequests() > 0}"
+                             th:text="${h.pendingRequests()} + ' dokumen menunggu'">-</div>
+                    </td>
+                </tr>
+                <tr th:if="${h.endedAt() == null and h.state().name() != 'TERM_OVER'}">
+                    <td colspan="4">
+                        <details>
+                            <summary>Akhiri sebelum masa jabatan selesai</summary>
+                            <form method="post" th:action="@{/admin/pemegang/{id}/akhiri(id=${h.id()})}">
+                                <input type="hidden" name="positionId" th:value="${s.id()}">
+                                <p class="muted">Sertifikat pemegang dicabut. Dokumen yang menunggu tanda tangannya
+                                    ditolak, sehingga aplikasi mengirim ulang ke pemegang berikutnya. Dokumen yang
+                                    sudah ditandatangani tetap sah.</p>
+                                <label th:for="'reason-' + ${h.id()}">Alasan</label>
+                                <textarea th:id="'reason-' + ${h.id()}" name="reason" rows="2" required></textarea>
+                                <button type="submit" class="button button-secondary">Akhiri dan cabut sertifikat</button>
+                            </form>
+                        </details>
+                    </td>
+                </tr>
+                </th:block>
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <form class="card form-grid" method="post" enctype="multipart/form-data" data-section="appoint"
+          th:if="${s.type().name() == 'PERSONAL' and s.endedAt() == null}"
+          th:action="@{/admin/penanda-tangan/{id}/pemegang(id=${s.id()})}">
+        <h2 class="form-full">Tetapkan pemegang jabatan</h2>
+        <p class="form-full muted">Diisi dari SK pengangkatan. SK harus mencantumkan email Google institusi
+            pejabat. Undangan aktivasi dikirim ke email tersebut.</p>
+
+        <label for="skFile">File SK (PDF)</label>
+        <input id="skFile" name="skFile" type="file" accept="application/pdf" required>
+
+        <label for="email">Email Google institusi</label>
+        <div>
+            <input id="email" name="email" type="email" class="text-input" th:value="${appointment.email()}" required>
+            <p class="hint">Domain: <span class="code" th:text="${#strings.listJoin(allowedDomains, ', ')}">domain</span></p>
+        </div>
+
+        <label for="displayName">Nama lengkap dan gelar</label>
+        <div>
+            <input id="displayName" name="displayName" class="text-input" th:value="${appointment.displayName()}" required>
+            <p class="hint">Sesuai SK. Tercantum di sertifikat dan di dokumen.</p>
+        </div>
+
+        <label for="skNumber">Nomor SK</label>
+        <input id="skNumber" name="skNumber" class="text-input" th:value="${appointment.skNumber()}" required>
+
+        <label for="skDate">Tanggal SK</label>
+        <input id="skDate" name="skDate" type="date" class="text-input" th:value="${appointment.skDate()}" required>
+
+        <label for="termStart">Masa jabatan mulai</label>
+        <input id="termStart" name="termStart" type="date" class="text-input" th:value="${appointment.termStart()}" required>
+
+        <label for="termEnd">Masa jabatan berakhir</label>
+        <input id="termEnd" name="termEnd" type="date" class="text-input" th:value="${appointment.termEnd()}" required>
+
+        <label class="choice form-full">
+            <input type="checkbox" name="emailNamedInSk" value="true" required>
+            <span class="choice-text">SK ini mencantumkan email di atas sebagai email pejabat.</span>
+        </label>
+
+        <div class="form-full">
+            <button type="submit" class="button">Tetapkan</button>
+        </div>
+    </form>
+
     <section class="card">
         <h2>Sertifikat</h2>
         <p class="muted" th:if="${detail.certificates().isEmpty()}">Belum ada. Sertifikat jabatan diterbitkan saat
             pejabat menyelesaikan aktivasi.</p>
         <div class="table-scroll" th:unless="${detail.certificates().isEmpty()}">
             <table class="table">
-                <thead><tr><th>Nomor seri</th><th>Terbit</th><th>Berlaku sampai</th><th>Status</th></tr></thead>
+                <thead><tr><th>Nomor seri</th><th>Atas nama</th><th>Terbit</th><th>Berlaku sampai</th><th>Status</th></tr></thead>
                 <tbody>
                 <tr th:each="c : ${detail.certificates()}">
                     <td class="code small" th:text="${c.serial()}">serial</td>
+                    <td th:text="${c.displayName()}">Nama</td>
                     <td class="nowrap" th:text="${@fmt.date(c.issuedAt())}">terbit</td>
                     <td class="nowrap" th:text="${@fmt.date(c.expiresAt())}">sampai</td>
                     <td th:text="${c.active()} ? 'Aktif' : 'Dicabut ' + ${@fmt.date(c.revokedAt())} + ': ' + ${c.revocationReason()}"
@@ -75,12 +165,16 @@
 
     <form class="card" method="post" th:if="${s.endedAt() == null}"
           th:action="@{/admin/penanda-tangan/{id}/akhiri(id=${s.id()})}">
-        <h2>Hentikan</h2>
-        <p class="muted">Sertifikat dicabut dan penanda tangan ini tidak dapat menandatangani lagi. Dokumen yang sudah
-            ditandatangani tetap sah. Pengganti didaftarkan sebagai jabatan baru dengan kode baru.</p>
+        <h2 th:text="${s.type().name() == 'PERSONAL'} ? 'Hapus jabatan' : 'Hentikan'">Hentikan</h2>
+        <p class="muted" th:if="${s.type().name() == 'PERSONAL'}">Untuk jabatan yang dihapus dari struktur organisasi.
+            Kode jabatan tidak dapat digunakan lagi. Pergantian pejabat tidak memerlukan ini: tetapkan pemegang baru.
+            Pemegang yang masih menjabat diakhiri lebih dahulu.</p>
+        <p class="muted" th:unless="${s.type().name() == 'PERSONAL'}">Sertifikat dicabut dan tanda tangan otomatis ini
+            tidak dapat digunakan lagi. Dokumen yang sudah ditandatangani tetap sah.</p>
         <label for="reason">Alasan</label>
         <textarea id="reason" name="reason" rows="2" required></textarea>
-        <button type="submit" class="button button-secondary">Hentikan dan cabut sertifikat</button>
+        <button type="submit" class="button button-secondary"
+                th:text="${s.type().name() == 'PERSONAL'} ? 'Hapus jabatan' : 'Hentikan dan cabut sertifikat'">Hentikan</button>
     </form>
 
     <section class="card">

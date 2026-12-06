@@ -131,7 +131,7 @@ public class ApiDocumentService {
     private DocumentResponse toResponse(Document doc) {
         List<SignerStatus> signers = workflowRepository.findByDocument(doc)
                 .map(w -> w.getSigningRequests().stream()
-                        .map(r -> new SignerStatus(r.getSigner().getUsername(), r.getSigner().getDisplayName(),
+                        .map(r -> new SignerStatus(r.getSigner().getUsername(), r.signerName(),
                                 r.getSigner().roleLabel(), r.getSequenceOrder(), r.getStatus(), r.getSignedAt(),
                                 r.getRejectionReason()))
                         .toList())

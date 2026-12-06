@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * One person in the signer portal: Google login (OIDC subject), TOTP, and the in-person
- * identity check. Holds one personal {@link Signer} per position.
+ * One person in the signer portal: Google login (OIDC subject) and TOTP. Holds positions
+ * through {@link PositionHolder}s, one per appointment.
  */
 @Entity
 @Table(name = "portal_accounts")
@@ -22,15 +22,6 @@ public class PortalAccount extends BaseAuditableEntity {
 
     @Column(name = "oidc_subject")
     private String oidcSubject;
-
-    @Column(name = "identity_checked_at")
-    private Instant identityCheckedAt;
-
-    @Column(name = "identity_checked_by")
-    private String identityCheckedBy;
-
-    @Column(name = "identity_documents")
-    private String identityDocuments;
 
     @Column(name = "totp_secret_ciphertext")
     private String totpSecretCiphertext;
@@ -57,7 +48,7 @@ public class PortalAccount extends BaseAuditableEntity {
     private String adminGrantedBy;
 
     @OneToMany(mappedBy = "portalAccount")
-    private List<Signer> signers = new ArrayList<>();
+    private List<PositionHolder> holdings = new ArrayList<>();
 
     protected PortalAccount() {
     }
@@ -78,17 +69,6 @@ public class PortalAccount extends BaseAuditableEntity {
             throw new IllegalArgumentException("email is required");
         }
         return email.trim().toLowerCase(Locale.ROOT);
-    }
-
-    public void recordIdentityCheck(Instant at, String checkedBy, String documents, String actor) {
-        this.identityCheckedAt = at;
-        this.identityCheckedBy = checkedBy;
-        this.identityDocuments = documents;
-        setUpdatedBy(actor);
-    }
-
-    public boolean isIdentityChecked() {
-        return identityCheckedAt != null;
     }
 
     public void bindOidcSubject(String subject) {
@@ -196,18 +176,6 @@ public class PortalAccount extends BaseAuditableEntity {
         return oidcSubject;
     }
 
-    public Instant getIdentityCheckedAt() {
-        return identityCheckedAt;
-    }
-
-    public String getIdentityCheckedBy() {
-        return identityCheckedBy;
-    }
-
-    public String getIdentityDocuments() {
-        return identityDocuments;
-    }
-
     public String getTotpSecretCiphertext() {
         return totpSecretCiphertext;
     }
@@ -224,7 +192,8 @@ public class PortalAccount extends BaseAuditableEntity {
         return lastLoginAt;
     }
 
-    public List<Signer> getSigners() {
-        return signers;
+    /** Positions this person holds or held, ended ones included. */
+    public List<PositionHolder> getHoldings() {
+        return holdings;
     }
 }

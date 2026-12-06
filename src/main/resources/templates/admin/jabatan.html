@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Jabatan</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <div class="heading-row">
+        <h1>Jabatan</h1>
+        <a class="button" th:href="@{/admin/jabatan/baru}">Buat jabatan</a>
+    </div>
+    <p class="lead">Jabatan penanda tangan. Aplikasi mengirim dokumen ke kode jabatan; pemegangnya berganti sesuai SK
+        tanpa mengubah aplikasi.</p>
+    <div class="with-guide">
+    <div>
+
+    <section class="card table-scroll">
+        <p class="muted" th:if="${positions.isEmpty()}">Belum ada jabatan.</p>
+        <table class="table" th:unless="${positions.isEmpty()}">
+            <thead>
+            <tr><th>Jabatan</th><th>Kode</th><th>Pemegang saat ini</th><th>Masa jabatan</th><th>Status</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${positions}" th:attr="data-position=${p.username()}">
+                <td><a th:href="@{/admin/penanda-tangan/{id}(id=${p.id()})}" th:text="${p.roleLabel()}">Jabatan</a></td>
+                <td class="code nowrap" th:text="${p.username()}">kode</td>
+                <td>
+                    <th:block th:if="${p.displayName() != null}">
+                        <a th:href="@{/admin/pejabat/{id}(id=${p.accountId()})}" th:text="${p.displayName()}">Nama</a>
+                    </th:block>
+                    <span class="muted" th:if="${p.displayName() == null}">-</span>
+                </td>
+                <td class="nowrap" th:text="${p.termStart() != null} ? ${@fmt.date(p.termStart())} + ' – ' + ${@fmt.date(p.termEnd())} : '-'">masa</td>
+                <td th:insert="~{admin/fragments :: signerState(${p.state()})}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: positions}"></aside>
+    </div>
+</div>
+</body>
+</html>

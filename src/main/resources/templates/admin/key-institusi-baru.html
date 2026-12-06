@@ -46,7 +46,7 @@
             </div>
             <div class="form-full" th:insert="~{admin/fragments :: documentTypeChoice(${documentTypes}, ${form.documentTypes()})}"></div>
             <fieldset class="choices form-full">
-                <legend>Aplikasi yang boleh memakai tanda tangan ini</legend>
+                <legend>Aplikasi yang boleh menggunakan tanda tangan ini</legend>
                 <p class="muted" th:if="${clients.isEmpty()}">Belum ada aplikasi. Daftarkan di halaman Aplikasi.</p>
                 <div class="choice-grid">
                 <label class="choice" th:each="c : ${clients}">

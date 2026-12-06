@@ -1,5 +1,6 @@
 package id.artivisi.tawqi.repository;
 
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SigningRequest;
 import id.artivisi.tawqi.domain.SigningRequestStatus;
@@ -15,8 +16,10 @@ public interface SigningRequestRepository extends JpaRepository<SigningRequest, 
 
     List<SigningRequest> findByWorkflowOrderBySequenceOrderAsc(SigningWorkflow workflow);
 
-    /** Requests addressed to any of {@code signers} (one person's positions), newest first. */
-    List<SigningRequest> findBySignerInOrderByCreatedAtDesc(List<Signer> signers);
+    /** Requests bound to any of {@code holders} (one person's holdings), newest first. */
+    List<SigningRequest> findByHolderInOrderByCreatedAtDesc(List<PositionHolder> holders);
+
+    List<SigningRequest> findByHolderAndStatus(PositionHolder holder, SigningRequestStatus status);
 
     Optional<SigningRequest> findByWorkflowAndSigner(SigningWorkflow workflow, Signer signer);
 

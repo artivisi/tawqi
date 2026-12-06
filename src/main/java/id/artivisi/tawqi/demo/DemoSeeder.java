@@ -5,15 +5,18 @@ import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentType;
 import id.artivisi.tawqi.domain.PortalAccount;
+import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
+import id.artivisi.tawqi.repository.PositionHolderRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.SignerService;
 import id.artivisi.tawqi.service.SigningService;
+import id.artivisi.tawqi.service.StorageService;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
@@ -62,11 +65,16 @@ public class DemoSeeder implements ApplicationRunner {
     private final ApiClientService apiClientService;
     private final SigningService signingService;
     private final PortalAccountRepository portalAccountRepository;
+    private final PositionHolderRepository holderRepository;
+    private final StorageService storageService;
 
     public DemoSeeder(DemoProperties demo, TawqiProperties properties, DocumentTypeRepository documentTypeRepository,
                       SignerService signerService, ApiClientService apiClientService,
-                      SigningService signingService, PortalAccountRepository portalAccountRepository) {
+                      SigningService signingService, PortalAccountRepository portalAccountRepository,
+                      PositionHolderRepository holderRepository, StorageService storageService) {
         this.portalAccountRepository = portalAccountRepository;
+        this.holderRepository = holderRepository;
+        this.storageService = storageService;
         this.demo = demo;
         this.properties = properties;
         this.documentTypeRepository = documentTypeRepository;
@@ -103,7 +111,11 @@ public class DemoSeeder implements ApplicationRunner {
         }
         for (DemoSeed.SignerSeed s : seed.signers()) {
             Signer signer = signerService.create(toSigner(s), new HashSet<>(s.documentTypes()), ACTOR);
-            signerService.issueCertificate(signer, ACTOR);
+            if (s.type() == SignerType.PERSONAL) {
+                signerService.issueHolderCertificate(appointDemoHolder(signer, s), ACTOR);
+            } else {
+                signerService.issueInstitutionalCertificate(signer, ACTOR);
+            }
         }
         Map<String, ApiClient> clients = new HashMap<>();
         List<String> credentialLines = new ArrayList<>();
@@ -177,20 +189,23 @@ public class DemoSeeder implements ApplicationRunner {
         return new Commands.Subject(d.subject().name(), d.subject().identifier(), d.subject().identifierLabel());
     }
 
-    /** Demo officials get an identity-checked account; they enroll TOTP at their first portal login. */
     private Signer toSigner(DemoSeed.SignerSeed s) {
         if (s.type() == SignerType.PERSONAL) {
-            PortalAccount account = portalAccountRepository.findByEmail(PortalAccount.normalizeEmail(s.email()))
-                    .orElseGet(() -> {
-                        PortalAccount a = PortalAccount.create(s.email(), ACTOR);
-                        a.recordIdentityCheck(Instant.now(), ACTOR, "demo data, no identity check", ACTOR);
-                        return portalAccountRepository.save(a);
-                    });
-            return Signer.personal(s.username(), s.displayName(), account, s.position(), s.appointmentSkNumber(),
-                    s.appointmentSkDate(), s.termStart(), s.termEnd(), ACTOR);
+            return Signer.personal(s.username(), s.position(), ACTOR);
         }
         return Signer.institutional(s.username(), s.displayName(), s.unitName(), s.authorisingSkNumber(),
                 s.authorisingSkDate(), s.accountablePosition(), ACTOR);
+    }
+
+    /** Demo officials hold their position under a stand-in SK; they enroll TOTP at their first portal login. */
+    private PositionHolder appointDemoHolder(Signer position, DemoSeed.SignerSeed s) {
+        PortalAccount account = portalAccountRepository.findByEmail(PortalAccount.normalizeEmail(s.email()))
+                .orElseGet(() -> portalAccountRepository.save(PortalAccount.create(s.email(), ACTOR)));
+        byte[] sk = DemoLetterRenderer.renderAppointmentSk(properties.institution().name(), s);
+        String sha256 = Commands.sha256Hex(sk);
+        return holderRepository.save(new PositionHolder(position, account, s.displayName(), s.appointmentSkNumber(),
+                s.appointmentSkDate(), sha256, storageService.storeAppointmentSk(sha256, sk), s.termStart(),
+                s.termEnd(), ACTOR));
     }
 
     static DemoSeed load(String pack) {

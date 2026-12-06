@@ -7,15 +7,15 @@ import java.util.List;
 /**
  * Production data loaded by {@link ProvisionRunner}, bound from the {@code provision} root of
  * {@code tawqi.provision.file}. Every section must be present; an empty list is allowed.
- * Document types, API clients and signers are new entries: an existing code, client name or
- * signer username is an error. {@code portalReturnUrls}, {@code apiClientScopes} and
+ * Document types, API clients and positions are new entries: an existing code or client name
+ * is an error. Position holders are not provisioned: their SK PDF is uploaded on the admin pages. {@code portalReturnUrls}, {@code apiClientScopes} and
  * {@code totpResets} change existing records. {@code admins}: emails granted the admin role
  * (the first admin of an installation; later ones are granted on the admin pages).
  */
 public record ProvisionFile(
         List<DocumentTypeEntry> documentTypes,
         List<ApiClientEntry> apiClients,
-        List<PersonalSignerEntry> personalSigners,
+        List<PositionEntry> positions,
         List<PortalReturnUrlEntry> portalReturnUrls,
         List<ApiClientScopeEntry> apiClientScopes,
         List<String> totpResets,
@@ -29,17 +29,11 @@ public record ProvisionFile(
     }
 
     /**
-     * One position of one official, from the appointment SK. {@code apiClients}: existing or
-     * new clients that may address this signer. {@code identityCheck}: the in-person check;
-     * may be null when it has not happened yet (activation then waits for it).
+     * A position: the stable code applications send, its title, the document types it signs,
+     * and the clients (existing or created in this file) that may address it. Holders are
+     * appointed on the admin pages, where the SK PDF is uploaded.
      */
-    public record PersonalSignerEntry(
-            String username, String displayName, String email, String position,
-            String appointmentSkNumber, LocalDate appointmentSkDate, LocalDate termStart, LocalDate termEnd,
-            List<String> documentTypes, List<String> apiClients, IdentityCheckEntry identityCheck) {
-    }
-
-    public record IdentityCheckEntry(Instant checkedAt, String checkedBy, String documents) {
+    public record PositionEntry(String code, String title, List<String> documentTypes, List<String> apiClients) {
     }
 
     /** Replaces the document types an existing client may submit. */

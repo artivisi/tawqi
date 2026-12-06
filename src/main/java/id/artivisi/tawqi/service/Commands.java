@@ -80,7 +80,7 @@ public final class Commands {
         }
     }
 
-    static String sha256Hex(byte[] data) {
+    public static String sha256Hex(byte[] data) {
         return HexFormat.of().formatHex(sha256(data));
     }
 

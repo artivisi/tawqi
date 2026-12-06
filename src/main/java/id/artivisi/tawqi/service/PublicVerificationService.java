@@ -108,7 +108,7 @@ public class PublicVerificationService {
                 .orElseThrow(() -> new IllegalStateException("No workflow for document " + doc.getDocumentCode()))
                 .getSigningRequests().stream()
                 .filter(r -> r.getStatus() == SigningRequestStatus.SIGNED)
-                .map(r -> new SignerView(r.getSigner().getDisplayName(), r.getSigner().roleLabel(), r.getSignedAt()))
+                .map(r -> new SignerView(r.signerName(), r.getSigner().roleLabel(), r.getSignedAt()))
                 .toList();
         VerificationResult check = verificationService.verifyPdf(storageService.read(doc.getSignedStoragePath()));
         if (!check.valid()) {

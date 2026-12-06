@@ -1,0 +1,251 @@
+package id.artivisi.tawqi.service;
+
+import id.artivisi.tawqi.config.TawqiProperties;
+import id.artivisi.tawqi.domain.ApiClient;
+import id.artivisi.tawqi.domain.PortalAccount;
+import id.artivisi.tawqi.domain.PositionHolder;
+import id.artivisi.tawqi.domain.Signer;
+import id.artivisi.tawqi.domain.SignerType;
+import id.artivisi.tawqi.repository.ApiClientRepository;
+import id.artivisi.tawqi.repository.PortalAccountRepository;
+import id.artivisi.tawqi.repository.PositionHolderRepository;
+import id.artivisi.tawqi.repository.SignerCertificateRepository;
+import id.artivisi.tawqi.repository.SignerRepository;
+import id.artivisi.tawqi.service.Exceptions.ConflictException;
+import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
+import java.nio.charset.StandardCharsets;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Arrays;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * Positions and their holders (docs/signer-types.md). A position is the stable code
+ * applications address; a holder is one person in it under one appointment SK. The SK names
+ * the holder's institutional email; its PDF is stored and hashed at appointment.
+ */
+@Service
+public class PositionService {
+
+    private static final Logger log = LoggerFactory.getLogger(PositionService.class);
+    private static final Pattern CODE = Pattern.compile("^[a-z0-9][a-z0-9.-]*$");
+    private static final byte[] PDF_MAGIC = "%PDF-".getBytes(StandardCharsets.US_ASCII);
+
+    private final SignerRepository signerRepository;
+    private final PositionHolderRepository holderRepository;
+    private final PortalAccountRepository accountRepository;
+    private final SignerCertificateRepository certificateRepository;
+    private final ApiClientRepository apiClientRepository;
+    private final SignerService signerService;
+    private final SigningService signingService;
+    private final OpenBaoPkiService openBaoPkiService;
+    private final StorageService storageService;
+    private final MailService mailService;
+    private final AuditService auditService;
+    private final TawqiProperties properties;
+
+    public PositionService(SignerRepository signerRepository, PositionHolderRepository holderRepository,
+                           PortalAccountRepository accountRepository,
+                           SignerCertificateRepository certificateRepository, ApiClientRepository apiClientRepository,
+                           SignerService signerService, SigningService signingService,
+                           OpenBaoPkiService openBaoPkiService, StorageService storageService,
+                           MailService mailService, AuditService auditService, TawqiProperties properties) {
+        this.signerRepository = signerRepository;
+        this.holderRepository = holderRepository;
+        this.accountRepository = accountRepository;
+        this.certificateRepository = certificateRepository;
+        this.apiClientRepository = apiClientRepository;
+        this.signerService = signerService;
+        this.signingService = signingService;
+        this.openBaoPkiService = openBaoPkiService;
+        this.storageService = storageService;
+        this.mailService = mailService;
+        this.auditService = auditService;
+        this.properties = properties;
+    }
+
+    // ---------------------------------------------------------------- positions
+
+    /** A position: its code, title, the document types it signs, and the applications that may address it. */
+    public record NewPosition(String code, String title, Set<String> documentTypes, Set<String> apiClients) {
+    }
+
+    @Transactional
+    public Signer createPosition(NewPosition p, String actor, String ipAddress) {
+        if (p.code() == null || !CODE.matcher(p.code()).matches()) {
+            throw new InvalidRequestException("code", "lowercase letters, digits, '.' and '-', e.g. kaprodi.si");
+        }
+        requireText(p.title(), "title");
+        if (p.documentTypes().isEmpty()) {
+            throw new InvalidRequestException("documentTypes", "choose at least one");
+        }
+        if (signerRepository.existsByUsername(p.code())) {
+            throw new ConflictException("Code " + p.code() + " is already used; codes are never reused");
+        }
+        Signer position = signerService.create(Signer.personal(p.code(), p.title().trim(), actor), p.documentTypes(),
+                actor);
+        for (String clientName : p.apiClients()) {
+            ApiClient client = apiClientRepository.findByName(clientName)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown API client: " + clientName));
+            client.getSigners().add(position);
+            auditService.log("ApiClient", client.getId(), "SIGNER_GRANTED", actor,
+                    Map.of("signer", position.getUsername()), ipAddress);
+        }
+        log.info("Position {} ({}) created by {}", position.getUsername(), position.getPosition(), actor);
+        return position;
+    }
+
+    // ---------------------------------------------------------------- holders
+
+    /**
+     * Appointment of one person to a position, from the SK. {@code emailNamedInSk}: the admin
+     * confirms the SK names {@code email} as the appointee's institutional address.
+     */
+    public record Appointment(UUID positionId, String email, String displayName, String skNumber, LocalDate skDate,
+                              LocalDate termStart, LocalDate termEnd, byte[] skPdf, boolean emailNamedInSk) {
+    }
+
+    /**
+     * Appoints a holder. The person's account is created on their first appointment and
+     * reused later (same email). The term may not overlap another holder of the position that
+     * has not ended. Stores the SK PDF and queues the activation invitation.
+     */
+    @Transactional
+    public PositionHolder appoint(Appointment a, String actor, String ipAddress) {
+        Signer position = signerRepository.findById(a.positionId())
+                .orElseThrow(() -> new Exceptions.NotFoundException("Position not found: " + a.positionId()));
+        if (position.getType() != SignerType.PERSONAL) {
+            throw new InvalidRequestException("position", position.getUsername() + " is an institutional key");
+        }
+        if (position.isEnded()) {
+            throw new ConflictException("Position " + position.getUsername() + " has ended");
+        }
+        requireText(a.displayName(), "displayName");
+        requireText(a.skNumber(), "skNumber");
+        if (a.skDate() == null) {
+            throw new InvalidRequestException("skDate", "required");
+        }
+        if (a.termStart() == null || a.termEnd() == null) {
+            throw new InvalidRequestException("term", "start and end are required");
+        }
+        if (!a.termEnd().isAfter(a.termStart())) {
+            throw new InvalidRequestException("term", "end must be after start");
+        }
+        if (a.termEnd().isBefore(LocalDate.now(properties.institution().timeZone()))) {
+            throw new InvalidRequestException("termEnd", "is in the past");
+        }
+        if (a.skPdf() == null || a.skPdf().length == 0) {
+            throw new InvalidRequestException("skFile", "upload the SK as PDF");
+        }
+        if (a.skPdf().length < PDF_MAGIC.length
+                || !Arrays.equals(Arrays.copyOf(a.skPdf(), PDF_MAGIC.length), PDF_MAGIC)) {
+            throw new InvalidRequestException("skFile", "is not a PDF");
+        }
+        if (!a.emailNamedInSk()) {
+            throw new InvalidRequestException("emailNamedInSk", "confirm that the SK names this email");
+        }
+        String email = PortalAccount.normalizeEmail(a.email());
+        requireAllowedDomain(email);
+        for (PositionHolder other : holderRepository.findBySignerOrderByTermStartDesc(position)) {
+            if (!other.isEnded() && !a.termStart().isAfter(other.getTermEnd())
+                    && !a.termEnd().isBefore(other.getTermStart())) {
+                throw new ConflictException("Term " + a.termStart() + " to " + a.termEnd() + " overlaps "
+                        + other.getDisplayName() + " (" + other.getTermStart() + " to " + other.getTermEnd()
+                        + "); end that holder first");
+            }
+        }
+
+        String sha256 = Commands.sha256Hex(a.skPdf());
+        String path = storageService.storeAppointmentSk(sha256, a.skPdf());
+        PortalAccount account = accountRepository.findByEmail(email)
+                .orElseGet(() -> accountRepository.save(PortalAccount.create(email, actor)));
+        PositionHolder holder = holderRepository.save(new PositionHolder(position, account, a.displayName().trim(),
+                a.skNumber().trim(), a.skDate(), sha256, path, a.termStart(), a.termEnd(), actor));
+        account.getHoldings().add(holder);
+        position.getHolders().add(holder);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("position", position.getUsername());
+        details.put("email", email);
+        details.put("displayName", holder.getDisplayName());
+        details.put("skNumber", holder.getAppointmentSkNumber());
+        details.put("skDate", holder.getAppointmentSkDate().toString());
+        details.put("skSha256", sha256);
+        details.put("emailNamedInSk", true);
+        details.put("termStart", holder.getTermStart().toString());
+        details.put("termEnd", holder.getTermEnd().toString());
+        auditService.log("PositionHolder", holder.getId(), "APPOINTED", actor, details, ipAddress);
+        mailService.enqueueActivationInvite(holder, actor);
+        log.info("{} appointed to {} ({} to {}) by {}", email, position.getUsername(), a.termStart(), a.termEnd(),
+                actor);
+        return holder;
+    }
+
+    /**
+     * Ends a holding before or at its term end (moved, replaced, misuse): revokes its
+     * certificate (CRL) and rejects the documents waiting for it, so applications resubmit to
+     * the next holder. Documents signed before stay valid.
+     */
+    @Transactional
+    public void endHolder(UUID holderId, String reason, String actor, String ipAddress) {
+        requireText(reason, "reason");
+        PositionHolder holder = holderRepository.findById(holderId)
+                .orElseThrow(() -> new Exceptions.NotFoundException("Holder not found: " + holderId));
+        if (holder.isEnded()) {
+            throw new ConflictException(holder.getDisplayName() + " of " + holder.getSigner().getUsername()
+                    + " has already ended");
+        }
+        Instant now = Instant.now();
+        holder.end(reason.trim(), actor, now);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("position", holder.getSigner().getUsername());
+        details.put("reason", reason.trim());
+        certificateRepository.findByHolderAndActiveTrue(holder).ifPresent(cert -> {
+            cert.revoke(reason.trim(), now, actor);
+            openBaoPkiService.revokeCertificate(cert.getCertificateSerial());
+            details.put("revokedCertificate", cert.getCertificateSerial());
+        });
+        details.put("rejectedDocuments", signingService.rejectWaitingFor(holder, "Jabatan berakhir: " + reason.trim(),
+                actor));
+        auditService.log("PositionHolder", holderId, "ENDED", actor, details, ipAddress);
+        log.info("Holder {} of {} ended by {}", holder.getPortalAccount().getEmail(), holder.getSigner().getUsername(),
+                actor);
+    }
+
+    /**
+     * Daily: rejects documents still waiting for a holder whose term is over, so applications
+     * resubmit to the next holder. The holder is not ended; its certificate has expired.
+     */
+    @Transactional
+    public int rejectWaitingForTermsOver() {
+        LocalDate today = LocalDate.now(properties.institution().timeZone());
+        int rejected = 0;
+        for (PositionHolder holder : holderRepository.findByEndedAtIsNullAndTermEndBefore(today)) {
+            rejected += signingService.rejectWaitingFor(holder, "Masa jabatan berakhir " + holder.getTermEnd(),
+                    "system");
+        }
+        return rejected;
+    }
+
+    void requireAllowedDomain(String email) {
+        String domain = email.substring(email.lastIndexOf('@') + 1);
+        if (!properties.portal().allowedEmailDomains().contains(domain)) {
+            throw new InvalidRequestException("email", email + " is outside tawqi.portal.allowed-email-domains "
+                    + properties.portal().allowedEmailDomains());
+        }
+    }
+
+    private static void requireText(String value, String field) {
+        if (value == null || value.isBlank()) {
+            throw new InvalidRequestException(field, "required");
+        }
+    }
+}

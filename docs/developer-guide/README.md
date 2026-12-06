@@ -36,7 +36,11 @@ Until step 4 succeeds, the application shows the document as "waiting for signat
 
 ### Activating officials from the application
 
-Officials activate their signature in the portal once per position. An application can link to `https://<sign-host>/aktivasi?client=<api-client-name>` from its own pages, e.g. a "Setup tanda tangan Tawqi" button shown to users who are registered signers. The link carries no identity: the official signs in to Tawqi with Google. After activation the portal offers a link back to the application; that URL is set per API client at provisioning (`portal-return-urls`), never taken from the request. Until an official has activated, `POST /documents` naming them returns `403` with a detail naming the signer.
+Officials activate their signature in the portal once per position. An application can link to `https://<sign-host>/aktivasi?client=<api-client-name>` from its own pages, e.g. a "Setup tanda tangan Tawqi" button shown to users who are registered signers. The link carries no identity: the official signs in to Tawqi with Google. After activation the portal offers a link back to the application; that URL is set per API client at provisioning (`portal-return-urls`), never taken from the request. Until an official has activated, `POST /documents` naming the position returns `403` with a detail naming the signer; the same holds for a position with no holder in term that day.
+
+### Change of official
+
+The request is bound at submission to the official holding the position that day. When that official's term ends, or the admin ends the appointment early, documents still waiting for them are rejected: the webhook carries `REJECTED` with a reason starting `Jabatan berakhir:` or `Masa jabatan berakhir`. Resubmit with a new `externalReference`; the document goes to the next holder of the same position code.
 
 ### B. Unattended institutional signing (synchronous)
 
@@ -77,7 +81,7 @@ The application signs with an institutional key at request time, with no officia
 | `subject` | Yes | Shown on the public verify page so a verifier can match the paper. Use the person the document is about |
 | `issueDate` | Yes | Shown on the verify page |
 | `subject.identifier`, `subject.identifierLabel` | Together or not at all | E.g. `"2021110001"` / `"NIM"`. Omit both for a unit subject such as an announcement |
-| `signers` | Yes | Tawqi usernames, each with its own `signaturePlacement`; order matters for `SEQUENTIAL` |
+| `signers` | Yes | Position codes (or institutional key codes), each with its own `signaturePlacement`; order matters for `SEQUENTIAL`. A position code stays the same when the official holding it changes |
 | `signers[].signaturePlacement` | Yes | Box for that signer's visible signature, in PDF points from the bottom-left; `page` is 1-based, or negative from the end (`-1` = last page). The box must fit the page. The verification QR code is drawn in the first signer's box only; later signers' boxes carry name, position, institution and document code. The application reserves each box in its layout |
 | `workflow` | Yes | `SINGLE` (exactly one signer) or `SEQUENTIAL` (two or more) |
 | `callbackUrl` | Yes | Webhook target, must be HTTPS |

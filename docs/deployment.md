@@ -41,7 +41,7 @@ An official who signs for both institutions gets an account and certificate in e
 
 Not used:
 
-- **LDAP.** Signers are a few dozen officials per institution, onboarded in person against their appointment SK (`docs/manual/01-admin.md`). A directory adds nothing to that evidence, does not hold position or term of office, and would let whoever controls a directory account control signatures. Local accounts with TOTP. OIDC login through a campus identity provider can be added later; the TOTP check on the sign action stays in Tawqi.
+- **LDAP.** Signers are a few dozen officials per institution, appointed from an SK that names their institutional Google email (`docs/manual/01-admin.md`). A directory adds nothing to that evidence, does not hold position or term of office, and would let whoever controls a directory account control signatures. Local accounts with TOTP. OIDC login through a campus identity provider can be added later; the TOTP check on the sign action stays in Tawqi.
 - **Kafka.** Client applications submit and download over REST and receive status by webhook, with polling as reconciliation (`docs/developer-guide/README.md`). A broker would only replace webhooks, at the cost of an extra dependency, an outbox, and a second delivery path. Not every integration needs messaging; revisit only if a concrete need appears that webhooks and polling cannot meet.
 - **Timestamp authority (RFC 3161).** Signatures are PAdES-B-B, with signing time from the server clock. A TSA (PAdES-B-T) is needed only if signing time must be proven independently of Tawqi's own clock.
 

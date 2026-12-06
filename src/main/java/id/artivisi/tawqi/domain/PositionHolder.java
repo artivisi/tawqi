@@ -1,0 +1,167 @@
+package id.artivisi.tawqi.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.time.LocalDate;
+
+/**
+ * One person in one position under one appointment SK (docs/signer-types.md). The SK names
+ * the person's institutional email; its PDF is stored and hashed. The holder has its own
+ * Transit key and certificate, expiring at the end of the term. Holders of one position do
+ * not overlap in term while not ended (database exclusion constraint).
+ */
+@Entity
+@Table(name = "position_holders")
+public class PositionHolder extends BaseAuditableEntity {
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "signer_id", nullable = false, updatable = false)
+    private Signer signer;
+
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "portal_account_id", nullable = false, updatable = false)
+    private PortalAccount portalAccount;
+
+    /** Certificate CN: the holder's name with titles, as written in the SK. */
+    @Column(name = "display_name", nullable = false, updatable = false)
+    private String displayName;
+
+    @Column(name = "appointment_sk_number", nullable = false, updatable = false)
+    private String appointmentSkNumber;
+
+    @Column(name = "appointment_sk_date", nullable = false, updatable = false)
+    private LocalDate appointmentSkDate;
+
+    @Column(name = "appointment_sk_sha256", nullable = false, updatable = false)
+    private String appointmentSkSha256;
+
+    @Column(name = "appointment_sk_path", nullable = false, updatable = false)
+    private String appointmentSkPath;
+
+    @Column(name = "term_start", nullable = false, updatable = false)
+    private LocalDate termStart;
+
+    @Column(name = "term_end", nullable = false, updatable = false)
+    private LocalDate termEnd;
+
+    @Column(name = "consent_accepted_at")
+    private Instant consentAcceptedAt;
+
+    @Column(name = "ended_at")
+    private Instant endedAt;
+
+    @Column(name = "end_reason")
+    private String endReason;
+
+    @Column(name = "ended_by")
+    private String endedBy;
+
+    protected PositionHolder() {
+    }
+
+    public PositionHolder(Signer position, PortalAccount account, String displayName, String appointmentSkNumber,
+                          LocalDate appointmentSkDate, String appointmentSkSha256, String appointmentSkPath,
+                          LocalDate termStart, LocalDate termEnd, String actor) {
+        if (position.getType() != SignerType.PERSONAL) {
+            throw new IllegalArgumentException(position.getUsername() + " is not a position");
+        }
+        this.signer = position;
+        this.portalAccount = account;
+        this.displayName = displayName;
+        this.appointmentSkNumber = appointmentSkNumber;
+        this.appointmentSkDate = appointmentSkDate;
+        this.appointmentSkSha256 = appointmentSkSha256;
+        this.appointmentSkPath = appointmentSkPath;
+        this.termStart = termStart;
+        this.termEnd = termEnd;
+        setCreatedBy(actor);
+        setUpdatedBy(actor);
+    }
+
+    /** Within the term of office from the SK on {@code date}, and not ended. */
+    public boolean isCurrent(LocalDate date) {
+        return !isEnded() && !date.isBefore(termStart) && !date.isAfter(termEnd);
+    }
+
+    public boolean isEnded() {
+        return endedAt != null;
+    }
+
+    public void acceptConsent(Instant at) {
+        this.consentAcceptedAt = at;
+        setUpdatedBy(portalAccount.getEmail());
+    }
+
+    /** Ends the holding; the caller revokes its certificate and rejects its waiting requests. */
+    public void end(String reason, String actor, Instant at) {
+        if (isEnded()) {
+            throw new IllegalStateException("Holder " + displayName + " of " + signer.getUsername()
+                    + " has already ended");
+        }
+        this.endedAt = at;
+        this.endReason = reason;
+        this.endedBy = actor;
+        setUpdatedBy(actor);
+    }
+
+    public Signer getSigner() {
+        return signer;
+    }
+
+    public PortalAccount getPortalAccount() {
+        return portalAccount;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    public String getPosition() {
+        return signer.getPosition();
+    }
+
+    public String getAppointmentSkNumber() {
+        return appointmentSkNumber;
+    }
+
+    public LocalDate getAppointmentSkDate() {
+        return appointmentSkDate;
+    }
+
+    public String getAppointmentSkSha256() {
+        return appointmentSkSha256;
+    }
+
+    public String getAppointmentSkPath() {
+        return appointmentSkPath;
+    }
+
+    public LocalDate getTermStart() {
+        return termStart;
+    }
+
+    public LocalDate getTermEnd() {
+        return termEnd;
+    }
+
+    public Instant getConsentAcceptedAt() {
+        return consentAcceptedAt;
+    }
+
+    public Instant getEndedAt() {
+        return endedAt;
+    }
+
+    public String getEndReason() {
+        return endReason;
+    }
+
+    public String getEndedBy() {
+        return endedBy;
+    }
+}

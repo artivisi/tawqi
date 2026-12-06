@@ -1,6 +1,6 @@
 # Panduan Admin
 
-Admin Tawqi ditunjuk institusi, misalnya dari bagian kepegawaian atau unit TI. Admin mendaftarkan dan menghentikan penanda tangan, mendaftarkan aplikasi, dan mencabut dokumen, tetapi tidak dapat menandatangani atas nama pejabat lain.
+Admin Tawqi ditunjuk institusi, misalnya dari bagian kepegawaian atau unit TI. Admin membuat jabatan, menetapkan dan mengakhiri pemegangnya, mendaftarkan aplikasi, dan mencabut dokumen, tetapi tidak dapat menandatangani atas nama pejabat lain.
 
 Halaman admin ada di `sign.<domain institusi>/admin`. Admin masuk dengan akun Google institusi, sama seperti pejabat.
 
@@ -8,14 +8,14 @@ Admin yang juga pejabat bertindak dalam satu peran pada satu waktu. Setelah masu
 
 ![Pilihan peran](screenshots/admin/pilih-peran.png)
 
-Admin pertama sebuah instalasi ditetapkan pengelola server lewat berkas _provisioning_ (bagian `admins`, `docs/deployment.md`). Admin berikutnya ditambahkan di halaman Admin (bagian 6).
+Admin pertama sebuah instalasi ditetapkan pengelola server lewat file _provisioning_ (bagian `admins`, `docs/deployment.md`). Admin berikutnya ditambahkan di halaman Admin (bagian 6).
 
 Menu admin terbagi empat kelompok:
 
 | Kelompok | Halaman |
 |---|---|
 | Ringkasan | Jumlah yang perlu ditindaklanjuti |
-| Pengaturan tanda tangan | Pejabat, Tanda tangan otomatis, Jenis dokumen |
+| Pengaturan tanda tangan | Jabatan, Pejabat, Tanda tangan otomatis, Jenis dokumen |
 | Dokumen & audit | Dokumen, Audit log |
 | Sistem & integrasi | Aplikasi, Pengiriman, Status sistem, Admin |
 
@@ -23,82 +23,102 @@ Setiap halaman memuat panduan singkat di kolom kanan.
 
 ![Ringkasan](screenshots/admin/ringkasan.png)
 
-Halaman Ringkasan menampilkan jumlah akun yang belum diperiksa identitasnya, jabatan yang menunggu aktivasi, dokumen yang menunggu tanda tangan, serta email dan webhook yang gagal terkirim.
+Halaman Ringkasan menampilkan jumlah jabatan tanpa pemegang hari ini, pejabat yang menunggu aktivasi, dokumen yang menunggu tanda tangan, serta email dan webhook yang gagal terkirim.
 
-## 1. Mendaftarkan pejabat penanda tangan
+## 1. Jabatan dan pemegangnya
 
-Dasar pendaftaran adalah SK pengangkatan pejabat dan peraturan institusi tentang tanda tangan elektronik, yang menetapkan jabatan mana yang boleh menandatangani dokumen jenis apa.
+Dasarnya SK pengangkatan pejabat dan peraturan institusi tentang tanda tangan elektronik, yang menetapkan jabatan mana yang boleh menandatangani dokumen jenis apa.
 
-### 1.1 Mendaftarkan jabatan
+Jabatan dan pemegangnya dicatat terpisah. Aplikasi mengirim dokumen ke kode jabatan, misalnya `kaprodi.si`. Saat pejabat berganti, admin menetapkan pemegang baru pada jabatan yang sama; aplikasi tidak perlu diubah.
 
-Buka Pejabat, lalu Daftarkan jabatan. Satu pendaftaran untuk satu jabatan. Pejabat dengan dua jabatan didaftarkan dua kali dengan email yang sama; kedua jabatan masuk ke satu akun.
+### 1.1 Membuat jabatan
+
+Buka Jabatan, lalu Buat jabatan. Jabatan dibuat sekali.
 
 | Data | Sumber |
 |---|---|
-| Email Google institusi | Data kepegawaian |
-| Nama lengkap dan gelar | SK pengangkatan |
-| Jabatan | SK pengangkatan |
-| Kode jabatan, misalnya `waket1` | Disepakati dengan pengelola aplikasi; dipakai aplikasi saat mengirim dokumen |
-| Nomor dan tanggal SK pengangkatan | SK pengangkatan |
-| Masa jabatan (mulai dan berakhir) | SK pengangkatan |
+| Nama jabatan | SK pengangkatan |
+| Kode jabatan, misalnya `kaprodi.si` | Disepakati dengan pengelola aplikasi; digunakan aplikasi saat mengirim dokumen |
 | Jenis dokumen yang boleh ditandatangani | Peraturan institusi tentang tanda tangan elektronik |
 | Aplikasi yang boleh mengirim dokumen untuk jabatan ini | Keputusan pengelola layanan |
 
-![Formulir pendaftaran jabatan](screenshots/admin/pejabat-baru.png)
+![Formulir jabatan baru](screenshots/admin/jabatan-baru.png)
 
-Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). Kode jabatan tidak dapat diubah setelah disimpan.
+Kode jabatan tidak dapat diubah dan tidak dapat digunakan lagi untuk jabatan lain.
 
-Tawqi mengirim email undangan aktivasi ke pejabat. Jabatan berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu kunci tanda tangan pejabat dibuat dan sertifikat atas nama pejabat, jabatan, dan institusi terbit.
+### 1.2 Menetapkan pemegang jabatan dari SK
 
-### 1.2 Memeriksa identitas secara langsung
+SK pengangkatan harus mencantumkan email Google institusi pejabat. Email itu dibuat unit TI berdasarkan SK, sehingga SK menjadi bukti bahwa pemilik akun Google adalah orang yang diangkat. Pejabat tidak perlu datang langsung.
 
-Pejabat tidak dapat mengaktifkan tanda tangan sebelum pemeriksaan identitas tercatat. Pemeriksaan dicatat sekali per orang, berlaku untuk semua jabatannya.
+Buka jabatan, lalu isi Tetapkan pemegang jabatan:
 
-1. Pejabat datang langsung dengan KTP asli dan salinan SK pengangkatan.
-2. Cocokkan nama dan foto di KTP dengan orang yang hadir.
-3. Cocokkan nama, jabatan, dan nomor SK dengan data jabatan di halaman akun pejabat.
-4. Isi waktu pemeriksaan, nama dan jabatan pemeriksa, serta dokumen yang diperiksa, lalu Catat pemeriksaan.
+| Data | Sumber |
+|---|---|
+| File SK (PDF) | Hasil pindai atau PDF asli SK pengangkatan |
+| Email Google institusi | SK pengangkatan |
+| Nama lengkap dan gelar | SK pengangkatan |
+| Nomor dan tanggal SK | SK pengangkatan |
+| Masa jabatan (mulai dan berakhir) | SK pengangkatan |
 
-![Pencatatan pemeriksaan identitas](screenshots/admin/pemeriksaan-identitas.png)
+Centang pernyataan bahwa SK mencantumkan email tersebut, lalu Tetapkan.
 
-Pemeriksaan ini menjadi bukti identitas penanda tangan (UU ITE Pasal 11 huruf e), karena sertifikat Tawqi tidak diterbitkan oleh PSrE. Catatan tidak dapat diubah setelah disimpan.
+![Formulir penetapan pemegang jabatan](screenshots/admin/tetapkan-pemegang.png)
 
-Admin dapat mencatat pemeriksaan atas akunnya sendiri, tetapi _audit log_ menandainya sebagai `SELF_ACTION`. Pemeriksaan admin yang juga pejabat sebaiknya dilakukan admin lain.
+Email harus berdomain institusi yang diizinkan instalasi (`tawqi.portal.allowed-email-domains`). File SK disimpan beserta sidik SHA-256-nya, yang tercatat di _audit log_ (`APPOINTED`). File SK dapat dibuka lagi dari daftar pemegang jabatan.
+
+Satu orang dapat memegang beberapa jabatan; semuanya masuk ke satu akun. Masa jabatan dua pemegang dari jabatan yang sama tidak boleh tumpang tindih.
+
+Tawqi mengirim email undangan aktivasi ke pejabat. Pemegang berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu kunci tanda tangan pejabat dibuat dan sertifikat atas nama pejabat, jabatan, dan institusi terbit, berlaku sampai akhir masa jabatan. Setiap aktivasi dilaporkan lewat email ke pejabat dan ke alamat IT dan SDM yang ditetapkan instalasi (`tawqi.mail.security-notice-recipients`).
+
+Admin dapat menetapkan dirinya sendiri, tetapi _audit log_ menandainya sebagai `SELF_ACTION`. Penetapan admin yang juga pejabat sebaiknya dilakukan admin lain.
 
 ### 1.3 Ponsel pejabat hilang atau diganti
 
-Periksa identitas pejabat seperti bagian 1.2, buka akun pejabat, lalu Hapus authenticator. Pejabat mendaftarkan ponsel baru di halaman aktivasi. Sertifikat jabatan tidak berubah.
+Atas permintaan pejabat, buka akun pejabat, lalu Hapus authenticator. Pejabat mendaftarkan ponsel baru di halaman aktivasi; pendaftaran itu dilaporkan lewat email ke pejabat, IT, dan SDM. Sertifikat jabatan tidak berubah.
 
 ### 1.4 Mengubah jenis dokumen sebuah jabatan
 
-Buka jabatan dari halaman akun pejabat, ubah pilihan jenis dokumen, lalu Simpan jenis dokumen. Dokumen yang sudah dikirim tidak terpengaruh.
+Buka jabatan, ubah pilihan jenis dokumen, lalu Simpan jenis dokumen. Dokumen yang sudah dikirim tidak terpengaruh.
 
-## 2. Menghentikan penanda tangan
+## 2. Pergantian pejabat
 
-Jalankan saat masa jabatan berakhir, pejabat pindah jabatan, atau ada dugaan akun disalahgunakan.
+### 2.1 Masa jabatan selesai
 
-1. Buka jabatan (dari akun pejabat) atau tanda tangan otomatis.
-2. Isi alasan, lalu Hentikan dan cabut sertifikat.
+Tidak perlu tindakan admin. Sertifikat pemegang habis masa berlakunya pada akhir hari terakhir masa jabatan. Setiap pukul 00.05, dokumen yang masih menunggu pemegang yang masa jabatannya selesai ditolak dengan alasan "Masa jabatan berakhir", dan aplikasi pengirim menerima pemberitahuannya. Tetapkan pemegang baru dari SK berikutnya (bagian 1.2).
+
+### 2.2 Mengakhiri sebelum masa jabatan selesai
+
+Untuk pejabat yang diganti sebelum masa jabatannya selesai, pindah jabatan, atau dugaan akun disalahgunakan.
+
+1. Buka jabatan, lalu di daftar pemegang pilih Akhiri sebelum masa jabatan selesai.
+2. Isi alasan, misalnya nomor SK pemberhentian, lalu Akhiri dan cabut sertifikat.
 3. Sertifikat dicabut dan masuk daftar sertifikat yang dicabut (CRL), sehingga pemeriksa dokumen dapat melihatnya.
+4. Dokumen yang menunggu tanda tangan pemegang itu ditolak. Aplikasi pengirim menerima pemberitahuan dan mengirim ulang; dokumen yang dikirim ulang sampai ke pemegang berikutnya.
 
-![Menghentikan jabatan](screenshots/admin/hentikan-jabatan.png)
+![Mengakhiri pemegang jabatan](screenshots/admin/akhiri-pemegang.png)
 
-Dokumen yang ditandatangani sebelum pencabutan tetap sah. Dokumen yang masih menunggu tanda tangan jabatan tersebut tidak dapat lagi ditandatangani olehnya.
+Dokumen yang ditandatangani sebelum pencabutan tetap sah. Akun pejabat tidak ikut dihapus.
 
-Pejabat pengganti didaftarkan sebagai jabatan baru dengan kode baru (bagian 1). Pejabat yang pindah ke jabatan lain juga didaftarkan ulang, karena jabatan tercantum di sertifikat. Akun pejabat tidak ikut dihapus.
+Dugaan penyalahgunaan: setelah mengakhiri, laporkan ke pimpinan beserta daftar dokumen yang ditandatangani sejak waktu dugaan, dari _audit log_.
 
-Dugaan penyalahgunaan: setelah menghentikan, laporkan ke pimpinan beserta daftar dokumen yang ditandatangani sejak waktu dugaan, dari _audit log_.
+### 2.3 Menghapus jabatan
+
+Untuk jabatan yang dihapus dari struktur organisasi. Akhiri pemegangnya lebih dahulu, lalu di halaman jabatan isi alasan dan pilih Hapus jabatan. Kode jabatan tidak dapat digunakan lagi.
+
+### 2.4 Menghentikan tanda tangan otomatis
+
+Buka tanda tangan otomatis, isi alasan, lalu Hentikan dan cabut sertifikat. Sertifikatnya masuk CRL; dokumen yang sudah ditandatangani tetap sah.
 
 ## 3. Tanda tangan otomatis dan aplikasi
 
-Aplikasi seperti anjungan layanan mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut memakai tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
+Aplikasi seperti anjungan layanan mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut menggunakan tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
 
 ### 3.1 Membuat tanda tangan otomatis
 
 Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis, format isinya, dan syarat penerbitannya.
 
 1. Buka Tanda tangan otomatis, lalu Buat tanda tangan otomatis.
-2. Isi nama layanan, unit dan jabatan penanggung jawab, nomor dan tanggal SK, serta kode yang dipakai aplikasi (`institutionalKey`).
+2. Isi nama layanan, unit dan jabatan penanggung jawab, nomor dan tanggal SK, serta kode yang digunakan aplikasi (`institutionalKey`).
 3. Pilih jenis dokumen sesuai SK dan aplikasi yang boleh memakainya. Permintaan dengan jenis dokumen lain ditolak.
 4. Sertifikat atas nama unit dan institusi langsung terbit.
 
@@ -113,11 +133,11 @@ Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis,
 
 Tawqi hanya menyimpan _hash_ _API key_, sehingga _API key_ yang hilang tidak dapat ditampilkan lagi. Terbitkan API key baru di halaman aplikasi bila _API key_ hilang atau diduga bocor. _API key_ lama langsung tidak berlaku, dan aplikasi gagal memanggil Tawqi sampai kredensial baru dipasang.
 
-Cabut API key bila aplikasi dihentikan. Nama aplikasi yang dicabut tidak dapat dipakai lagi.
+Cabut API key bila aplikasi dihentikan. Nama aplikasi yang dicabut tidak dapat digunakan lagi.
 
 ### 3.3 Jenis dokumen
 
-Buka Jenis dokumen untuk menambah jenis dokumen atau mengubah namanya. Kode jenis dokumen dipakai aplikasi dan tidak dapat diubah. Nama tampil di halaman verifikasi.
+Buka Jenis dokumen untuk menambah jenis dokumen atau mengubah namanya. Kode jenis dokumen digunakan aplikasi dan tidak dapat diubah. Nama tampil di halaman verifikasi.
 
 ## 4. Mencabut dokumen
 
