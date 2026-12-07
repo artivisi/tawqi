@@ -1,0 +1,12 @@
+sequenceDiagram
+  actor R as Penerima dokumen
+  participant V as verify.stmik.tazkia.ac.id
+  R->>V: Pindai QR: /d/{token acak 128 bit}
+  V-->>R: Status (sah, dicabut), jenis dan kode dokumen, pemilik, penanda tangan, tanggal
+  R->>R: Cocokkan dengan dokumen yang dipegang
+  R->>V: Buka PDF asli
+  V-->>R: PDF bertanda tangan yang disimpan Tawqi
+  opt Dokumen diterima sebagai file PDF
+    R->>V: Unggah PDF di /verify
+    V-->>R: Tanda tangan utuh atau isi diubah setelah ditandatangani
+  end

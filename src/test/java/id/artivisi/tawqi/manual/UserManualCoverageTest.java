@@ -15,7 +15,8 @@ import org.junit.jupiter.api.Test;
 
 /**
  * Static checks on docs/manual, no infrastructure involved: every screenshot the manual
- * references is taken by some test, and every chapter renders with working internal links.
+ * references is taken by some test, every diagram has its source and is shown, and every
+ * chapter renders with working internal links.
  */
 class UserManualCoverageTest {
 
@@ -55,5 +56,23 @@ class UserManualCoverageTest {
                         .anyMatch(p -> p.htmlName().equals(target));
             }
         }
+    }
+
+    @Test
+    void everyDiagramIsRenderedFromItsSourceAndShown() throws IOException {
+        Path dir = UserManualGenerator.SOURCE.resolve("diagram");
+        Set<String> sources;
+        Set<String> rendered;
+        try (Stream<Path> files = Files.list(dir)) {
+            List<String> names = files.map(p -> p.getFileName().toString()).toList();
+            sources = names.stream().filter(n -> n.endsWith(".mmd"))
+                    .map(n -> "diagram/" + n.replace(".mmd", ".svg")).collect(Collectors.toSet());
+            rendered = names.stream().filter(n -> n.endsWith(".svg"))
+                    .map(n -> "diagram/" + n).collect(Collectors.toSet());
+        }
+        Set<String> referenced = UserManualGenerator.referencedDiagrams(
+                UserManualGenerator.pages(UserManualGenerator.SOURCE));
+        assertThat(rendered).as("SVG rendered from each .mmd (render.sh)").isEqualTo(sources);
+        assertThat(referenced).as("diagrams shown in the manual").isEqualTo(rendered);
     }
 }

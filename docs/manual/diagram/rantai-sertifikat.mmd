@@ -1,0 +1,14 @@
+flowchart TB
+  root["Root CA<br/><i>offline</i>, hanya menerbitkan CA institusi"]
+  ca["CA institusi<br/>OpenBao PKI, misalnya CA STMIK Tazkia"]
+  p1["Sertifikat pemegang jabatan<br/>CN = nama pejabat, title = jabatan<br/>berlaku sampai akhir masa jabatan"]
+  p2["Sertifikat tanda tangan otomatis<br/>CN = nama layanan, OU = unit<br/>berlaku satu tahun"]
+  crl["CRL<br/>daftar sertifikat yang dicabut<br/>diterbitkan di verify.&lt;domain&gt;"]
+  k1[("Private key pejabat<br/>OpenBao Transit")]
+  k2[("Private key layanan<br/>OpenBao Transit")]
+  root --> ca
+  ca --> p1
+  ca --> p2
+  ca -. mencabut .-> crl
+  p1 --- k1
+  p2 --- k2

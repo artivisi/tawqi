@@ -19,8 +19,11 @@ import java.util.stream.Stream;
 
 /**
  * Renders docs/manual/*.md into a static site in target/user-manual (published to GitHub Pages).
- * Screenshots are taken by the functional tests into target/user-manual/screenshots; a
- * referenced screenshot that does not exist fails the generation.
+ * Chapters appear in the order README.md links them; a chapter README.md does not link fails
+ * the generation. Screenshots are taken by the functional tests into
+ * target/user-manual/screenshots; a referenced screenshot that does not exist fails the
+ * generation. Diagrams are SVG files rendered from docs/manual/diagram/*.mmd
+ * (docs/manual/diagram/render.sh) and copied into the site.
  *
  * <pre>./mvnw exec:java -Dexec.mainClass=id.artivisi.tawqi.manual.UserManualGenerator -Dexec.classpathScope=test</pre>
  */
@@ -29,6 +32,8 @@ public final class UserManualGenerator {
     public static final Path SOURCE = Path.of("docs", "manual");
     public static final Path OUTPUT = Path.of("target", "user-manual");
     static final Pattern IMAGE = Pattern.compile("!\\[[^\\]]*]\\((screenshots/[^)]+\\.png)\\)");
+    static final Pattern DIAGRAM = Pattern.compile("!\\[[^\\]]*]\\((diagram/[^)]+\\.svg)\\)");
+    static final Pattern CHAPTER_LINK = Pattern.compile("\\]\\(([^)/#]+\\.md)\\)");
     static final Pattern MD_LINK = Pattern.compile("\\]\\(([^)#]+)\\.md(#[^)]*)?\\)");
     private static final Pattern H1 = Pattern.compile("^# (.+)$", Pattern.MULTILINE);
     private static final String REPO_BLOB = "https://github.com/artivisi/tawqi/blob/main/";
@@ -46,39 +51,72 @@ public final class UserManualGenerator {
             throw new IllegalStateException("Screenshots referenced by the manual were not captured "
                     + "(run the functional tests first): " + missing);
         }
-        Files.createDirectories(OUTPUT);
+        Files.createDirectories(OUTPUT.resolve("diagram"));
+        for (String diagram : referencedDiagrams(pages)) {
+            Path from = SOURCE.resolve(diagram);
+            if (!Files.exists(from)) {
+                throw new IllegalStateException("Diagram " + from + " does not exist (docs/manual/diagram/render.sh)");
+            }
+            Files.copy(from, OUTPUT.resolve(diagram), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        }
         for (Page page : pages) {
             Files.writeString(OUTPUT.resolve(page.htmlName()), render(page, pages), StandardCharsets.UTF_8);
         }
         System.out.println("User manual: " + pages.size() + " pages in " + OUTPUT.toAbsolutePath());
     }
 
-    /** README.md first (as index.html), then the numbered chapters in file-name order. */
+    /** README.md first (as index.html), then the chapters in the order README.md links them. */
     public static List<Page> pages(Path source) throws IOException {
-        List<Path> files;
+        Path readme = source.resolve("README.md");
+        if (!Files.exists(readme)) {
+            throw new IllegalStateException(source + " must contain README.md");
+        }
+        Set<String> files;
         try (Stream<Path> s = Files.list(source)) {
-            files = s.filter(p -> p.toString().endsWith(".md")).sorted().toList();
+            files = s.map(p -> p.getFileName().toString()).filter(n -> n.endsWith(".md"))
+                    .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+        }
+        List<String> order = new ArrayList<>();
+        order.add("README.md");
+        Matcher link = CHAPTER_LINK.matcher(Files.readString(readme, StandardCharsets.UTF_8));
+        while (link.find()) {
+            String name = link.group(1);
+            if (!files.contains(name)) {
+                throw new IllegalStateException("README.md links " + name + ", which does not exist in " + source);
+            }
+            if (!order.contains(name)) {
+                order.add(name);
+            }
+        }
+        List<String> unlinked = files.stream().filter(n -> !order.contains(n)).toList();
+        if (!unlinked.isEmpty()) {
+            throw new IllegalStateException("Chapters not linked from README.md: " + unlinked);
         }
         List<Page> pages = new ArrayList<>();
-        for (Path f : files) {
+        for (String name : order) {
+            Path f = source.resolve(name);
             String md = Files.readString(f, StandardCharsets.UTF_8);
             Matcher h1 = H1.matcher(md);
             if (!h1.find()) {
                 throw new IllegalStateException(f + " has no H1 title");
             }
-            String name = f.getFileName().toString();
             String html = name.equals("README.md") ? "index.html" : name.replace(".md", ".html");
-            Page page = new Page(f, html, h1.group(1).trim(), md);
-            if (html.equals("index.html")) {
-                pages.addFirst(page);
-            } else {
-                pages.add(page);
-            }
-        }
-        if (pages.isEmpty() || !pages.getFirst().htmlName().equals("index.html")) {
-            throw new IllegalStateException(source + " must contain README.md");
+            pages.add(new Page(f, html, h1.group(1).trim(), md));
         }
         return pages;
+    }
+
+    /** Every diagram path the manual references, e.g. diagram/konteks.svg. */
+    public static Set<String> referencedDiagrams(List<Page> pages) {
+        Set<String> out = new LinkedHashSet<>();
+        for (Page p : pages) {
+            String prose = p.markdown().replaceAll("(?s)```.*?```", "").replaceAll("`[^`\n]*`", "");
+            Matcher m = DIAGRAM.matcher(prose);
+            while (m.find()) {
+                out.add(m.group(1));
+            }
+        }
+        return out;
     }
 
     /**

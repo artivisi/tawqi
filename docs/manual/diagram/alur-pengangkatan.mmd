@@ -1,0 +1,17 @@
+sequenceDiagram
+  actor S as Staf SDM
+  participant H as Aplikasi SDM
+  participant T as Tawqi
+  actor K as Ketua
+  actor P as Pejabat baru
+  S->>H: Susun SK pengangkatan (nama, NIP, NIDN, email institusi, masa jabatan)
+  H->>T: POST /documents, jenis SK_PENGANGKATAN, penanda tangan: ketua
+  T-->>K: Email: SK menunggu tanda tangan
+  K->>T: Baca SK, kode authenticator, Tanda tangani
+  T-->>H: Webhook SIGNED
+  H->>T: Tetapkan pemegang jabatan kaprodi.si dari dokumen SK tersebut
+  T->>T: Periksa: SK sah, ditandatangani jabatan yang berwenang, email berdomain institusi
+  T-->>P: Email undangan aktivasi
+  P->>T: Login Google, periksa data sertifikat, daftarkan authenticator, setujui pernyataan
+  T->>T: Buat private key di OpenBao, terbitkan sertifikat sampai akhir masa jabatan
+  T-->>P: Email laporan aktivasi (tembusan IT dan SDM)

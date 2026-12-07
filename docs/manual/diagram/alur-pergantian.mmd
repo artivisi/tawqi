@@ -1,0 +1,11 @@
+sequenceDiagram
+  participant H as Aplikasi SDM
+  participant T as Tawqi
+  participant A as SPMB
+  Note over H,A: Surat penerimaan menunggu tanda tangan pemegang lama
+  H->>T: Akhiri pemegang jabatan kaprodi.si berdasarkan SK pemberhentian
+  T->>T: Cabut sertifikat pemegang lama, masukkan ke CRL
+  T-->>A: Webhook REJECTED, rejectionKind HOLDER_ENDED
+  A->>T: GET /positions/kaprodi.si (nama dan NIP pemegang baru)
+  A->>T: Kirim ulang dengan externalReference baru
+  Note over H,A: Surat penerimaan kini menunggu pemegang baru.<br/>Dokumen yang sudah ditandatangani pemegang lama tetap sah.

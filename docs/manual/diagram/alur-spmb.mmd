@@ -1,0 +1,19 @@
+sequenceDiagram
+  actor C as Pendaftar
+  participant S as SPMB
+  participant T as Tawqi
+  actor K as Ketua
+  S->>S: Hasil seleksi gelombang ditetapkan
+  S->>S: Buat satu PDF surat penerimaan per pendaftar, sekali saja
+  S->>T: POST /batches, jenis SURAT_PENERIMAAN, penanda tangan: ketua
+  T-->>K: Email: batch menunggu tanda tangan
+  K->>T: Periksa contoh surat dan daftar penerima, satu kode authenticator
+  loop setiap surat
+    T->>T: Tanda tangani PDF, tambahkan kode QR
+    T-->>S: Webhook SIGNED
+    S->>T: GET /documents/{id}/signed.pdf
+  end
+  C->>S: Unduh surat penerimaan (PDF bertanda tangan yang disimpan SPMB)
+  opt Penerimaan dibatalkan
+    S->>T: POST /documents/{id}/revoke, alasan
+  end

@@ -1,0 +1,26 @@
+flowchart LR
+  pejabat(["Pejabat<br/>Ketua, Wakil Ketua, Kepala Bagian"])
+  sdm(["Staf SDM"])
+  camaba(["Pendaftar"])
+  mhs(["Mahasiswa"])
+  penerima(["Penerima dokumen<br/>perusahaan, instansi, kampus lain"])
+  admin(["Admin Tawqi"])
+
+  hr["Aplikasi SDM<br/>SK pengangkatan dan pemberhentian"]
+  spmb["SPMB<br/>surat penerimaan"]
+  ajg["Anjungan cetak dokumen<br/>modul SILINCAH + unit anjungan"]
+  tawqi["Tawqi<br/>sign.stmik.tazkia.ac.id<br/>verify.stmik.tazkia.ac.id"]
+  google["Google Workspace<br/>akun institusi"]
+  smtp["Server email institusi"]
+
+  sdm -- "menyusun SK" --> hr
+  camaba -- "mengunduh<br/>surat penerimaan" --> spmb
+  mhs -- "mencetak surat" --> ajg
+  hr <-- "menandatangani SK,<br/>menetapkan dan mengakhiri pemegang jabatan" --> tawqi
+  spmb <-- "menandatangani<br/>surat penerimaan" --> tawqi
+  ajg -- "menandatangani dokumen<br/>layanan mandiri" --> tawqi
+  pejabat -- "menandatangani<br/>dan menolak dokumen" --> tawqi
+  admin -- "mengelola jabatan, aplikasi,<br/>dan pencabutan dokumen" --> tawqi
+  tawqi -- "memastikan identitas<br/>pejabat dan admin" --> google
+  tawqi -- "memberi tahu pejabat,<br/>IT, dan SDM" --> smtp
+  penerima -- "memverifikasi<br/>keaslian dokumen" --> tawqi

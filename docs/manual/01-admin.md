@@ -139,7 +139,7 @@ Buka tanda tangan otomatis, isi alasan, lalu Hentikan dan cabut sertifikat. Sert
 
 ## 3. Tanda tangan otomatis dan aplikasi
 
-Aplikasi seperti anjungan layanan mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut menggunakan tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
+Aplikasi seperti anjungan cetak dokumen menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut menggunakan tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
 
 ### 3.1 Membuat tanda tangan otomatis
 

@@ -1,34 +1,28 @@
-# Panduan Pengguna Tawqi (draf)
+# Panduan Pengguna Tawqi
 
-Draf panduan untuk institusi pengguna Tawqi. Halaman verifikasi publik, portal penanda tangan, dan halaman admin sudah tersedia, dan tangkapan layarnya diambil otomatis oleh _functional test_. Halaman admin belum memiliki antarmuka, sehingga panduan admin ditulis pada tingkat langkah kerja: apa yang dilakukan, oleh siapa, dan data apa yang dicatat.
+Tawqi adalah layanan tanda tangan elektronik yang dipasang di server institusi. Pejabat menandatangani dokumen PDF yang dikirim aplikasi kampus, aplikasi seperti anjungan cetak dokumen menandatangani otomatis atas nama unit, dan penerima dokumen memeriksa keasliannya lewat kode QR.
 
-Panduan ini sekaligus menjadi acuan antarmuka. Setiap langkah di sini harus dapat dijalankan di aplikasi, dan setiap catatan yang disebut harus tersimpan.
+| Bab | Isi | Pembaca |
+|---|---|---|
+| [Mengapa Tawqi](pengantar.md) | Masalah yang diselesaikan, perbandingan dengan PSrE, kedudukan hukum, dokumen yang cocok, peraturan institusi | Pimpinan, bagian hukum, semua pembaca |
+| [Konsep Dasar](konsep.md) | _Private key_ dan sertifikat, kode QR, jabatan dan pemegangnya, jenis penanda tangan, pengaman | Semua pembaca |
+| [Studi Kasus: STMIK Tazkia](studi-kasus.md) | Aplikasi SDM, SPMB, dan anjungan cetak dokumen terhubung ke Tawqi; keputusan arsitektur | Pimpinan, unit TI, pengembang aplikasi, mahasiswa |
+| [Panduan Admin](01-admin.md) | Jabatan dan pemegangnya, aplikasi, tanda tangan otomatis, pencabutan dokumen, _audit log_ | Admin Tawqi |
+| [Panduan Penanda Tangan](02-penanda-tangan.md) | Login, aktivasi, menandatangani dan menolak dokumen | Pejabat |
+| [Panduan Verifikasi](03-verifikasi.md) | Memeriksa keaslian dokumen kertas dan PDF | Penerima dokumen di luar institusi |
+| [Glosarium](glosarium.md) | Daftar istilah | Semua pembaca |
 
-| Bagian | Pembaca |
-|---|---|
-| [01-admin.md](01-admin.md) | Admin Tawqi institusi: pendaftaran dan pencabutan penanda tangan, _key_ institusi untuk aplikasi |
-| [02-penanda-tangan.md](02-penanda-tangan.md) | Pejabat penanda tangan: login dengan Google, aktivasi, menandatangani, menolak dokumen |
-| [03-verifikasi.md](03-verifikasi.md) | Penerima dokumen di luar institusi: memeriksa keaslian dokumen |
-
-## Jenis penanda tangan
-
-- *Penanda tangan perorangan*: pejabat dengan jabatan tertentu, menandatangani sendiri melalui portal.
-- *Penanda tangan institusi*: unit atau layanan, misalnya "Layanan Akademik Mandiri", dipakai aplikasi untuk menandatangani otomatis jenis dokumen yang ditetapkan SK.
-
-Perbandingan lengkap: `docs/signer-types.md`.
+Pengembang aplikasi yang menghubungkan aplikasinya ke Tawqi membaca `docs/developer-guide/README.md`. Pengelola server membaca `docs/deployment.md`.
 
 ## Alamat
 
-Setiap institusi memiliki dua alamat (lihat `docs/deployment.md`):
+Setiap institusi memiliki satu instalasi dengan dua alamat:
 
-| Alamat | Contoh | Dipakai untuk |
+| Alamat | Contoh | Digunakan untuk |
 |---|---|---|
-| `sign.<domain institusi>` | `sign.stmik.tazkia.ac.id` | Login, pendaftaran penanda tangan, penandatanganan, admin |
+| `sign.<domain institusi>` | `sign.stmik.tazkia.ac.id` | Login pejabat dan admin, penandatanganan, REST API untuk aplikasi |
 | `verify.<domain institusi>` | `verify.stmik.tazkia.ac.id` | Pemeriksaan keaslian dokumen oleh publik |
 
-## Konvensi draf
+## Tentang panduan ini
 
-- `> **[Tangkapan layar]** …` menandai tempat gambar yang dipasang setelah halamannya tersedia.
-- Gambar ditulis sebagai `![keterangan](screenshots/<bagian>/<nama>.png)`. File gambar dibuat oleh pemanggilan `manualScreenshot("<bagian>/<nama>")` di _functional test_. `UserManualCoverageTest` gagal jika gambar yang dirujuk tidak diambil oleh tes mana pun.
-- Situs panduan dibuat dengan `./mvnw exec:java -Dexec.mainClass=id.artivisi.tawqi.manual.UserManualGenerator -Dexec.classpathScope=test` setelah _functional test_ berjalan, dan diterbitkan ke GitHub Pages oleh _workflow_ `publish-manual.yml`.
-- `> **[Belum ada di aplikasi]** …` menandai langkah yang bergantung pada fitur yang belum dibuat. Daftar fitur: `PROGRESS.md`.
+Tangkapan layar diambil otomatis oleh _functional test_ dari aplikasi yang sedang diuji, dengan warna dan logo contoh. Tampilan di institusi mengikuti warna dan logo institusi tersebut. Situs panduan diterbitkan ulang setiap kali panduan atau tampilan aplikasi berubah.

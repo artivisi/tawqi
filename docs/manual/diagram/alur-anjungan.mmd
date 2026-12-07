@@ -1,0 +1,23 @@
+sequenceDiagram
+  actor M as Mahasiswa
+  participant U as Unit anjungan
+  participant S as SILINCAH, modul anjungan
+  participant T as Tawqi
+  participant P as Printer
+  M->>U: Pindai e-KTM dari ponsel
+  U->>S: Token e-KTM (mTLS, sertifikat unit)
+  S->>S: Periksa token, status mahasiswa
+  M->>U: Pilih surat keterangan aktif kuliah
+  S->>S: Periksa syarat dan kuota, buat PDF dengan Typst
+  S->>S: Periksa unit dan printer siap
+  S->>T: POST /documents/sign-now, institutionalKey stmik-layanan-akademik-mandiri
+  T->>T: Periksa jenis dokumen ada di daftar izin SK
+  T-->>S: 201, PDF bertanda tangan + kode QR
+  S->>U: Tugas cetak (agen cetak, long-poll keluar)
+  U->>P: IPP Print-Job
+  alt Cetak berhasil
+    P-->>U: Selesai
+  else Cetak gagal setelah ditandatangani
+    U-->>S: Gagal
+    S->>T: POST /documents/{id}/revoke, "gagal cetak"
+  end

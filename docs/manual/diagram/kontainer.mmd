@@ -1,0 +1,28 @@
+flowchart TB
+  subgraph inst["Server institusi"]
+    proxy["Reverse proxy, TLS<br/>sign.* dan verify.*"]
+    subgraph app["Tawqi, satu JAR Spring Boot"]
+      api["REST API<br/>/api/v1, API key"]
+      portal["Portal pejabat dan halaman admin<br/>Google login + TOTP"]
+      verify["Halaman verifikasi<br/>publik, tanpa login"]
+      jobs["<i>Background scheduled job</i><br/>menutup masa jabatan yang habis, setiap hari<br/>mengirim ulang email dan webhook yang gagal"]
+    end
+    db[("PostgreSQL<br/>dokumen, jabatan, audit log")]
+    files[("Penyimpanan file<br/>PDF asli, PDF bertanda tangan, SK")]
+    bao["OpenBao<br/>PKI: CA institusi, CRL<br/>Transit: private key"]
+  end
+  apps["Aplikasi SDM, SPMB,<br/>anjungan cetak dokumen"] --> proxy
+  users["Pejabat dan admin"] --> proxy
+  public["Penerima dokumen"] --> proxy
+  proxy -- "sign.*" --> api
+  proxy -- "sign.*" --> portal
+  proxy -- "verify.*" --> verify
+  api --> db
+  portal --> db
+  verify --> db
+  api --> files
+  verify --> files
+  api -- "hash dokumen" --> bao
+  portal -- "hash dokumen" --> bao
+  jobs --> db
+  api -. "webhook" .-> apps
