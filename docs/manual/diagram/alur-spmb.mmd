@@ -1,6 +1,6 @@
 sequenceDiagram
   actor C as Pendaftar
-  participant S as SPMB
+  participant S as PMB
   participant T as Tawqi
   actor K as Ketua
   S->>S: Hasil seleksi gelombang ditetapkan
@@ -13,7 +13,7 @@ sequenceDiagram
     T-->>S: Webhook SIGNED
     S->>T: GET /documents/{id}/signed.pdf
   end
-  C->>S: Unduh surat penerimaan (PDF bertanda tangan yang disimpan SPMB)
+  C->>S: Unduh surat penerimaan (PDF bertanda tangan yang disimpan PMB)
   opt Penerimaan dibatalkan
     S->>T: POST /documents/{id}/revoke, alasan
   end

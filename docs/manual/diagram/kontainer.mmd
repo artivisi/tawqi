@@ -11,7 +11,7 @@ flowchart TB
     files[("Penyimpanan file<br/>PDF asli, PDF bertanda tangan, SK")]
     bao["OpenBao<br/>PKI: CA institusi, CRL<br/>Transit: private key"]
   end
-  apps["Aplikasi SDM, SPMB,<br/>anjungan cetak dokumen"] --> proxy
+  apps["Aplikasi SDM, PMB, SIAKAD,<br/>Anjungan Cetak Mandiri"] --> proxy
   users["Pejabat dan admin"] --> proxy
   public["Penerima dokumen"] --> proxy
   proxy -- "sign.*" --> api

@@ -8,7 +8,7 @@ Tanda tangan elektronik dibuat dengan sepasang kunci. _Private key_ digunakan un
 
 _Public key_ saja belum menyebut pemiliknya. Sertifikat mengikat _public key_ dengan identitas: sertifikat menyatakan bahwa _public key_ ini milik pejabat bernama X, dengan jabatan Y, di institusi Z, dan berlaku sampai tanggal T. Pernyataan itu ditandatangani _certificate authority_ (CA), yaitu pihak yang dipercaya untuk menerbitkan sertifikat.
 
-Di Tawqi, _private key_ disimpan di OpenBao (mesin Transit) dan tidak pernah keluar dari sana. Saat pejabat menandatangani, Tawqi mengirim sidik (_hash_) dokumen ke OpenBao, lalu OpenBao mengembalikan tanda tangannya. Pengelola server dan admin Tawqi tidak dapat membaca _private key_ siapa pun.
+Tawqi tidak menyimpan _private key_ sendiri. _Private key_ disimpan di OpenBao, perangkat lunak _open source_ yang dirancang khusus untuk menyimpan kunci rahasia dan diinstal bersama Tawqi di server institusi. Di halaman admin, OpenBao disebut penyimpanan kunci tanda tangan. _Private key_ dibuat di dalam OpenBao (mesin Transit) dan tidak pernah keluar dari OpenBao. Saat pejabat menandatangani, Tawqi mengirim sidik (_hash_) dokumen ke OpenBao, lalu OpenBao mengembalikan tanda tangan. Pengelola server dan admin Tawqi tidak dapat membaca _private key_ siapa pun.
 
 ## Rantai sertifikat
 
@@ -61,15 +61,15 @@ Satu orang dapat memegang beberapa jabatan, misalnya Wakil Ketua I dan Ketua Pro
 | Jenis dokumen | Yang diizinkan peraturan untuk jabatan tersebut | Hanya yang tercantum di SK. Jenis lain ditolak. |
 | Tercantum di sertifikat | Nama dan jabatan pejabat | Nama layanan dan unit, tanpa nama orang |
 
-Aturannya tegas: aplikasi tidak pernah menandatangani dengan _private key_ pejabat, walaupun pejabat mengizinkan. Dokumen yang harus terbit tanpa pejabat menekan tombol memerlukan tanda tangan otomatis dan SK. Tanpa aturan ini, sertifikat menyatakan seorang pejabat menyetujui dokumen yang tidak pernah dilihatnya.
+Aplikasi tidak pernah menandatangani dengan _private key_ pejabat, walaupun pejabat mengizinkan. Bila sebuah jenis dokumen harus terbit langsung dari aplikasi tanpa dibaca pejabat satu per satu, pimpinan lebih dahulu menetapkan tanda tangan otomatis untuk jenis dokumen tersebut melalui SK. Aplikasi lalu menandatangani dokumen atas nama unit, bukan atas nama pejabat. Tanda tangan dengan _private key_ pejabat berarti pejabat menyetujui isi dokumen, sehingga dokumen yang tidak pernah dibaca pejabat tidak boleh ditandatangani dengan _private key_ pejabat.
 
 ## Dua pola penandatanganan
 
 | | Pola A: pejabat menandatangani | Pola B: tanda tangan otomatis |
 |---|---|---|
-| Alur | Aplikasi mengirim PDF. Pejabat menerima email, membaca, lalu menandatangani atau menolak. Tawqi memberi tahu aplikasi lewat _webhook_. | Aplikasi mengirim PDF dan langsung menerima PDF bertanda tangan dalam jawaban yang sama. |
+| Alur | Aplikasi mengirim PDF. Pejabat menerima email, membaca, lalu menandatangani atau menolak. Tawqi memberi tahu aplikasi lewat _webhook_. | Aplikasi mengirim _request_ berupa PDF yang ingin ditandatangani dan langsung menerima _response_ berupa PDF yang sudah ditandatangani. |
 | Waktu | Menit sampai hari, bergantung pejabat | Milidetik |
-| Contoh | Surat penerimaan, SK, surat pengantar | Surat aktif kuliah dari anjungan cetak dokumen |
+| Contoh | Surat penerimaan, SK, surat pengantar | Surat aktif kuliah dari Anjungan Cetak Mandiri |
 
 Pada pola A, dokumen dapat ditandatangani beberapa pejabat berurutan. Tawqi mengirim dokumen ke pejabat berikutnya setelah pejabat sebelumnya selesai.
 
@@ -77,34 +77,34 @@ Pada pola A, dokumen dapat ditandatangani beberapa pejabat berurutan. Tawqi meng
 
 | Peran | Masuk dengan | Pekerjaan |
 |---|---|---|
-| Pejabat | Akun Google institusi dan kode _authenticator_ | Aktivasi, menandatangani, menolak dokumen |
-| Admin Tawqi | Akun Google institusi | Jabatan, pemegang jabatan, aplikasi, jenis dokumen, pencabutan dokumen, _audit log_ |
-| Aplikasi kampus | _API key_ | Mengirim dokumen, menerima _webhook_, mengunduh PDF bertanda tangan |
-| Penerima dokumen | Tanpa akun | Memindai kode QR, mengunggah PDF |
-| Pengelola server | Akses server dan token OpenBao, di luar Tawqi | Pemasangan, membuka OpenBao setelah server dinyalakan ulang, cadangan data |
+| Pejabat | Akun Google institusi; kode _authenticator_ untuk setiap tanda tangan | Mengaktifkan tanda tangan untuk setiap jabatan yang dipegang, membaca dokumen, lalu menandatangani atau menolak dokumen |
+| Admin Tawqi | Akun Google institusi | Membuat jabatan, menetapkan dan mengakhiri pemegang jabatan berdasarkan SK, membuat tanda tangan otomatis, mendaftarkan aplikasi, mengelola jenis dokumen, mencabut dokumen, memeriksa _audit log_ |
+| Aplikasi kampus | _API key_ | Mengirim dokumen, menerima _webhook_, mengunduh PDF yang sudah ditandatangani |
+| Penerima dokumen | Tanpa akun | Memeriksa keaslian dokumen dengan memindai kode QR atau mengunggah PDF |
+| Pengelola server | Akses server dan token OpenBao, di luar Tawqi | Menginstal Tawqi, melakukan _unseal_ OpenBao setelah server di-_restart_, melakukan _backup_ data |
 
 Orang yang menjadi pejabat sekaligus admin bertindak dalam satu peran pada satu waktu dan berpindah peran secara eksplisit. Setiap perpindahan tercatat.
 
-## Pengaman dan alasannya
+## Risiko dan mitigasi
 
-| Pengaman | Risiko yang dicegah |
+| Risiko | Mitigasi |
 |---|---|
-| SK pengangkatan wajib mencantumkan email institusi pejabat, dan file SK disimpan | Orang lain diaktifkan sebagai pejabat. SK menjadi bukti bahwa pemilik akun Google adalah orang yang diangkat. |
-| Kode _authenticator_ untuk setiap tindakan tanda tangan, satu kode untuk satu tindakan, terkunci 15 menit setelah lima kode salah | Akun Google pejabat yang dibobol cukup untuk menandatangani. |
-| Email laporan setiap aktivasi ke pejabat, IT, dan SDM | Aktivasi oleh orang lain tidak diketahui. |
-| Email laporan setiap tanda tangan ke pejabat | Tanda tangan yang tidak dilakukan pejabat tidak diketahui. |
-| Konfirmasi bahwa dokumen sudah dibaca sebelum menandatangani | Pejabat menandatangani tanpa membaca isi. |
-| Jenis dokumen dibatasi per jabatan dan per aplikasi | Aplikasi atau pejabat menerbitkan dokumen di luar kewenangannya. |
-| _Private key_ tidak pernah keluar dari OpenBao | _Private key_ tersalin dari server dan digunakan di luar Tawqi. |
-| Alamat verifikasi di domain institusi | Situs palsu yang meniru halaman verifikasi. Penerima memeriksa domain alamatnya. |
-| _Audit log_ yang tidak dapat diubah | Tidak ada bukti siapa melakukan apa, kapan, dan dari alamat IP mana. |
+| Akun Google yang didaftarkan admin bukan milik orang yang diangkat | SK pengangkatan wajib mencantumkan email institusi pejabat, dan file SK disimpan. SK menjadi bukti bahwa pemilik akun Google adalah orang yang diangkat. |
+| Akun Google pejabat dibobol, lalu digunakan untuk menandatangani | Setiap tanda tangan memerlukan kode _authenticator_ dari ponsel pejabat. Satu kode hanya berlaku untuk satu tindakan, dan tanda tangan terkunci 15 menit setelah lima kode salah. |
+| Orang yang tidak berhak menggunakan akun Google pejabat untuk aktivasi atau untuk mendaftarkan _authenticator_ baru | Setiap aktivasi dan pendaftaran _authenticator_ dilaporkan lewat email ke pejabat, IT, dan SDM. |
+| Orang yang tidak berhak menandatangani atas nama pejabat tanpa sepengetahuan pejabat | Setiap tanda tangan dilaporkan lewat email ke pejabat. |
+| Pejabat menandatangani tanpa membaca isi dokumen | Tanda tangan ditolak bila pejabat tidak mencentang pernyataan bahwa dokumen sudah dibaca dan disetujui. Centang ini tidak membuktikan bahwa pejabat membaca dokumen, tetapi pejabat bertanggung jawab atas pernyataan yang dicentang. |
+| Aplikasi atau pejabat menerbitkan dokumen di luar kewenangan | Jenis dokumen dibatasi per jabatan dan per aplikasi. |
+| _Private key_ tersalin dari server dan digunakan di luar Tawqi | _Private key_ dibuat dan digunakan di dalam OpenBao, dan tidak pernah keluar dari OpenBao. |
+| Situs palsu meniru halaman verifikasi | Halaman verifikasi hanya berada di domain institusi, sehingga penerima dapat memeriksa domain alamat halaman. |
+| Saat terjadi sengketa atau audit, institusi tidak dapat menunjukkan siapa yang menandatangani, mengubah data, atau mencabut dokumen, dan kapan | _Audit log_ mencatat pelaku, waktu, dan alamat IP setiap tindakan, dan catatan tidak dapat diubah atau dihapus. |
 
-## Pencabutan
+## Pencabutan dokumen dan pencabutan sertifikat elektronik
 
-Ada dua pencabutan yang berbeda.
+Dokumen atau sertifikat elektronik yang dicabut tidak berlaku sejak tanggal pencabutan. Tanda tangan yang dibuat sebelum tanggal pencabutan tetap sah.
 
-| | Pencabutan dokumen | Pencabutan sertifikat |
+| | Pencabutan dokumen | Pencabutan sertifikat elektronik |
 |---|---|---|
 | Digunakan untuk | Satu dokumen salah terbit, dibatalkan, atau diganti | Pejabat berhenti sebelum masa jabatannya habis, nama berubah, atau _private key_ diduga disalahgunakan |
-| Akibat | Dokumen tersebut tampil "dicabut" di halaman verifikasi. Dokumen lain tidak terpengaruh. | Sertifikat masuk CRL. Pejabat tidak dapat lagi menandatangani dengan sertifikat tersebut. Dokumen yang ditandatangani sebelum pencabutan tetap sah. |
+| Akibat | Dokumen tersebut tampil "dicabut" di halaman verifikasi. Dokumen lain tidak terpengaruh. | Sertifikat masuk CRL. Pejabat tidak dapat lagi menandatangani dengan sertifikat tersebut. Dokumen yang ditandatangani sebelum pencabutan sertifikat tetap sah. |
 | Oleh | Admin, atau aplikasi pengirim lewat API | Admin, saat mengakhiri pemegang jabatan |

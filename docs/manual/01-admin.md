@@ -31,6 +31,10 @@ Dasarnya SK pengangkatan pejabat dan peraturan institusi tentang tanda tangan el
 
 Jabatan dan pemegangnya dicatat terpisah. Aplikasi mengirim dokumen ke kode jabatan, misalnya `kaprodi.si`. Saat pejabat berganti, admin menetapkan pemegang baru pada jabatan yang sama; aplikasi tidak perlu diubah.
 
+Halaman Jabatan menampilkan setiap jabatan dengan kodenya, pemegang saat ini, dan masa jabatannya.
+
+![Daftar jabatan](screenshots/admin/jabatan.png)
+
 ### 1.1 Membuat jabatan
 
 Buka Jabatan, lalu Buat jabatan. Jabatan dibuat sekali.
@@ -72,17 +76,33 @@ Nama, NIP, dan NIDN diberikan kepada aplikasi yang diberi akses ke jabatan, agar
 
 Satu orang dapat memegang beberapa jabatan; semuanya masuk ke satu akun. Masa jabatan dua pemegang dari jabatan yang sama tidak boleh tumpang tindih.
 
-Tawqi mengirim email undangan aktivasi ke pejabat. Pemegang berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu kunci tanda tangan pejabat dibuat dan sertifikat atas nama pejabat, jabatan, dan institusi terbit, berlaku sampai akhir masa jabatan. Setiap aktivasi dilaporkan lewat email ke pejabat dan ke alamat IT dan SDM yang ditetapkan instalasi (`tawqi.mail.security-notice-recipients`).
+Daftar pemegang di halaman jabatan memuat pemegang saat ini dan pemegang sebelumnya beserta SK, masa jabatan, dan statusnya. Pada contoh berikut, Ketua Program Studi Sistem Informasi berganti karena pemegang lama diangkat ke jabatan lain sebelum masa jabatannya selesai.
+
+![Pemegang jabatan saat ini dan sebelumnya](screenshots/admin/jabatan-detail.png)
+
+Tawqi mengirim email undangan aktivasi ke pejabat. Pemegang berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu _private key_ pejabat dibuat dan sertifikat atas nama pejabat, jabatan, dan institusi terbit, berlaku sampai akhir masa jabatan. Setiap aktivasi dilaporkan lewat email ke pejabat dan ke alamat IT dan SDM yang ditetapkan instalasi (`tawqi.mail.security-notice-recipients`).
 
 Admin dapat menetapkan dirinya sendiri, tetapi _audit log_ menandainya sebagai `SELF_ACTION`. Penetapan admin yang juga pejabat sebaiknya dilakukan admin lain.
 
 ### 1.3 Ponsel pejabat hilang atau diganti
 
+Halaman Pejabat menampilkan semua akun pejabat dan admin beserta jabatannya, status _authenticator_, dan waktu masuk terakhir.
+
+![Daftar pejabat](screenshots/admin/pejabat.png)
+
+Halaman akun menampilkan jabatan yang pernah dan sedang dipegang beserta SK dan masa jabatannya, peran admin, dan _audit log_ akun tersebut.
+
+![Akun pejabat](screenshots/admin/pejabat-detail.png)
+
 Atas permintaan pejabat, buka akun pejabat, lalu Hapus authenticator. Pejabat mendaftarkan ponsel baru di halaman aktivasi; pendaftaran itu dilaporkan lewat email ke pejabat, IT, dan SDM. Sertifikat jabatan tidak berubah.
+
+![Menghapus authenticator](screenshots/admin/hapus-authenticator.png)
 
 ### 1.4 Mengubah jenis dokumen sebuah jabatan
 
 Buka jabatan, ubah pilihan jenis dokumen, lalu Simpan jenis dokumen. Dokumen yang sudah dikirim tidak terpengaruh.
+
+![Jenis dokumen sebuah jabatan](screenshots/admin/jenis-dokumen-jabatan.png)
 
 ### 1.5 Mengubah nama, NIP, atau NIDN pemegang jabatan
 
@@ -90,9 +110,13 @@ Untuk pejabat yang memperoleh gelar baru, atau data yang salah ketik saat peneta
 
 NIP atau NIDN: buka jabatan, lalu di daftar pemegang pilih Koreksi NIP atau NIDN. NIP dan NIDN tidak tercantum di sertifikat dan di PDF yang ditandatangani, sehingga sertifikat tidak berubah (`IDENTIFIERS_CORRECTED`).
 
-Nama dan gelar: pilih Ubah nama dan gelar. Nama tercantum di sertifikat, sehingga:
+Nama dan gelar: pilih Ubah nama dan gelar, isi nama baru dan alasannya.
 
-1. Sertifikat lama dicabut dengan alasan "Nama diubah" (`RENAMED`). Pencabutan ini bukan pemberhentian: pemegang tetap menjabat.
+![Mengubah nama dan gelar pemegang jabatan](screenshots/admin/ubah-nama-pemegang.png)
+
+Nama tercantum di sertifikat, sehingga:
+
+1. Sertifikat lama dicabut dengan alasan "Nama diubah" (`RENAMED`). Pencabutan sertifikat ini bukan pemberhentian: pemegang tetap menjabat.
 2. Tawqi mengirim email aktivasi ulang ke pejabat. Pejabat masuk ke halaman aktivasi dan memasukkan kode authenticator yang sudah terdaftar. Kunci dan sertifikat baru atas nama baru terbit.
 3. Sebelum aktivasi ulang, dokumen yang menunggu tetap menunggu dan dokumen baru ditolak dengan alasan pejabat belum aktivasi. Setelah aktivasi ulang, pejabat menandatangani dokumen yang menunggu dengan nama baru.
 
@@ -101,6 +125,8 @@ Dokumen yang ditandatangani sebelum perubahan tetap sah dan tetap mencantumkan n
 ### 1.6 Mengubah nama jabatan
 
 Untuk jabatan yang berganti nama dengan tugas yang sama, misalnya Wakil Ketua I menjadi Wakil Ketua Bidang Akademik karena perubahan statuta. Buka jabatan, isi Ubah nama jabatan beserta alasannya, misalnya nomor statuta.
+
+![Mengubah nama jabatan](screenshots/admin/ubah-nama-jabatan.png)
 
 Kode jabatan, aplikasi yang diberi akses, pemegang, dan dokumen yang menunggu tidak berubah, sehingga aplikasi tidak perlu diubah. Nama jabatan tercantum di sertifikat, sehingga sertifikat pemegangnya dicabut dengan alasan "Nama jabatan diubah" dan pemegang mengaktifkan ulang tanda tangannya seperti pada bagian 1.5 (`POSITION_RENAMED`). Dokumen yang ditandatangani sebelumnya tetap mencantumkan nama jabatan lama.
 
@@ -123,7 +149,7 @@ Untuk pejabat yang diganti sebelum masa jabatannya selesai, pindah jabatan, atau
 
 ![Mengakhiri pemegang jabatan](screenshots/admin/akhiri-pemegang.png)
 
-Dokumen yang ditandatangani sebelum pencabutan tetap sah. Akun pejabat tidak ikut dihapus.
+Dokumen yang ditandatangani sebelum pencabutan sertifikat tetap sah. Akun pejabat tidak ikut dihapus.
 
 Pejabat yang diangkat lagi, ke jabatan yang sama atau jabatan lain, ditetapkan dari SK barunya (bagian 1.2) dan melakukan aktivasi lagi. Akun Google dan authenticator yang sudah terdaftar tetap digunakan.
 
@@ -139,7 +165,11 @@ Buka tanda tangan otomatis, isi alasan, lalu Hentikan dan cabut sertifikat. Sert
 
 ## 3. Tanda tangan otomatis dan aplikasi
 
-Aplikasi seperti anjungan cetak dokumen menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut menggunakan tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
+Aplikasi seperti Anjungan Cetak Mandiri menandatangani dokumen tanpa pejabat yang menekan tombol tanda tangan. Aplikasi tersebut menggunakan tanda tangan otomatis atas nama unit kerja, misalnya "Layanan Akademik Mandiri", bukan tanda tangan pejabat.
+
+Halaman Tanda tangan otomatis menampilkan setiap layanan beserta kode, SK dasar, dan jenis dokumennya.
+
+![Daftar tanda tangan otomatis](screenshots/admin/tanda-tangan-otomatis.png)
 
 ### 3.1 Membuat tanda tangan otomatis
 
@@ -150,7 +180,13 @@ Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis,
 3. Pilih jenis dokumen sesuai SK dan aplikasi yang boleh memakainya. Permintaan dengan jenis dokumen lain ditolak.
 4. Sertifikat atas nama unit dan institusi langsung terbit.
 
+![Formulir tanda tangan otomatis](screenshots/admin/tanda-tangan-otomatis-baru.png)
+
 ### 3.2 Mendaftarkan aplikasi
+
+Halaman Aplikasi menampilkan aplikasi yang terdaftar beserta awalan _API key_, jenis dokumen yang boleh dikirim, dan penanda tangan yang boleh dituju.
+
+![Daftar aplikasi](screenshots/admin/aplikasi.png)
 
 1. Buka Aplikasi, lalu Daftarkan aplikasi.
 2. Isi nama aplikasi, jenis dokumen yang boleh dikirim, dan tautan kembali ke aplikasi bila aplikasi memiliki tombol "Setup tanda tangan Tawqi" (`/aktivasi?client=<nama>`).
@@ -161,27 +197,38 @@ Dasarnya SK pimpinan yang menetapkan jenis dokumen yang ditandatangani otomatis,
 
 Tawqi hanya menyimpan _hash_ _API key_, sehingga _API key_ yang hilang tidak dapat ditampilkan lagi. Terbitkan API key baru di halaman aplikasi bila _API key_ hilang atau diduga bocor. _API key_ lama langsung tidak berlaku, dan aplikasi gagal memanggil Tawqi sampai kredensial baru dipasang.
 
+Halaman aplikasi memuat pengaturan akses (jenis dokumen dan penanda tangan), Terbitkan API key baru, Cabut API key, dan _audit log_ aplikasi tersebut.
+
+![Halaman aplikasi](screenshots/admin/aplikasi-detail.png)
+
 Cabut API key bila aplikasi dihentikan. Nama aplikasi yang dicabut tidak dapat digunakan lagi.
 
 ### 3.3 Jenis dokumen
 
 Buka Jenis dokumen untuk menambah jenis dokumen atau mengubah namanya. Kode jenis dokumen digunakan aplikasi dan tidak dapat diubah. Nama tampil di halaman verifikasi.
 
+![Jenis dokumen](screenshots/admin/jenis-dokumen.png)
+
 ## 4. Mencabut dokumen
 
 Dokumen yang diterbitkan ulang atau dibatalkan dicabut satu per satu tanpa mencabut sertifikat penanda tangan.
 
 1. Buka Dokumen dan cari dengan kode dokumen yang tercetak, misalnya `STMIK-2026-00123`.
-2. Buka dokumen, isi alasan pencabutan, lalu Cabut dokumen.
+
+   ![Daftar dokumen](screenshots/admin/dokumen.png)
+
+2. Buka dokumen, isi alasan pencabutan dokumen, lalu Cabut dokumen.
 3. Halaman verifikasi menampilkan dokumen tersebut berstatus "dicabut" beserta tanggal dan alasannya. Aplikasi pengirim menerima _webhook_ `REVOKED`.
 
 ![Mencabut dokumen](screenshots/admin/cabut-dokumen.png)
 
 Halaman dokumen juga menampilkan PDF yang dikirim atau yang sudah ditandatangani, urutan penanda tangan, _webhook_, email, dan _audit log_ dokumen tersebut.
 
+![Halaman dokumen](screenshots/admin/dokumen-detail.png)
+
 ## 5. Memeriksa _audit log_
 
-_Audit log_ mencatat setiap pendaftaran, aktivasi, tanda tangan, penolakan, pencabutan, dan perubahan oleh admin: siapa, kapan, dari alamat IP mana, dan rinciannya. Catatan tidak dapat diubah atau dihapus.
+_Audit log_ mencatat setiap pendaftaran, aktivasi, tanda tangan, penolakan, pencabutan dokumen, pencabutan sertifikat elektronik, dan perubahan oleh admin: siapa, kapan, dari alamat IP mana, dan rinciannya. Catatan tidak dapat diubah atau dihapus.
 
 Saring dengan rentang tanggal, pelaku, atau kode aksi, lalu Ekspor CSV untuk keperluan audit internal atau akreditasi.
 
@@ -193,7 +240,7 @@ Buka Sistem & integrasi, lalu Admin. Isi email di Tambah admin, lalu Jadikan adm
 
 ![Halaman admin](screenshots/admin/admin.png)
 
-Cabut peran admin dari halaman Admin atau dari halaman akun. Admin terakhir tidak dapat dicabut. Peran admin diperiksa pada setiap permintaan, sehingga pencabutan langsung berlaku walaupun admin tersebut sedang masuk.
+Cabut peran admin dari halaman Admin atau dari halaman akun. Admin terakhir tidak dapat dicabut. Peran admin diperiksa pada setiap permintaan, sehingga pencabutan peran admin langsung berlaku walaupun admin tersebut sedang masuk.
 
 ## 7. Email dan _webhook_ yang gagal
 
@@ -206,4 +253,6 @@ Tawqi mencoba ulang pengiriman email dan _webhook_ secara otomatis. Yang sudah h
 
 ## 8. Status sistem
 
-Halaman Status sistem menampilkan status penyimpanan kunci tanda tangan, kesehatan aplikasi terhubung (dokumen terakhir diterima, pemberitahuan terakhir berhasil, jumlah yang gagal), masa berlaku sertifikat penerbit, waktu pembaruan daftar sertifikat yang dicabut (CRL), dan daftar semua sertifikat penanda tangan. Penyimpanan kunci terkunci setiap kali server dinyalakan ulang; selama terkunci, aktivasi dan penandatanganan gagal. Pengelola server membukanya menurut `docs/deployment.md` (OpenBao _unseal_).
+Halaman Status sistem menampilkan status penyimpanan kunci tanda tangan, kesehatan aplikasi terhubung (dokumen terakhir diterima, pemberitahuan terakhir berhasil, jumlah yang gagal), masa berlaku sertifikat penerbit, waktu pembaruan daftar sertifikat yang dicabut (CRL), dan daftar semua sertifikat penanda tangan. Penyimpanan kunci terkunci (_sealed_) setiap kali server di-_restart_; selama terkunci, aktivasi dan penandatanganan gagal. Pengelola server melakukan _unseal_ OpenBao menurut `docs/deployment.md`.
+
+![Status sistem](screenshots/admin/status-sistem.png)

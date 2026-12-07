@@ -2,12 +2,16 @@
 
 Untuk penerima dokumen, misalnya perusahaan tempat magang atau instansi lain, yang ingin memastikan dokumen benar diterbitkan institusi dan isinya tidak diubah. Tidak perlu akun.
 
-## 1. Dokumen kertas
+## 1. Dokumen tercetak
+
+Kode QR verifikasi berada di kotak tanda tangan, bersama nama dan jabatan penanda tangan, nama institusi, dan kode dokumen. Kotak ini biasanya ada di bagian bawah halaman terakhir.
+
+![Dokumen bertanda tangan dengan kode QR verifikasi](screenshots/verifikasi/dokumen-bertanda-tangan.png)
 
 1. Pindai kode QR pada dokumen dengan kamera ponsel.
 2. Pastikan alamat yang terbuka berada di domain institusi, misalnya `verify.stmik.tazkia.ac.id`. Alamat di domain lain bukan halaman verifikasi resmi. Bagian bawah halaman juga mencantumkan alamat resmi tersebut.
-3. Cocokkan data di halaman dengan dokumen kertas: jenis dokumen, kode dokumen, nama dan nomor identitas pemilik dokumen, tanggal terbit, nama dan jabatan penanda tangan.
-4. Untuk pemeriksaan lebih teliti, pilih **Buka PDF asli** dan bandingkan isinya dengan dokumen kertas.
+3. Cocokkan data di halaman dengan dokumen tercetak: jenis dokumen, kode dokumen, nama dan nomor identitas pemilik dokumen, tanggal terbit, nama dan jabatan penanda tangan.
+4. Untuk pemeriksaan lebih teliti, pilih **Buka PDF asli** dan bandingkan isinya dengan dokumen tercetak.
 
 ![Halaman verifikasi dokumen yang sah](screenshots/verifikasi/dokumen-sah.png)
 
@@ -43,8 +47,8 @@ Buka PDF dengan Adobe Acrobat Reader. Panel tanda tangan menampilkan penanda tan
 
 | Status | Arti |
 |---|---|
-| Sah | Dokumen diterbitkan institusi dan belum dicabut |
-| Dicabut | Dokumen dibatalkan atau diganti. Halaman menampilkan tanggal dan alasan pencabutan |
+| Sah | Dokumen diterbitkan institusi dan masih berlaku, karena tidak dicabut |
+| Dicabut | Dokumen dibatalkan atau diganti. Halaman menampilkan tanggal dan alasan pencabutan dokumen |
 | Tidak ditemukan | Kode QR tidak dikenal. Dokumen tidak diterbitkan melalui layanan tanda tangan elektronik institusi ini |
 | Tanda tangan tidak valid | Tanda tangan elektronik pada dokumen gagal diperiksa. Jangan gunakan dokumen sebelum mendapat konfirmasi dari institusi |
 
@@ -52,4 +56,4 @@ Buka PDF dengan Adobe Acrobat Reader. Panel tanda tangan menampilkan penanda tan
 
 ![Kode QR yang tidak dikenal](screenshots/verifikasi/tidak-ditemukan.png)
 
-Hubungi institusi penerbit jika status tidak sesuai atau data tidak cocok dengan dokumen kertas.
+Hubungi institusi penerbit jika status tidak sesuai atau data tidak cocok dengan dokumen tercetak.

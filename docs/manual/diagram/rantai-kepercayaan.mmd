@@ -1,0 +1,21 @@
+flowchart TB
+  subgraph tawqi["Tawqi"]
+    direction TB
+    rootin["Root CA institusi<br/>dibuat sendiri oleh institusi<br/><i>tidak diakui kementerian</i>"]
+    cain["CA institusi<br/>misalnya CA STMIK Tazkia"]
+    certin["Sertifikat pejabat"]
+    hasilin(["Tanda tangan elektronik<br/>tidak tersertifikasi"])
+    rootin -->|menerbitkan,<br/>tanpa pemeriksaan pihak luar| cain
+    cain -->|memeriksa SK pengangkatan,<br/>lalu menerbitkan| certin
+    certin -->|setiap tanda tangan: login Google<br/>dan kode authenticator| hasilin
+  end
+  subgraph psre["Layanan PSrE"]
+    direction TB
+    rootid["PSrE Induk (Root CA Indonesia)<br/>dikelola Kementerian Komunikasi dan Digital"]
+    caps["CA PSrE<br/>misalnya BSrE, Peruri, Privy, VIDA"]
+    certps["Sertifikat penanda tangan"]
+    hasilps(["Tanda tangan elektronik<br/>tersertifikasi"])
+    rootid -->|memeriksa badan hukum PSrE,<br/>lalu menerbitkan| caps
+    caps -->|memeriksa e-KTP dan foto wajah,<br/>lalu menerbitkan| certps
+    certps -->|setiap tanda tangan:<br/>kode OTP atau foto wajah| hasilps
+  end

@@ -1,0 +1,17 @@
+flowchart LR
+  subgraph tandatangan["Penanda tangan"]
+    doc["Dokumen PDF"]
+    key[("Kunci rahasia<br/>hanya dikuasai penanda tangan")]
+    signed["PDF bertanda tangan<br/>beserta sertifikat penanda tangan"]
+    doc --> sign(["Menandatangani"])
+    key --> sign
+    sign --> signed
+  end
+  subgraph periksa["Penerima dokumen"]
+    check(["Memeriksa keaslian<br/>dengan perangkat lunak"])
+    ok["Sah<br/>penanda tangan dan isi terbukti"]
+    bad["Tidak sah<br/>isi diubah atau bukan penanda tangan tersebut"]
+    check -->|cocok| ok
+    check -->|tidak cocok| bad
+  end
+  signed -->|dikirim ke penerima| check

@@ -9,7 +9,7 @@ Yang perlu disiapkan:
 
 ## 1. Login
 
-Buka `sign.<domain institusi>`, tautan di email dari Tawqi, atau tombol "Setup tanda tangan Tawqi" di aplikasi kampus seperti SILINCAH. Pilih **Masuk dengan Google**, lalu pilih akun Google institusi.
+Buka `sign.<domain institusi>`, tautan di email dari Tawqi, atau tombol "Setup tanda tangan Tawqi" di aplikasi kampus, misalnya Sistem Informasi Administrasi Akademik (SIAKAD). Pilih **Masuk dengan Google**, lalu pilih akun Google institusi.
 
 ![Halaman masuk](screenshots/penanda-tangan/masuk.png)
 
@@ -28,9 +28,11 @@ Dijalankan satu kali untuk setiap pengangkatan. Email undangan aktivasi dikirim 
 
    > Saya menyatakan bahwa setiap dokumen yang saya tandatangani melalui layanan ini saya setujui isinya, dan tanda tangan elektronik tersebut memiliki maksud yang sama dengan tanda tangan basah saya.
 
-5. Pilih **Aktifkan**. Tawqi membuat _key_ penandatanganan di OpenBao dan menerbitkan sertifikat untuk jabatan tersebut.
+5. Pilih **Aktifkan**. Tawqi membuat _private key_ dan menerbitkan sertifikat untuk jabatan tersebut.
 
 ![Halaman aktivasi](screenshots/penanda-tangan/aktivasi.png)
+
+![Aktivasi selesai](screenshots/penanda-tangan/aktivasi-selesai.png)
 
 Persetujuan dicatat beserta waktunya dan menjadi bukti persetujuan penanda tangan (UU ITE Pasal 11 huruf f). Jika aktivasi dibuka dari aplikasi kampus, halaman selesai aktivasi menampilkan tombol untuk kembali ke aplikasi tersebut.
 
@@ -46,14 +48,27 @@ Saat sebuah dokumen menunggu tanda tangan, Tawqi mengirim email berisi jenis dok
 
    ![Daftar dokumen](screenshots/penanda-tangan/daftar-dokumen.png)
 
-2. Baca seluruh halaman dokumen. **Buka PDF** menampilkan PDF utuh.
+2. Periksa data dokumen di bagian atas halaman: jenis dan kode dokumen, nama pemilik dokumen, aplikasi pengirim, dan jabatan yang menandatangani.
+
+   ![Data dokumen](screenshots/penanda-tangan/dokumen.png)
+
+   Gulir ke bawah, lalu baca seluruh halaman dokumen di bagian **Isi dokumen**. **Buka PDF** menampilkan PDF utuh.
+
+   ![Isi dokumen](screenshots/penanda-tangan/isi-dokumen.png)
+
 3. Centang konfirmasi bahwa dokumen sudah dibaca, masukkan kode enam digit dari aplikasi _authenticator_, lalu pilih **Tanda tangani**.
 
-   ![Halaman dokumen](screenshots/penanda-tangan/dokumen.png)
+   ![Konfirmasi dan kode authenticator](screenshots/penanda-tangan/tanda-tangani.png)
 
 4. Tawqi menandatangani PDF, menambahkan kode QR verifikasi, lalu meneruskan dokumen ke penanda tangan berikutnya atau ke aplikasi pengirim.
 
    ![Dokumen sudah ditandatangani](screenshots/penanda-tangan/ditandatangani.png)
+
+PDF sebelum ditandatangani (kiri) dan sesudah ditandatangani (kanan):
+
+![PDF sebelum ditandatangani](screenshots/penanda-tangan/pdf-sebelum.png) ![PDF sesudah ditandatangani](screenshots/penanda-tangan/pdf-sesudah.png)
+
+Isi dokumen tidak berubah. Tawqi menambahkan kotak tanda tangan berisi kode QR verifikasi, nama dan jabatan penanda tangan, nama institusi, dan kode dokumen. Letak kotak ditentukan aplikasi pengirim, biasanya di bawah tanggal pada halaman terakhir. Pada dokumen dengan beberapa penanda tangan, kode QR hanya ada di kotak penanda tangan pertama.
 
 Setiap tanda tangan dilaporkan lewat email ke pemilik akun, berisi judul dan kode dokumen, waktu, dan alamat IP. Jika ada email tanda tangan untuk dokumen yang tidak ditandatangani sendiri, segera hubungi admin untuk mencabut sertifikat.
 
@@ -62,6 +77,8 @@ Satu kode hanya berlaku untuk satu tindakan. Untuk tanda tangan berikutnya, tung
 ## 4. Menolak dokumen
 
 Tolak dokumen yang isinya salah atau di luar kewenangan jabatan. Isi alasan penolakan di halaman dokumen, lalu pilih **Tolak dokumen**. Aplikasi pengirim menerima alasan tersebut dan dapat mengirim dokumen yang sudah diperbaiki.
+
+![Menolak dokumen](screenshots/penanda-tangan/tolak.png)
 
 ## 5. Ponsel hilang atau ganti ponsel
 
