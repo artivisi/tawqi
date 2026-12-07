@@ -8,7 +8,7 @@
 <div layout:fragment="content">
     <h1>Audit log</h1>
     <p class="lead">Catatan setiap kejadian di layanan tanda tangan elektronik.</p>
-    <div class="with-guide">
+    <div class="with-guide guide-after">
     <div>
     <form class="card filter-row" method="get" th:action="@{/admin/audit}">
         <div><label for="dari">Dari tanggal</label>
@@ -29,16 +29,19 @@
         <div class="table-scroll">
             <p class="muted" th:if="${result.rows().isEmpty()}">Tidak ada catatan.</p>
             <table class="table" th:unless="${result.rows().isEmpty()}">
-                <thead><tr><th>Waktu</th><th>Objek</th><th>Aksi</th><th>Oleh</th><th>Rincian</th><th>IP</th></tr></thead>
+                <thead><tr><th>Waktu</th><th>Objek</th><th>Aksi</th><th>Oleh</th><th>Rincian</th></tr></thead>
                 <tbody>
                 <tr th:each="a : ${result.rows()}" th:attr="data-action=${a.action()}">
-                    <td class="nowrap" th:text="${@fmt.dateTime(a.createdAt())}">waktu</td>
+                    <td class="when" th:text="${@fmt.dateTime(a.createdAt())}">waktu</td>
                     <td class="small"><span th:text="${a.entityType()}">Jenis</span>
                         <span class="code muted" th:text="${#strings.substring(a.entityId().toString(), 0, 8)}">id</span></td>
                     <td class="code nowrap" th:text="${a.action()}">AKSI</td>
-                    <td th:text="${a.actor()}">aktor</td>
-                    <td class="code small" th:text="${a.details()}">{}</td>
-                    <td class="code small nowrap" th:text="${a.ipAddress()}">ip</td>
+                    <td class="audit-actor"><span th:text="${a.actor()}">aktor</span>
+                        <div class="muted small code" th:if="${a.ipAddress() != null}" th:text="${a.ipAddress()}">ip</div></td>
+                    <td class="small audit-details">
+                        <div th:each="f : ${a.fields()}"><span class="muted" th:text="${f.name()}">nama</span>
+                            <span th:text="${f.value()}">nilai</span></div>
+                    </td>
                 </tr>
                 </tbody>
             </table>

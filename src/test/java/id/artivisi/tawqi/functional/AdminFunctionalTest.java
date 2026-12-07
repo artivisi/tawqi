@@ -108,13 +108,11 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         String code = "kaak-" + id;
         loginAsAdmin();
         assertThat(page.locator("[data-tile=without-holder]")).isVisible();
-        manualScreenshot("admin/ringkasan");
 
         page.navigate(signUrl("/admin/jabatan/baru"));
         page.fill("#title", "Kepala Bagian Administrasi Akademik dan Kemahasiswaan");
         page.fill("#code", code);
         page.check("input[name=documentTypes][value=" + letterType + "]");
-        manualScreenshot("admin/jabatan-baru");
         page.click("form[action$='/admin/jabatan'] button[type=submit]");
 
         assertThat(page.locator("[data-flash=done]")).containsText("Tetapkan pemegangnya");
@@ -131,7 +129,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         page.fill("#termStart", "2024-02-19");
         page.fill("#termEnd", LocalDate.now().plusYears(1).toString());
         page.check("input[name=emailNamedInSk]");
-        manualScreenshot("admin/tetapkan-pemegang");
         page.click("[data-section=appoint] button[type=submit]");
 
         assertThat(page.locator("[data-flash=done]")).containsText("Undangan aktivasi dikirim ke " + email);
@@ -205,7 +202,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         Signer position = fixtures.activePersonalSigner("Dr. Lama, M.T.", "Ketua Program Studi", Set.of(letterType));
         String serial = certificateRepository.findBySignerOrderByIssuedAtDesc(position).getFirst()
                 .getCertificateSerial();
-        Document waiting = signingService.submit(submit(position, "Menunggu " + id), null, "silincah", "10.0.0.1")
+        Document waiting = signingService.submit(submit(position, "Menunggu " + id), null, "siakad", "10.0.0.1")
                 .document();
         loginAsAdmin();
 
@@ -213,7 +210,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("h1 [data-state]")).hasAttribute("data-state", "ACTIVE");
         page.click("[data-section=holders] details:has(form[action$=akhiri]) summary");
         page.fill("[data-section=holders] form[action$=akhiri] textarea[name=reason]", "Diganti, SK 021/SK/2026");
-        manualScreenshot("admin/akhiri-pemegang");
         page.click("[data-section=holders] form[action$=akhiri] button[type=submit]");
 
         assertThat(page.locator("[data-flash=done]")).isVisible();
@@ -230,7 +226,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         var next = fixtures.appoint(position, "baru." + id + "@test.local", "Dr. Baru, M.T.", LocalDate.now(),
                 LocalDate.now().plusYears(4));
         signerService.issueHolderCertificate(next, "test");
-        Document resubmitted = signingService.submit(submit(position, "Kirim ulang " + id), null, "silincah",
+        Document resubmitted = signingService.submit(submit(position, "Kirim ulang " + id), null, "siakad",
                 "10.0.0.1").document();
         signingService.sign(resubmitted.getId(), position.getUsername(), "10.0.0.2");
         assertThat(signingService.document(resubmitted.getId()).getStatus()).isEqualTo(DocumentStatus.SIGNED);
@@ -244,7 +240,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     @Test
     void correctAndRenameKeepTheHolding() {
         Signer position = fixtures.activePersonalSigner("Lama, M.T.", "Wakil Ketua I", Set.of(letterType));
-        Document waiting = signingService.submit(submit(position, "Menunggu " + id), null, "silincah", "10.0.0.1")
+        Document waiting = signingService.submit(submit(position, "Menunggu " + id), null, "siakad", "10.0.0.1")
                 .document();
         loginAsAdmin();
         page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
@@ -277,7 +273,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     }
 
     private Commands.Submit submit(Signer position, String title) {
-        return new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, title,
+        return new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, title,
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
                 List.of(new Commands.SignerAssignment(position.getUsername(), BOX_RIGHT)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
@@ -290,7 +286,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         loginAsAdmin();
         page.navigate(signUrl("/admin/key-institusi/baru"));
         assertThat(page.locator("aside.guide")).containsText("Apa itu tanda tangan otomatis?");
-        manualScreenshot("admin/tanda-tangan-otomatis-baru");
         page.navigate(signUrl("/admin/jenis-dokumen"));
         page.fill("#code", code);
         page.fill("#name", "Surat Uji " + id);
@@ -304,7 +299,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         page.click("form[action$='/admin/aplikasi'] button[type=submit]");
         String firstKey = page.locator("[data-secret=api-key]").textContent().trim();
         assertThat(page.locator("[data-secret=webhook-secret]")).not().isEmpty();
-        manualScreenshot("admin/aplikasi-kredensial");
         assertThat(apiStatus(firstKey)).isEqualTo(404);
 
         page.click("text=Selesai, buka halaman aplikasi");
@@ -319,18 +313,17 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     @Test
     void revokeDocumentAndExportAuditLog() {
         Signer signer = fixtures.activePersonalSigner("Dr. Penanda, M.T.", "Ketua Program Studi", Set.of(letterType));
-        var cmd = new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, "Surat Pengantar " + id,
+        var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Surat Pengantar " + id,
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
                 List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
-        Document doc = signingService.submit(cmd, null, "silincah", "10.0.0.1").document();
+        Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
         signingService.sign(doc.getId(), signer.getUsername(), "10.0.0.2");
         loginAsAdmin();
 
         page.navigate(signUrl("/admin/dokumen?q=" + doc.getDocumentCode()));
         page.click("[data-document='" + doc.getDocumentCode() + "'] a");
         page.fill("#reason", "Diterbitkan ulang dengan nama perusahaan yang benar");
-        manualScreenshot("admin/cabut-dokumen");
         page.click("form[action$=cabut] button[type=submit]");
 
         assertThat(page.locator("h1 [data-status]")).hasAttribute("data-status", "REVOKED");
@@ -338,7 +331,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
 
         page.navigate(signUrl("/admin/audit?aktor=" + adminEmail));
         assertThat(page.locator("tr[data-action=REVOKED]")).containsText("Diterbitkan ulang");
-        manualScreenshot("admin/audit");
         var csv = Http.client(port, SIGN_HOST).get().uri("/admin/audit.csv?aktor=" + adminEmail)
                 .header("Cookie", sessionCookie()).retrieve().toEntity(byte[].class);
         assertThat(csv.getStatusCode().value()).isEqualTo(200);
@@ -360,7 +352,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
 
         page.navigate(signUrl("/admin/pengiriman"));
         assertThat(page.locator("[data-mail='" + recipient + "']")).containsText("relay refused");
-        manualScreenshot("admin/pengiriman");
         page.click("[data-mail='" + recipient + "'] button");
 
         assertThat(page.locator("[data-flash=done]")).isVisible();
@@ -402,7 +393,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         assertThat(page.navigate(signUrl("/admin")).status()).isEqualTo(403);
 
         page.navigate(signUrl("/aktivasi"));
-        manualScreenshot("admin/pilih-peran");
         page.click(".role-switch button[value=ADMIN]");
         assertThat(page.locator("h1")).hasText("Ringkasan");
         assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "ADMIN");
@@ -442,7 +432,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         page.click("form[action$='/admin/admin'] button[type=submit]");
 
         assertThat(page.locator("[data-admin='" + other + "']")).isVisible();
-        manualScreenshot("admin/admin");
         page.navigate(signUrl("/admin/pejabat"));
         assertThat(page.locator("[data-account='" + other + "']")).hasCount(0);
 
@@ -454,7 +443,6 @@ class AdminFunctionalTest extends PlaywrightTestBase {
 
         page.navigate(signUrl("/admin/sistem"));
         assertThat(page.locator("[data-section=clients]")).isVisible();
-        manualScreenshot("admin/status-sistem");
     }
 
     /** The admin role is checked on every request: removing it takes effect in an open session. */

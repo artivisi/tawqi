@@ -72,7 +72,6 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator(".signers")).containsText("Dr. Ahmad Fauzi, M.Kom.");
         assertThat(page.locator(".signers")).containsText("Ketua Program Studi Sistem Informasi");
         assertThat(page.locator(".site-footer")).containsText("verify.test.local");
-        manualScreenshot("verifikasi/dokumen-sah");
 
         assertThat(page.locator("a.button")).hasAttribute("href", "/d/" + doc.getVerificationToken() + "/dokumen.pdf");
     }
@@ -81,13 +80,12 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
     @Test
     void revokedDocument() {
         Document doc = signed();
-        signingService.revoke(doc.getId(), "Diterbitkan ulang karena nama perusahaan salah", "silincah", "10.0.0.1");
+        signingService.revoke(doc.getId(), "Diterbitkan ulang karena nama perusahaan salah", "siakad", "10.0.0.1");
 
         page.navigate(verifyUrl("/d/" + doc.getVerificationToken()));
 
         assertThat(page.locator("[data-status=revoked] .status-label")).hasText("Dicabut");
         assertThat(page.locator("[data-status=revoked]")).containsText("Diterbitkan ulang karena nama perusahaan salah");
-        manualScreenshot("verifikasi/dokumen-dicabut");
     }
 
     /** Manual §3, status "Tidak ditemukan". */
@@ -96,7 +94,6 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
         page.navigate(verifyUrl("/d/" + "x".repeat(22)));
 
         assertThat(page.locator("[data-status=not-found] .status-label")).hasText("Tidak ditemukan");
-        manualScreenshot("verifikasi/tidak-ditemukan");
     }
 
     /** Manual §2: upload a PDF; an issued PDF opens its document page. */
@@ -104,7 +101,6 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
     void uploadIssuedPdf() {
         Document doc = signed();
         page.navigate(verifyUrl("/verify"));
-        manualScreenshot("verifikasi/unggah-pdf");
 
         page.setInputFiles("#file", new FilePayload("surat.pdf", "application/pdf", signingService.signedPdf(doc)));
         page.click("button[type=submit]");
@@ -127,7 +123,6 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
         page.click("button[type=submit]");
 
         assertThat(page.locator("[data-status=invalid] .status-label")).hasText("Diubah");
-        manualScreenshot("verifikasi/unggah-diubah");
     }
 
     @Test
@@ -137,12 +132,12 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
     }
 
     private Document signed() {
-        var cmd = new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType,
+        var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType,
                 "Surat Pengantar Magang di PT Sinar Teknologi Nusantara",
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"),
                 LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)),
-                WorkflowType.SINGLE, "https://silincah.test.local/cb", "surat.pdf", Fixtures.pdf(1));
-        Document doc = signingService.submit(cmd, null, "silincah", "10.0.0.1").document();
+                WorkflowType.SINGLE, "https://siakad.test.local/cb", "surat.pdf", Fixtures.pdf(1));
+        Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
         return signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2");
     }
 }

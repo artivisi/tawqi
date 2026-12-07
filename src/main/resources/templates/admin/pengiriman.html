@@ -8,7 +8,7 @@
 <div layout:fragment="content">
     <h1>Pengiriman</h1>
     <p class="lead">Email ke pejabat dan pemberitahuan ke aplikasi yang belum atau gagal terkirim.</p>
-    <div class="with-guide">
+    <div class="with-guide guide-after">
     <div>
 
     <section class="card table-scroll" data-section="failed-mail">
@@ -37,12 +37,12 @@
             <thead><tr><th>Dibuat</th><th>Dokumen</th><th>Aplikasi</th><th>Event</th><th>URL</th><th>Galat terakhir</th><th></th></tr></thead>
             <tbody>
             <tr th:each="w : ${failedWebhooks}" th:attr="data-webhook=${w.documentCode()}">
-                <td class="nowrap" th:text="${@fmt.dateTime(w.createdAt())}">waktu</td>
-                <td class="code"><a th:href="@{/admin/dokumen/{id}(id=${w.documentId()})}" th:text="${w.documentCode()}">KODE</a></td>
+                <td class="when" th:text="${@fmt.dateTime(w.createdAt())}">waktu</td>
+                <td class="code nowrap"><a th:href="@{/admin/dokumen/{id}(id=${w.documentId()})}" th:text="${w.documentCode()}">KODE</a></td>
                 <td class="code" th:text="${w.client()}">aplikasi</td>
                 <td class="code" th:text="${w.event()}">EVENT</td>
-                <td class="code small" th:text="${w.url()}">url</td>
-                <td class="code small" th:text="${w.lastError()}">galat</td>
+                <td class="code small url" th:text="${w.url()}">url</td>
+                <td class="code small break-anywhere" th:text="${w.lastError()}">galat</td>
                 <td><form method="post" th:action="@{/admin/pengiriman/webhook/{id}/ulang(id=${w.id()})}">
                     <button type="submit" class="button button-plain">Kirim ulang</button></form></td>
             </tr>
@@ -61,7 +61,7 @@
                 <td class="code small" th:text="${m.lastError()}">-</td>
             </tr>
             <tr th:each="w : ${pendingWebhooks}">
-                <td>Aplikasi</td><td class="code small" th:text="${w.url()}">url</td><td th:text="${w.attempts()}">0</td>
+                <td>Aplikasi</td><td class="code small url" th:text="${w.url()}">url</td><td th:text="${w.attempts()}">0</td>
                 <td class="code small" th:text="${w.lastError()}">-</td>
             </tr>
             </tbody>

@@ -205,7 +205,7 @@ public class WebhookService {
             int status = response.statusCode();
             return status >= 200 && status < 300 ? null : "HTTP " + status;
         } catch (IOException | IllegalArgumentException e) {
-            return e.getClass().getSimpleName() + ": " + e.getMessage();
+            return Errors.describe(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return "interrupted";

@@ -71,10 +71,10 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         String id = UUID.randomUUID().toString().substring(0, 8);
         email = "waket1." + id + "@test.local";
         username = "waket1-" + id;
-        clientName = "silincah-" + id;
+        clientName = "siakad-" + id;
         apiClientService.create(clientName, Set.of(letterType), Set.of(), "test");
         tx.executeWithoutResult(s -> apiClientRepository.findByName(clientName).orElseThrow()
-                .setPortalReturnUrl("https://silincah.test.local/", "test"));
+                .setPortalReturnUrl("https://siakad.test.local/", "test"));
     }
 
     /** Manual §1 and §2: activate from the client application's button, then sign from the email link. */
@@ -86,13 +86,11 @@ class PortalFunctionalTest extends PlaywrightTestBase {
 
         page.navigate(signUrl("/aktivasi?client=" + clientName));
         page.waitForURL("**/masuk");
-        manualScreenshot("penanda-tangan/masuk");
         login("sub-" + username, email, true, "test.local");
 
         page.waitForURL("**/aktivasi**");
         assertThat(page.locator("[data-position=pending]")).containsText("Wakil Ketua I");
         assertThat(page.locator("[data-position=pending]")).containsText("SK 003/SK-SDM/STMIK-TZK/II/2024");
-        manualScreenshot("penanda-tangan/aktivasi");
         String secret = page.locator("[data-totp-secret]").textContent().replace(" ", "");
         page.fill("#kode", Totp.code(secret, Totp.step(Instant.now())));
         page.check("input[name=setuju]");
@@ -100,7 +98,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
 
         assertThat(page.locator("[data-status=activated]")).isVisible();
         assertThat(page.locator("[data-position=active]")).containsText("Wakil Ketua I");
-        assertThat(page.locator("a.button")).hasAttribute("href", "https://silincah.test.local/");
+        assertThat(page.locator("a.button")).hasAttribute("href", "https://siakad.test.local/");
         for (String to : List.of(email, "it@test.local", "sdm@test.local")) {
             Mailbox.Mail notice = activationNotice(to);
             assertThat(notice.text()).contains("Aplikasi authenticator didaftarkan");
@@ -118,7 +116,6 @@ class PortalFunctionalTest extends PlaywrightTestBase {
 
         page.navigate(signUrl("/dokumen"));
         assertThat(page.locator("[data-stage=YOUR_TURN]")).containsText("Surat Pengantar Magang di PT Sinar");
-        manualScreenshot("penanda-tangan/daftar-dokumen");
 
         page.navigate(signUrl("/" + m.group(1)));
         assertThat(page.locator(".fields")).containsText(doc.getDocumentCode());
@@ -126,7 +123,6 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator(".page img")).hasCount(1);
         page.waitForFunction("() => document.querySelector('.page img').complete");
         assertThat((Integer) page.locator(".page img").evaluate("img => img.naturalWidth")).isGreaterThan(500);
-        manualScreenshot("penanda-tangan/dokumen");
 
         // The activation code used the current step; the next one is the step after it.
         long used = accountRepository.findByEmail(email).orElseThrow().getTotpLastStep();
@@ -136,7 +132,6 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         page.click("form[action$=tandatangan] button[type=submit]");
 
         assertThat(page.locator("[data-status=signed]")).isVisible();
-        manualScreenshot("penanda-tangan/ditandatangani");
         assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.SIGNED);
         String signedNotice = await().atMost(Duration.ofSeconds(20))
                 .until(() -> Mailbox.to(email).stream()
@@ -207,12 +202,12 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         var first = fixtures.activePersonalSigner("Dr. Ahmad Fauzi, M.Kom.", "Ketua Program Studi Sistem Informasi",
                 Set.of(letterType));
         tx.executeWithoutResult(s -> apiClientRepository.findByName(clientName).orElseThrow().getSigners().add(first));
-        var cmd = new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, "Surat Tugas Bersama",
+        var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Surat Tugas Bersama",
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
                 List.of(new Commands.SignerAssignment(first.getUsername(), BOX_LEFT),
                         new Commands.SignerAssignment(username, BOX_RIGHT)),
                 WorkflowType.SEQUENTIAL, null, "surat.pdf", Fixtures.pdf(1));
-        Document doc = signingService.submit(cmd, null, "silincah", "10.0.0.1").document();
+        Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
 
         page.navigate(signUrl("/dokumen"));
         assertThat(page.locator("[data-stage=WAITING_FOR_EARLIER]")).containsText("Surat Tugas Bersama");
@@ -243,7 +238,6 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         page.navigate(signUrl("/dokumen"));
         login("sub-stranger-" + UUID.randomUUID(), "stranger." + UUID.randomUUID() + "@test.local", true, "test.local");
         assertThat(page.locator("[data-refusal=NOT_REGISTERED]")).isVisible();
-        manualScreenshot("penanda-tangan/belum-terdaftar");
 
         register(LocalDate.of(2024, 2, 19));
         page.navigate(signUrl("/dokumen"));
@@ -263,11 +257,11 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     void documentNotAddressedToTheOfficialIsNotFound() {
         registerAndActivate();
         var other = fixtures.activePersonalSigner("Dr. Lain, M.T.", "Ketua Program Studi", Set.of(letterType));
-        var cmd = new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, "Bukan untuk Anda",
+        var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Bukan untuk Anda",
                 new Commands.Subject("Mahasiswa Lain", "2021110002", "NIM"), LocalDate.of(2026, 11, 26),
                 List.of(new Commands.SignerAssignment(other.getUsername(), BOX_RIGHT)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
-        Document doc = signingService.submit(cmd, null, "silincah", "10.0.0.1").document();
+        Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
 
         assertThat(page.navigate(signUrl("/dokumen/" + doc.getId())).status()).isEqualTo(404);
         assertThat(page.navigate(signUrl("/dokumen/" + doc.getId() + "/halaman/1")).status()).isEqualTo(404);
@@ -313,7 +307,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     }
 
     private Document submit(String title, String signer) {
-        var cmd = new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, title,
+        var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, title,
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
                 List.of(new Commands.SignerAssignment(signer, BOX_RIGHT)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));

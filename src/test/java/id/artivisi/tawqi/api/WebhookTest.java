@@ -54,7 +54,7 @@ class WebhookTest {
     void setUp() {
         letterType = fixtures.documentType("SURAT_PENGANTAR_MAGANG", "Surat Pengantar Magang");
         kaprodi = fixtures.activePersonalSigner("Dr. Ahmad Fauzi", "Ketua Program Studi SI", Set.of(letterType));
-        client = apiClientService.create("silincah-" + UUID.randomUUID().toString().substring(0, 8),
+        client = apiClientService.create("siakad-" + UUID.randomUUID().toString().substring(0, 8),
                 Set.of(letterType), Set.of(kaprodi.getUsername()), "test");
     }
 
@@ -132,7 +132,7 @@ class WebhookTest {
     }
 
     private UUID submit(String callbackUrl) {
-        var cmd = new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType, "Surat",
+        var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Surat",
                 new Commands.Subject("Aisyah", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), Fixtures.BOX_RIGHT)),
                 WorkflowType.SINGLE, callbackUrl, "surat.pdf", Fixtures.pdf(1));

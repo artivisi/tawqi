@@ -31,7 +31,7 @@
                     </th:block>
                     <span class="muted" th:if="${p.displayName() == null}">-</span>
                 </td>
-                <td class="nowrap" th:text="${p.termStart() != null} ? ${@fmt.date(p.termStart())} + ' – ' + ${@fmt.date(p.termEnd())} : '-'">masa</td>
+                <td><th:block th:if="${p.termStart() != null}"><span class="nowrap" th:text="${@fmt.date(p.termStart())}">mulai</span> – <span class="nowrap" th:text="${@fmt.date(p.termEnd())}">akhir</span></th:block><th:block th:if="${p.termStart() == null}">-</th:block></td>
                 <td th:insert="~{admin/fragments :: signerState(${p.state()})}"></td>
             </tr>
             </tbody>

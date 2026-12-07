@@ -48,7 +48,7 @@
                     <td class="code nowrap" th:text="${h.positionCode()}">kode</td>
                     <td class="nowrap"><a th:href="@{/admin/pemegang/{id}/sk.pdf(id=${h.id()})}" target="_blank"
                                           th:text="${h.skNumber()}">SK</a></td>
-                    <td class="nowrap" th:text="${@fmt.date(h.termStart())} + ' – ' + ${@fmt.date(h.termEnd())}">masa</td>
+                    <td><span class="nowrap" th:text="${@fmt.date(h.termStart())}">mulai</span> – <span class="nowrap" th:text="${@fmt.date(h.termEnd())}">akhir</span></td>
                     <td th:insert="~{admin/fragments :: holderState(${h.state()})}"></td>
                 </tr>
                 </tbody>

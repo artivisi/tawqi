@@ -175,11 +175,11 @@ class PositionChangeTest {
     }
 
     private Document submit() {
-        return signingService.submit(new Commands.Submit("silincah:surat:" + UUID.randomUUID(), letterType,
+        return signingService.submit(new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType,
                 "Surat Pengantar Magang", new Commands.Subject("Aisyah", "2021110001", "NIM"),
                 LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(position.getUsername(), BOX_LEFT)),
-                WorkflowType.SINGLE, "https://silincah.test.local/api/tawqi/callback", "surat.pdf",
-                Fixtures.pdf(1)), null, "silincah", "10.0.0.1").document();
+                WorkflowType.SINGLE, "https://siakad.test.local/api/tawqi/callback", "surat.pdf",
+                Fixtures.pdf(1)), null, "siakad", "10.0.0.1").document();
     }
 
     /** What activation does after the certificate was superseded: a new key and certificate. */

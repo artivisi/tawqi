@@ -61,7 +61,9 @@ final class DemoLetterRenderer {
                     y = line(cs, regular, 11, d.subject().identifierLabel() + ": " + d.subject().identifier(), MARGIN + 20, y);
                     y -= 8;
                 }
-                line(cs, regular, 11, "Diterbitkan " + DATE.format(d.issueDate()), MARGIN, Math.min(y, 200));
+                // The issue date sits right above the first signature box, as on a paper letter.
+                line(cs, regular, 11, "Diterbitkan " + DATE.format(d.issueDate()),
+                        BOX_1.x(), BOX_1.y() + BOX_1.height() + 14);
             }
             doc.save(out);
             return out.toByteArray();
@@ -71,7 +73,7 @@ final class DemoLetterRenderer {
     }
 
     /** Stand-in appointment SK for a demo official: marked as demo data, naming the email. */
-    static byte[] renderAppointmentSk(String institution, DemoSeed.SignerSeed s) {
+    static byte[] renderAppointmentSk(String institution, String position, DemoSeed.HolderSeed s) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage(PDRectangle.A4);
             doc.addPage(page);
@@ -82,14 +84,14 @@ final class DemoLetterRenderer {
                 y = line(cs, bold, 15, institution, MARGIN, y);
                 y = line(cs, bold, 12, "SURAT KEPUTUSAN " + s.appointmentSkNumber() + " (DATA DEMO)", MARGIN, y - 18);
                 y = line(cs, regular, 11, "Mengangkat " + s.displayName() + " (" + s.email() + ")", MARGIN, y - 12);
-                y = line(cs, regular, 11, "sebagai " + s.position() + ", " + DATE.format(s.termStart()) + " sampai "
+                y = line(cs, regular, 11, "sebagai " + position + ", " + DATE.format(s.termStart()) + " sampai "
                         + DATE.format(s.termEnd()) + ".", MARGIN, y);
                 line(cs, regular, 11, "Ditetapkan " + DATE.format(s.appointmentSkDate()), MARGIN, y - 12);
             }
             doc.save(out);
             return out.toByteArray();
         } catch (IOException e) {
-            throw new UncheckedIOException("Failed to render demo SK for " + s.username(), e);
+            throw new UncheckedIOException("Failed to render demo SK " + s.appointmentSkNumber(), e);
         }
     }
 

@@ -253,6 +253,7 @@ blockquote {
     font-weight: 650;
     font-size: .95rem;
     line-height: 1.3;
+    white-space: nowrap;
     text-decoration: none;
     cursor: pointer;
     box-shadow: 0 1px 0 rgba(255, 255, 255, .12) inset, 0 1px 2px rgba(0, 0, 0, .2);
@@ -376,6 +377,12 @@ body.admin { background: var(--ground); }
     .with-guide { grid-template-columns: minmax(0, 1fr) 17rem; }
     .with-guide > .guide { order: 0; position: sticky; top: 1.5rem; }
 }
+/* Log pages (audit, deliveries): the table takes the full width; the guide follows it until both fit. */
+.with-guide.guide-after > .guide { order: 0; }
+@media (min-width: 72rem) and (max-width: 99.99rem) {
+    .with-guide.guide-after { grid-template-columns: minmax(0, 1fr); }
+    .with-guide.guide-after > .guide { position: static; }
+}
 .guide {
     background: var(--ink-50); border: 1px solid var(--ink-100); border-radius: var(--radius-lg);
     padding: 1.1rem 1.2rem; font-size: .88rem; line-height: 1.55; color: #29323b;
@@ -405,13 +412,21 @@ body.admin { background: var(--ground); }
 }
 .table th:first-child { border-radius: var(--radius-sm) 0 0 var(--radius-sm); }
 .table th:last-child { border-radius: 0 var(--radius-sm) var(--radius-sm) 0; }
-.table td { border-bottom: 1px solid var(--line); padding: .7rem; vertical-align: top; overflow-wrap: anywhere; }
+/* break-word, not anywhere: anywhere lets a column shrink to a few characters; .table-scroll takes the width. */
+.table td { border-bottom: 1px solid var(--line); padding: .7rem; vertical-align: top; overflow-wrap: break-word; }
+.table td.url { overflow-wrap: anywhere; min-width: 10rem; }
+.table td .break-anywhere { overflow-wrap: anywhere; }
+.table td.when { min-width: 9.5rem; }
 .table tbody tr:hover td { background: color-mix(in srgb, var(--ink-50) 50%, #fff); }
 .table tr:last-child td { border-bottom: 0; }
 .table td p { margin: .15rem 0 0; }
 .table td.nowrap { overflow-wrap: normal; }
 .table form { margin: 0; }
 .table td .code { font-size: .84rem; }
+/* Audit log: the actor and the details keep readable widths; the table scrolls instead. */
+.table td.audit-actor { min-width: 11rem; }
+.table td.audit-details { min-width: 16rem; }
+.audit-details > div + div { margin-top: .2rem; }
 
 .badge {
     display: inline-flex; align-items: center; gap: .35rem; font-size: .74rem; font-weight: 700;

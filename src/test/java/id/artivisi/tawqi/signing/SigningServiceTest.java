@@ -86,7 +86,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(letterType, WorkflowType.SEQUENTIAL, List.of(
                 new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
                 new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT)));
-        Document doc = signingService.submit(cmd, null, "silincah", "10.0.0.1").document();
+        Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
         assertThat(doc.getStatus()).isEqualTo(DocumentStatus.PENDING);
         assertThat(doc.getDocumentCode()).matches("TQ-\\d{4}-\\d{5}");
         assertThat(doc.getVerificationToken()).matches("[A-Za-z0-9_-]{22}");
@@ -132,7 +132,7 @@ class SigningServiceTest {
                 LocalDate.now(JAKARTA).plusDays(1), LocalDate.now(JAKARTA).plusYears(2));
 
         assertThatThrownBy(() -> signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "silincah",
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "siakad",
                 "10.0.0.1"))
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("has no holder in term on " + LocalDate.now(JAKARTA));
@@ -141,7 +141,7 @@ class SigningServiceTest {
     @Test
     void expiredCertificateIsRefused() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "silincah",
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad",
                 "10.0.0.1").document();
         jdbc.update("UPDATE signer_certificates SET expires_at = now() - interval '1 minute' "
                 + "WHERE signer_id = ? AND active", kaprodi.getId());
@@ -157,7 +157,7 @@ class SigningServiceTest {
     void documentsWaitingAfterTermEndAreRejected() {
         Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType));
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "silincah",
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "siakad",
                 "10.0.0.1").document();
         LocalDate yesterday = LocalDate.now(JAKARTA).minusDays(1);
         jdbc.update("UPDATE position_holders SET term_start = ?, term_end = ? WHERE signer_id = ?",
@@ -190,7 +190,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(memoType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)));
 
-        assertThatThrownBy(() -> signingService.submit(cmd, null, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("not allowed to sign document type MEMO");
     }
@@ -201,7 +201,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kiosk.getUsername(), BOX_RIGHT)));
 
-        assertThatThrownBy(() -> signingService.submit(cmd, null, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("institutional signer");
     }
@@ -212,7 +212,7 @@ class SigningServiceTest {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), offPage)));
 
-        assertThatThrownBy(() -> signingService.submit(cmd, null, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("does not fit page");
     }
@@ -221,8 +221,8 @@ class SigningServiceTest {
     void resubmissionIsIdempotentAndChangedContentConflicts() {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)));
-        SigningService.Submission first = signingService.submit(cmd, null, "silincah", "10.0.0.1");
-        SigningService.Submission again = signingService.submit(cmd, null, "silincah", "10.0.0.1");
+        SigningService.Submission first = signingService.submit(cmd, null, "siakad", "10.0.0.1");
+        SigningService.Submission again = signingService.submit(cmd, null, "siakad", "10.0.0.1");
 
         assertThat(first.created()).isTrue();
         assertThat(again.created()).isFalse();
@@ -231,7 +231,7 @@ class SigningServiceTest {
         Commands.Submit changed = new Commands.Submit(cmd.externalReference(), cmd.documentType(), "Another title",
                 cmd.subject(), cmd.issueDate(), cmd.signers(), cmd.workflow(), cmd.callbackUrl(),
                 cmd.originalFilename(), cmd.pdf());
-        assertThatThrownBy(() -> signingService.submit(changed, null, "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.submit(changed, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -282,14 +282,14 @@ class SigningServiceTest {
     @Test
     void rejectAndRevoke() {
         Document pending = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "silincah", "10.0.0.1").document();
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1").document();
         Document rejected = signingService.reject(pending.getId(), kaprodi.getUsername(), "Nama perusahaan salah", "10.0.0.2");
         assertThat(rejected.getStatus()).isEqualTo(DocumentStatus.REJECTED);
-        assertThatThrownBy(() -> signingService.revoke(pending.getId(), "x", "silincah", "10.0.0.1"))
+        assertThatThrownBy(() -> signingService.revoke(pending.getId(), "x", "siakad", "10.0.0.1"))
                 .isInstanceOf(ConflictException.class);
 
         Document signed = signedSingle();
-        Document revoked = signingService.revoke(signed.getId(), "Diterbitkan ulang", "silincah", "10.0.0.1");
+        Document revoked = signingService.revoke(signed.getId(), "Diterbitkan ulang", "siakad", "10.0.0.1");
         assertThat(revoked.getStatus()).isEqualTo(DocumentStatus.REVOKED);
         assertThat(revoked.getRevocationReason()).isEqualTo("Diterbitkan ulang");
         assertThat(revoked.getRevokedAt()).isNotNull();
@@ -303,14 +303,14 @@ class SigningServiceTest {
 
     private Document signedSingle() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "silincah", "10.0.0.1").document();
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1").document();
         return signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2");
     }
 
     private static Commands.Submit submit(String type, WorkflowType workflow, List<Commands.SignerAssignment> signers) {
-        return new Commands.Submit("silincah:surat:" + UUID.randomUUID(), type, "Surat Pengantar Magang - PT Contoh",
+        return new Commands.Submit("siakad:surat:" + UUID.randomUUID(), type, "Surat Pengantar Magang - PT Contoh",
                 STUDENT, LocalDate.of(2026, 11, 26), signers, workflow,
-                "https://silincah.test.local/api/tawqi/callback", "surat.pdf", Fixtures.pdf(2));
+                "https://siakad.test.local/api/tawqi/callback", "surat.pdf", Fixtures.pdf(2));
     }
 
     private static Commands.SignNow signNow(String institutionalKey, String type) {

@@ -12,6 +12,7 @@ import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.repository.PositionHolderRepository;
+import id.artivisi.tawqi.service.AdminService;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.SignerService;
@@ -67,11 +68,14 @@ public class DemoSeeder implements ApplicationRunner {
     private final PortalAccountRepository portalAccountRepository;
     private final PositionHolderRepository holderRepository;
     private final StorageService storageService;
+    private final AdminService adminService;
 
     public DemoSeeder(DemoProperties demo, TawqiProperties properties, DocumentTypeRepository documentTypeRepository,
                       SignerService signerService, ApiClientService apiClientService,
                       SigningService signingService, PortalAccountRepository portalAccountRepository,
-                      PositionHolderRepository holderRepository, StorageService storageService) {
+                      PositionHolderRepository holderRepository, StorageService storageService,
+                      AdminService adminService) {
+        this.adminService = adminService;
         this.portalAccountRepository = portalAccountRepository;
         this.holderRepository = holderRepository;
         this.storageService = storageService;
@@ -112,10 +116,15 @@ public class DemoSeeder implements ApplicationRunner {
         for (DemoSeed.SignerSeed s : seed.signers()) {
             Signer signer = signerService.create(toSigner(s), new HashSet<>(s.documentTypes()), ACTOR);
             if (s.type() == SignerType.PERSONAL) {
-                signerService.issueHolderCertificate(appointDemoHolder(signer, s), ACTOR);
+                for (DemoSeed.HolderSeed h : required(s.holders(), s.username() + ".holders")) {
+                    seedHolder(signer, h);
+                }
             } else {
                 signerService.issueInstitutionalCertificate(signer, ACTOR);
             }
+        }
+        for (String email : required(seed.admins(), "admins")) {
+            adminService.grantAdmin(email, ACTOR, IP);
         }
         Map<String, ApiClient> clients = new HashMap<>();
         List<String> credentialLines = new ArrayList<>();
@@ -163,9 +172,9 @@ public class DemoSeeder implements ApplicationRunner {
             assignments.add(new Commands.SignerAssignment(d.signers().get(i), boxes.get(i)));
         }
         byte[] pdf = DemoLetterRenderer.render(properties.institution().name(), d);
-        // No callback URL: demo documents would only produce failed webhook deliveries.
+        // Without callbackUrl no webhook is sent; a seed sets one only to show failed deliveries.
         var cmd = new Commands.Submit(d.externalReference(), d.documentType(), d.title(), subject(d), d.issueDate(),
-                assignments, d.workflow(), null, d.externalReference() + ".pdf", pdf);
+                assignments, d.workflow(), d.callbackUrl(), d.externalReference() + ".pdf", pdf);
         Document doc = signingService.submit(cmd, client, client.getName(), IP).document();
 
         return switch (d.outcome()) {
@@ -197,16 +206,36 @@ public class DemoSeeder implements ApplicationRunner {
                 s.authorisingSkDate(), s.accountablePosition(), ACTOR);
     }
 
-    /** Demo officials hold their position under a stand-in SK; they enroll TOTP at their first portal login. */
-    private PositionHolder appointDemoHolder(Signer position, DemoSeed.SignerSeed s) {
-        PortalAccount account = portalAccountRepository.findByEmail(PortalAccount.normalizeEmail(s.email()))
-                .orElseGet(() -> portalAccountRepository.save(PortalAccount.create(s.email(), ACTOR)));
-        byte[] sk = DemoLetterRenderer.renderAppointmentSk(properties.institution().name(), s);
+    /**
+     * Demo officials hold their position under a stand-in SK. An activated holding gets its
+     * certificate now and the official enrolls TOTP at the first portal login; an ended holding
+     * is ended through the admin service, as an admin would.
+     */
+    private void seedHolder(Signer position, DemoSeed.HolderSeed h) {
+        if (h.activated() == null) {
+            throw new IllegalStateException("Holder " + h.email() + " of " + position.getUsername()
+                    + ": 'activated' is required");
+        }
+        PortalAccount account = portalAccountRepository.findByEmail(PortalAccount.normalizeEmail(h.email()))
+                .orElseGet(() -> portalAccountRepository.save(PortalAccount.create(h.email(), ACTOR)));
+        byte[] sk = DemoLetterRenderer.renderAppointmentSk(properties.institution().name(), position.getPosition(), h);
         String sha256 = Commands.sha256Hex(sk);
-        return holderRepository.save(PositionHolder.appoint(position, account, s.displayName(), s.nip(), s.nidn(),
-                s.appointmentSkNumber(),
-                s.appointmentSkDate(), sha256, storageService.storeAppointmentSk(sha256, sk), s.termStart(),
-                s.termEnd(), ACTOR));
+        PositionHolder holder = holderRepository.save(PositionHolder.appoint(position, account, h.displayName(),
+                h.nip(), h.nidn(), h.appointmentSkNumber(), h.appointmentSkDate(), sha256,
+                storageService.storeAppointmentSk(sha256, sk), h.termStart(), h.termEnd(), ACTOR));
+        if (h.activated()) {
+            signerService.issueHolderCertificate(holder, ACTOR);
+        }
+        if (h.endedReason() != null) {
+            adminService.endHolder(holder.getId(), h.endedReason(), ACTOR, IP);
+        }
+    }
+
+    private static <T> List<T> required(List<T> list, String name) {
+        if (list == null) {
+            throw new IllegalStateException("Seed pack: '" + name + "' is required (an empty list is allowed)");
+        }
+        return list;
     }
 
     static DemoSeed load(String pack) {

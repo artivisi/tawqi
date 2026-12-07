@@ -1,4 +1,5 @@
-# Demo seed pack: a fictional STMIK with the three integrations from docs/developer-guide.
+# Demo seed pack: a fictional STMIK with the three integrations from docs/developer-guide, in
+# every state the admin pages and the user manual show.
 # All people and numbers are fictional.
 seed:
   document-types:
@@ -16,63 +17,118 @@ seed:
   signers:
     - username: ketua
       type: PERSONAL
-      display-name: Dr. Hendra Kusuma, M.T.
-      nip: "1998030012"
-      nidn: "0412037001"
-      email: ketua@demo.invalid
       position: Ketua
-      appointment-sk-number: 012/SK/YYS/IX/2025
-      appointment-sk-date: 2025-09-01
-      term-start: 2025-09-01
-      term-end: 2029-08-31
       document-types: [SURAT_PENERIMAAN, PENGUMUMAN, MEMO]
+      holders:
+        - display-name: Dr. Hendra Kusuma, M.T.
+          nip: "1998030012"
+          nidn: "0412037001"
+          email: hendra.kusuma@demo.invalid
+          appointment-sk-number: 012/SK/YYS/IX/2025
+          appointment-sk-date: 2025-09-01
+          term-start: 2025-09-01
+          term-end: 2029-08-31
+          activated: true
     - username: waket1
       type: PERSONAL
-      display-name: Dr. Rina Hartati, M.Kom.
-      nip: "2005090015"
-      nidn: "0423078202"
-      email: waket1@demo.invalid
       position: Wakil Ketua I Bidang Akademik
-      appointment-sk-number: 015/SK/KET/IX/2025
-      appointment-sk-date: 2025-09-03
-      term-start: 2025-09-03
-      term-end: 2029-08-31
       document-types: [SURAT_AKTIF_KULIAH, SURAT_PENGANTAR_MAGANG, PENGUMUMAN, MEMO]
+      holders:
+        - display-name: Dr. Rina Hartati, M.Kom.
+          nip: "2005090015"
+          nidn: "0423078202"
+          email: rina.hartati@demo.invalid
+          appointment-sk-number: 015/SK/KET/IX/2025
+          appointment-sk-date: 2025-09-03
+          term-start: 2025-09-03
+          term-end: 2029-08-31
+          activated: true
+    # No holder: the previous one retired and the new SK is not out yet.
+    - username: waket2
+      type: PERSONAL
+      position: Wakil Ketua II Bidang Keuangan dan Sumber Daya
+      document-types: [MEMO]
+      holders: []
+    # The first holder moved to kaak before the end of the term; the successor took over.
     - username: kaprodi.si
       type: PERSONAL
-      display-name: Budi Santoso, S.Kom., M.Kom.
-      nip: "2012100021"
-      nidn: "0415098803"
-      email: kaprodi.si@demo.invalid
       position: Ketua Program Studi Sistem Informasi
-      appointment-sk-number: 021/SK/KET/X/2025
-      appointment-sk-date: 2025-10-01
-      term-start: 2025-10-01
-      term-end: 2029-09-30
       document-types: [SURAT_PENGANTAR_MAGANG, MEMO]
+      holders:
+        - display-name: Ahmad Fauzan, S.Kom., M.T.
+          nip: "2010080019"
+          nidn: "0409118504"
+          email: ahmad.fauzan@demo.invalid
+          appointment-sk-number: 018/SK/KET/IX/2023
+          appointment-sk-date: 2023-09-25
+          term-start: 2023-10-01
+          term-end: 2027-09-30
+          activated: true
+          ended-reason: Diangkat menjadi Kepala Bagian Administrasi Akademik dan Kemahasiswaan, SK 041/SK/KET/XI/2026
+        - display-name: Budi Santoso, S.Kom., M.Kom.
+          nip: "2012100021"
+          nidn: "0415098803"
+          email: budi.santoso@demo.invalid
+          appointment-sk-number: 042/SK/KET/XI/2026
+          appointment-sk-date: 2026-11-14
+          term-start: 2026-11-16
+          term-end: 2030-11-15
+          activated: true
+    # Second position of the Wakil Ketua I, not activated yet.
+    - username: kaprodi.ti
+      type: PERSONAL
+      position: Ketua Program Studi Teknik Informatika
+      document-types: [SURAT_PENGANTAR_MAGANG, MEMO]
+      holders:
+        - display-name: Dr. Rina Hartati, M.Kom.
+          nip: "2005090015"
+          nidn: "0423078202"
+          email: rina.hartati@demo.invalid
+          appointment-sk-number: 047/SK/KET/XI/2026
+          appointment-sk-date: 2026-11-28
+          term-start: 2026-12-01
+          term-end: 2030-11-30
+          activated: false
+    - username: kaak
+      type: PERSONAL
+      position: Kepala Bagian Administrasi Akademik dan Kemahasiswaan
+      document-types: [SURAT_AKTIF_KULIAH, MEMO]
+      holders:
+        - display-name: Ahmad Fauzan, S.Kom., M.T.
+          nip: "2010080019"
+          nidn: "0409118504"
+          email: ahmad.fauzan@demo.invalid
+          appointment-sk-number: 041/SK/KET/XI/2026
+          appointment-sk-date: 2026-11-14
+          term-start: 2026-11-16
+          term-end: 2030-11-15
+          activated: true
     - username: layanan-akademik-mandiri
       type: INSTITUTIONAL
       display-name: Layanan Akademik Mandiri
-      unit-name: Bagian Akademik
+      unit-name: Bagian Administrasi Akademik dan Kemahasiswaan
       authorising-sk-number: 030/SK/KET/XI/2026
       authorising-sk-date: 2026-11-02
-      accountable-position: Kepala Bagian Akademik
+      accountable-position: Kepala Bagian Administrasi Akademik dan Kemahasiswaan
       document-types: [SURAT_AKTIF_KULIAH]
 
   api-clients:
-    - name: silincah
+    - name: siakad
       document-types: [SURAT_AKTIF_KULIAH, SURAT_PENGANTAR_MAGANG, PENGUMUMAN, MEMO]
-      signers: [waket1, kaprodi.si, ketua]
-    - name: spmb
+      signers: [waket1, kaprodi.si, kaprodi.ti, kaak, ketua]
+    - name: pmb
       document-types: [SURAT_PENERIMAAN]
       signers: [ketua]
     - name: kiosk
       document-types: [SURAT_AKTIF_KULIAH]
       signers: [layanan-akademik-mandiri]
 
+  # Ahmad Fauzan is both an official and an admin; the TIK staff member is an admin only.
+  admins: [ahmad.fauzan@demo.invalid, tik@demo.invalid]
+
   documents:
-    - external-reference: "silincah:surat:demo-0001"
-      client: silincah
+    - external-reference: "siakad:surat:demo-0001"
+      client: siakad
       document-type: SURAT_PENGANTAR_MAGANG
       title: Surat Pengantar Magang
       letter-number: 101/AKD/XI/2026
@@ -84,8 +140,8 @@ seed:
       workflow: SINGLE
       signers: [kaprodi.si]
       outcome: SIGNED
-    - external-reference: "silincah:surat:demo-0002"
-      client: silincah
+    - external-reference: "siakad:surat:demo-0002"
+      client: siakad
       document-type: SURAT_PENGANTAR_MAGANG
       title: Surat Pengantar Magang
       letter-number: 102/AKD/XI/2026
@@ -96,8 +152,8 @@ seed:
       workflow: SINGLE
       signers: [kaprodi.si]
       outcome: PENDING
-    - external-reference: "silincah:surat:demo-0003"
-      client: silincah
+    - external-reference: "siakad:surat:demo-0003"
+      client: siakad
       document-type: SURAT_PENGANTAR_MAGANG
       title: Surat Pengantar Magang
       letter-number: 103/AKD/XI/2026
@@ -109,8 +165,8 @@ seed:
       signers: [kaprodi.si]
       outcome: REJECTED
       reason: Nama perusahaan tidak sesuai dengan surat permohonan mahasiswa.
-    - external-reference: "silincah:surat:demo-0004"
-      client: silincah
+    - external-reference: "siakad:surat:demo-0004"
+      client: siakad
       document-type: SURAT_AKTIF_KULIAH
       title: Surat Keterangan Aktif Kuliah
       letter-number: 104/AKD/XI/2026
@@ -123,8 +179,8 @@ seed:
       signers: [waket1]
       outcome: REVOKED
       reason: Diterbitkan ulang karena salah penulisan nama.
-    - external-reference: "silincah:memo:demo-0005"
-      client: silincah
+    - external-reference: "siakad:memo:demo-0005"
+      client: siakad
       document-type: MEMO
       title: Memo Akademik
       letter-number: 007/MEMO/XI/2026
@@ -136,8 +192,8 @@ seed:
       workflow: SEQUENTIAL
       signers: [waket1, ketua]
       outcome: SIGNED
-    - external-reference: "silincah:memo:demo-0006"
-      client: silincah
+    - external-reference: "siakad:memo:demo-0006"
+      client: siakad
       document-type: MEMO
       title: Memo Akademik
       letter-number: 008/MEMO/XI/2026
@@ -148,8 +204,8 @@ seed:
       workflow: SEQUENTIAL
       signers: [kaprodi.si, waket1]
       outcome: PARTIALLY_SIGNED
-    - external-reference: "silincah:pengumuman:demo-0007"
-      client: silincah
+    - external-reference: "siakad:pengumuman:demo-0007"
+      client: siakad
       document-type: PENGUMUMAN
       title: Pengumuman Jadwal Ujian Akhir Semester
       letter-number: 012/PENG/XI/2026
@@ -157,15 +213,15 @@ seed:
       issue-date: 2026-11-19
       body:
         - "Ujian akhir semester ganjil tahun akademik 2026/2027 dilaksanakan pada 5 sampai 16 Januari 2027."
-        - "Jadwal per mata kuliah tersedia di SILINCAH."
+        - "Jadwal per mata kuliah tersedia di SIAKAD."
       workflow: SINGLE
       signers: [waket1]
       outcome: SIGNED
-    - external-reference: "spmb:pendaftar:demo-0008"
-      client: spmb
+    - external-reference: "pmb:pendaftar:demo-0008"
+      client: pmb
       document-type: SURAT_PENERIMAAN
       title: Surat Penerimaan Mahasiswa Baru
-      letter-number: 045/SPMB/XI/2026
+      letter-number: 045/PMB/XI/2026
       subject: {name: Dimas Aditya Nugroho, identifier: "PMB-2027-0142", identifier-label: No. Pendaftaran}
       issue-date: 2026-11-22
       body:
@@ -187,3 +243,83 @@ seed:
       institutional-key: layanan-akademik-mandiri
       requested-by: {user: "2021110001", unit: kiosk-01}
       outcome: SIGNED
+    - external-reference: "kiosk:kiosk-01:demo:2"
+      client: kiosk
+      document-type: SURAT_AKTIF_KULIAH
+      title: Surat Keterangan Aktif Kuliah
+      letter-number: 202/KIOSK/XI/2026
+      subject: {name: Rizky Pratama, identifier: "2022110005", identifier-label: NIM}
+      issue-date: 2026-11-26
+      body:
+        - "Yang bertanda tangan di bawah ini menerangkan bahwa mahasiswa berikut terdaftar dan aktif mengikuti perkuliahan pada semester ganjil tahun akademik 2026/2027."
+      institutional-key: layanan-akademik-mandiri
+      requested-by: {user: "2022110005", unit: kiosk-01}
+      outcome: REVOKED
+      reason: Gagal cetak, kertas macet.
+    - external-reference: "pmb:pendaftar:demo-0009"
+      client: pmb
+      document-type: SURAT_PENERIMAAN
+      title: Surat Penerimaan Mahasiswa Baru
+      letter-number: 046/PMB/XI/2026
+      subject: {name: Salsabila Azzahra, identifier: "PMB-2027-0157", identifier-label: No. Pendaftaran}
+      issue-date: 2026-12-02
+      body:
+        - "Berdasarkan hasil seleksi gelombang kedua, pendaftar berikut dinyatakan diterima sebagai mahasiswa baru Program Studi Teknik Informatika tahun akademik 2027/2028."
+        - "Daftar ulang dilakukan paling lambat 28 Februari 2027."
+      workflow: SINGLE
+      signers: [ketua]
+      outcome: PENDING
+    - external-reference: "pmb:pendaftar:demo-0010"
+      client: pmb
+      document-type: SURAT_PENERIMAAN
+      title: Surat Penerimaan Mahasiswa Baru
+      letter-number: 047/PMB/XI/2026
+      subject: {name: Farhan Maulana Akbar, identifier: "PMB-2027-0163", identifier-label: No. Pendaftaran}
+      issue-date: 2026-12-02
+      body:
+        - "Berdasarkan hasil seleksi gelombang kedua, pendaftar berikut dinyatakan diterima sebagai mahasiswa baru Program Studi Sistem Informasi tahun akademik 2027/2028."
+        - "Daftar ulang dilakukan paling lambat 28 Februari 2027."
+      workflow: SINGLE
+      signers: [ketua]
+      outcome: PENDING
+    # The callback host does not resolve: the webhook fails and is listed on the Pengiriman page.
+    - external-reference: "pmb:pendaftar:demo-0011"
+      client: pmb
+      document-type: SURAT_PENERIMAAN
+      title: Surat Penerimaan Mahasiswa Baru
+      letter-number: 044/PMB/XI/2026
+      subject: {name: Putri Ayu Lestari, identifier: "PMB-2027-0138", identifier-label: No. Pendaftaran}
+      issue-date: 2026-11-22
+      body:
+        - "Berdasarkan hasil seleksi gelombang pertama, pendaftar berikut dinyatakan diterima sebagai mahasiswa baru Program Studi Sistem Informasi tahun akademik 2027/2028."
+        - "Daftar ulang dilakukan paling lambat 31 Januari 2027."
+      workflow: SINGLE
+      signers: [ketua]
+      outcome: SIGNED
+      callback-url: https://pmb.demo.invalid/tawqi/webhook
+    - external-reference: "siakad:surat:demo-0012"
+      client: siakad
+      document-type: SURAT_AKTIF_KULIAH
+      title: Surat Keterangan Aktif Kuliah
+      letter-number: 105/AKD/XII/2026
+      subject: {name: Nabila Khairunnisa, identifier: "2021110027", identifier-label: NIM}
+      issue-date: 2026-12-03
+      body:
+        - "Yang bertanda tangan di bawah ini menerangkan bahwa mahasiswa berikut terdaftar dan aktif mengikuti perkuliahan pada semester ganjil tahun akademik 2026/2027."
+        - "Surat keterangan ini dibuat untuk keperluan tunjangan orang tua."
+      workflow: SINGLE
+      signers: [kaak]
+      outcome: PENDING
+    - external-reference: "siakad:surat:demo-0013"
+      client: siakad
+      document-type: SURAT_PENGANTAR_MAGANG
+      title: Surat Pengantar Magang
+      letter-number: 106/AKD/XII/2026
+      subject: {name: Rizky Pratama, identifier: "2022110005", identifier-label: NIM}
+      issue-date: 2026-12-04
+      body:
+        - "Dengan hormat, kami mengajukan mahasiswa berikut untuk melaksanakan magang di PT Bank Syariah Nusantara, Divisi Teknologi Informasi, selama tiga bulan mulai 1 Februari 2027."
+        - "Magang ini merupakan bagian dari mata kuliah Kerja Praktik pada Program Studi Sistem Informasi."
+      workflow: SINGLE
+      signers: [kaprodi.si]
+      outcome: PENDING

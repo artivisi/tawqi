@@ -6,6 +6,9 @@ import id.artivisi.tawqi.TawqiTestConfig;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.repository.DocumentRepository;
+import id.artivisi.tawqi.repository.PortalAccountRepository;
+import id.artivisi.tawqi.repository.SignerCertificateRepository;
+import id.artivisi.tawqi.repository.SignerRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.service.VerificationService;
@@ -26,6 +29,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The stmik seed pack loads into an empty installation and produces real, verifiable documents. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -39,6 +43,7 @@ class DemoSeedTest {
     static void demo(DynamicPropertyRegistry r) {
         r.add("tawqi.demo.pack", () -> "stmik");
         r.add("tawqi.demo.credentials-file", CREDENTIALS::toString);
+        r.add("tawqi.portal.allowed-email-domains", () -> "test.local,demo.invalid");
     }
 
     @LocalServerPort
@@ -51,30 +56,51 @@ class DemoSeedTest {
     private VerificationService verificationService;
     @Autowired
     private ApiClientService apiClientService;
+    @Autowired
+    private SignerRepository signerRepository;
+    @Autowired
+    private SignerCertificateRepository certificateRepository;
+    @Autowired
+    private PortalAccountRepository accountRepository;
+    @Autowired
+    private TransactionTemplate tx;
 
     @Test
     void seedProducesEveryStatusWithValidSignatures() throws Exception {
         Map<String, Document> byRef = documentRepository.findAll().stream()
                 .collect(Collectors.toMap(Document::getExternalReference, Function.identity()));
 
-        assertThat(byRef).hasSize(9);
-        assertThat(byRef.get("silincah:surat:demo-0001").getStatus()).isEqualTo(DocumentStatus.SIGNED);
-        assertThat(byRef.get("silincah:surat:demo-0002").getStatus()).isEqualTo(DocumentStatus.PENDING);
-        assertThat(byRef.get("silincah:surat:demo-0003").getStatus()).isEqualTo(DocumentStatus.REJECTED);
-        assertThat(byRef.get("silincah:surat:demo-0004").getStatus()).isEqualTo(DocumentStatus.REVOKED);
-        assertThat(byRef.get("silincah:memo:demo-0006").getStatus()).isEqualTo(DocumentStatus.PENDING);
+        assertThat(byRef).hasSize(15);
+        assertThat(byRef.get("siakad:surat:demo-0001").getStatus()).isEqualTo(DocumentStatus.SIGNED);
+        assertThat(byRef.get("siakad:surat:demo-0002").getStatus()).isEqualTo(DocumentStatus.PENDING);
+        assertThat(byRef.get("siakad:surat:demo-0003").getStatus()).isEqualTo(DocumentStatus.REJECTED);
+        assertThat(byRef.get("siakad:surat:demo-0004").getStatus()).isEqualTo(DocumentStatus.REVOKED);
+        assertThat(byRef.get("siakad:memo:demo-0006").getStatus()).isEqualTo(DocumentStatus.PENDING);
         assertThat(byRef.get("kiosk:kiosk-01:demo:1").getRequestedByUnit()).isEqualTo("kiosk-01");
+        assertThat(byRef.get("kiosk:kiosk-01:demo:2").getStatus()).isEqualTo(DocumentStatus.REVOKED);
 
-        for (String ref : List.of("silincah:surat:demo-0001", "silincah:memo:demo-0005", "spmb:pendaftar:demo-0008",
+        tx.executeWithoutResult(st -> {
+            assertThat(signerRepository.findByUsernameAndDeletedAtIsNull("waket2").orElseThrow().getHolders()).isEmpty();
+            var kaprodi = signerRepository.findByUsernameAndDeletedAtIsNull("kaprodi.si").orElseThrow().getHolders();
+            assertThat(kaprodi).hasSize(2);
+            assertThat(kaprodi).filteredOn(h -> h.getEndedAt() != null).singleElement()
+                    .extracting(h -> h.getPortalAccount().getEmail()).isEqualTo("ahmad.fauzan@demo.invalid");
+            assertThat(certificateRepository.findAll()).filteredOn(c -> c.getHolder() != null
+                    && c.getHolder().getSigner().getUsername().equals("kaprodi.ti")).isEmpty();
+        });
+        assertThat(accountRepository.findByEmail("ahmad.fauzan@demo.invalid").orElseThrow().isAdmin()).isTrue();
+        assertThat(accountRepository.findByEmail("tik@demo.invalid").orElseThrow().isAdmin()).isTrue();
+
+        for (String ref : List.of("siakad:surat:demo-0001", "siakad:memo:demo-0005", "pmb:pendaftar:demo-0008",
                 "kiosk:kiosk-01:demo:1")) {
             var result = verificationService.verifyPdf(signingService.signedPdf(byRef.get(ref)));
             assertThat(result.valid()).as(ref).isTrue();
         }
-        assertThat(verificationService.verifyPdf(signingService.signedPdf(byRef.get("silincah:memo:demo-0005")))
+        assertThat(verificationService.verifyPdf(signingService.signedPdf(byRef.get("siakad:memo:demo-0005")))
                 .signatures()).hasSize(2);
 
         var verify = Http.client(port, "verify.test.local");
-        assertThat(verify.get().uri("/d/" + byRef.get("silincah:surat:demo-0001").getVerificationToken())
+        assertThat(verify.get().uri("/d/" + byRef.get("siakad:surat:demo-0001").getVerificationToken())
                 .retrieve().toEntity(String.class).getBody()).contains("Aisyah Putri Rahmawati", "Sah");
 
         List<String> credentials = Files.readAllLines(CREDENTIALS);

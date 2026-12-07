@@ -7,7 +7,7 @@ on:
       - 'docs/manual/**'
       - 'src/main/resources/templates/**'
       - 'src/main/resources/static/**'
-      - 'src/test/java/**/functional/**'
+      - 'src/main/resources/demo/**'
       - 'src/test/java/**/manual/**'
       - 'src/test/resources/manual/**'
       - '.github/workflows/publish-manual.yml'
@@ -36,9 +36,9 @@ jobs:
       - name: Install Playwright browser
         run: ./mvnw -q exec:java -Dexec.mainClass="com.microsoft.playwright.CLI" -Dexec.classpathScope=test -Dexec.args="install --with-deps chromium"
 
-      # Functional tests take the screenshots into target/user-manual/screenshots/.
+      # ManualScreenshotTest takes every screenshot on its own installation with demo data.
       - name: Capture screenshots
-        run: ./mvnw -B test -Dtest='*FunctionalTest'
+        run: ./mvnw -B test -Dtest=ManualScreenshotTest
 
       - name: Generate manual
         run: ./mvnw -B -q exec:java -Dexec.mainClass=id.artivisi.tawqi.manual.UserManualGenerator -Dexec.classpathScope=test

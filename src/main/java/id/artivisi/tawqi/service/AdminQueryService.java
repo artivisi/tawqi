@@ -430,8 +430,13 @@ public class AdminQueryService {
 
     // ---------------------------------------------------------------- audit log
 
+    /** {@code details} is the JSON for export; {@code fields} the same entries for display. */
     public record AuditRow(Instant createdAt, String entityType, UUID entityId, String action, String actor,
-                           String details, String ipAddress) {
+                           String details, List<AuditField> fields, String ipAddress) {
+    }
+
+    /** One detail entry: a text value as it is, any other value as JSON. */
+    public record AuditField(String name, String value) {
     }
 
     public record AuditFilter(LocalDate from, LocalDate to, String actor, String action) {
@@ -473,7 +478,16 @@ public class AdminQueryService {
 
     private List<AuditRow> auditRows(List<AuditEntry> entries) {
         return entries.stream().map(e -> new AuditRow(e.getCreatedAt(), e.getEntityType(), e.getEntityId(),
-                e.getAction(), e.getActor(), details(e.getDetails()), e.getIpAddress())).toList();
+                e.getAction(), e.getActor(), details(e.getDetails()), fields(e.getDetails()), e.getIpAddress()))
+                .toList();
+    }
+
+    private List<AuditField> fields(Map<String, Object> details) {
+        if (details == null) {
+            return List.of();
+        }
+        return details.entrySet().stream().map(d -> new AuditField(d.getKey(),
+                d.getValue() instanceof String text ? text : jsonMapper.writeValueAsString(d.getValue()))).toList();
     }
 
     private String details(Map<String, Object> details) {

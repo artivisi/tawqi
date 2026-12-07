@@ -14,32 +14,39 @@ import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 
 /**
- * Static checks on docs/manual, no infrastructure involved: every screenshot the manual
- * references is taken by some test, every diagram has its source and is shown, and every
- * chapter renders with working internal links.
+ * Static checks on docs/manual, no infrastructure involved: the screenshots the manual
+ * references are exactly those ManualScreenshotTest takes, every diagram has its source and is
+ * shown, and every chapter renders with working internal links.
  */
 class UserManualCoverageTest {
 
-    private static final Pattern TAKEN = Pattern.compile("manualScreenshot\\(\"([^\"]+)\"\\)");
+    private static final Pattern TAKEN = Pattern.compile("manualScreenshot\\(\"([^\"]+)\"");
+    private static final Path SCREENSHOT_TEST =
+            Path.of("src", "test", "java", "id", "artivisi", "tawqi", "manual", "ManualScreenshotTest.java");
 
     @Test
-    void everyReferencedScreenshotIsTakenByATest() throws IOException {
+    void screenshotsTakenAreExactlyThoseReferenced() throws IOException {
         Set<String> referenced = UserManualGenerator.referencedScreenshots(
                 UserManualGenerator.pages(UserManualGenerator.SOURCE));
-        Set<String> taken;
+        Set<String> taken = TAKEN.matcher(Files.readString(SCREENSHOT_TEST)).results()
+                .map(r -> "screenshots/" + r.group(1) + ".png").collect(Collectors.toSet());
+        assertThat(taken).as("screenshots taken by ManualScreenshotTest").isEqualTo(referenced);
+    }
+
+    @Test
+    void onlyManualScreenshotTestTakesScreenshots() throws IOException {
         try (Stream<Path> files = Files.walk(Path.of("src", "test", "java"))) {
-            taken = files.filter(p -> p.toString().endsWith(".java"))
-                    .flatMap(p -> {
+            List<Path> others = files.filter(p -> p.toString().endsWith(".java") && !p.endsWith(SCREENSHOT_TEST))
+                    .filter(p -> {
                         try {
-                            Matcher m = TAKEN.matcher(Files.readString(p));
-                            return m.results().map(r -> "screenshots/" + r.group(1) + ".png").toList().stream();
+                            return TAKEN.matcher(Files.readString(p)).find();
                         } catch (IOException e) {
                             throw new IllegalStateException(e);
                         }
                     })
-                    .collect(Collectors.toSet());
+                    .toList();
+            assertThat(others).as("test classes taking manual screenshots").isEmpty();
         }
-        assertThat(taken).as("screenshots taken by functional tests").containsAll(referenced);
     }
 
     @Test

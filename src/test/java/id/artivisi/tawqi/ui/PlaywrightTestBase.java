@@ -3,10 +3,17 @@ package id.artivisi.tawqi.ui;
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.BrowserContext;
 import com.microsoft.playwright.BrowserType;
+import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
 import com.microsoft.playwright.Playwright;
 import id.artivisi.tawqi.TawqiTestConfig;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import javax.imageio.ImageIO;
+import org.apache.pdfbox.Loader;
+import org.apache.pdfbox.pdmodel.PDDocument;
+import org.apache.pdfbox.rendering.PDFRenderer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -25,10 +32,12 @@ import org.springframework.test.context.ActiveProfiles;
 /**
  * Browser tests against the embedded server. Chromium resolves the installation's sign and
  * verify hostnames to 127.0.0.1, so requests carry the real Host and pass host routing.
+ * Screenshots for the user manual are taken only by
+ * {@code id.artivisi.tawqi.manual.ManualScreenshotTest}, on its own installation with demo data.
  *
  * <p>System properties: {@code -Dplaywright.headless=false}, {@code -Dplaywright.slowmo=200}.
- * Screenshots for the user manual go to {@code target/user-manual/screenshots/}; a failing
- * test leaves a screenshot and the page HTML in {@code target/playwright-debug/}.
+ * Manual screenshots go to {@code target/user-manual/screenshots/}; a failing test leaves a
+ * screenshot and the page HTML in {@code target/playwright-debug/}.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TawqiTestConfig.class)
@@ -37,6 +46,9 @@ public abstract class PlaywrightTestBase {
 
     public static final String SIGN_HOST = "sign.test.local";
     public static final String VERIFY_HOST = "verify.test.local";
+    /** Hosts of the user-manual installation (id.artivisi.tawqi.manual.ManualScreenshotTest). */
+    public static final String MANUAL_SIGN_HOST = "sign.stmik.tazkia.ac.id";
+    public static final String MANUAL_VERIFY_HOST = "verify.stmik.tazkia.ac.id";
     public static final Path MANUAL_SCREENSHOTS = Path.of("target", "user-manual", "screenshots");
     private static final Path DEBUG_DIR = Path.of("target", "playwright-debug");
 
@@ -62,8 +74,9 @@ public abstract class PlaywrightTestBase {
         browser = playwright.chromium().launch(new BrowserType.LaunchOptions()
                 .setHeadless(!"false".equals(System.getProperty("playwright.headless")))
                 .setSlowMo(Double.parseDouble(System.getProperty("playwright.slowmo", "0")))
-                .setArgs(List.of("--host-resolver-rules=MAP " + SIGN_HOST + " 127.0.0.1, MAP "
-                        + VERIFY_HOST + " 127.0.0.1")));
+                .setArgs(List.of("--host-resolver-rules=" + String.join(", ",
+                        List.of(SIGN_HOST, VERIFY_HOST, MANUAL_SIGN_HOST, MANUAL_VERIFY_HOST).stream()
+                                .map(h -> "MAP " + h + " 127.0.0.1").toList()))));
     }
 
     @AfterAll
@@ -105,12 +118,21 @@ public abstract class PlaywrightTestBase {
         }
     }
 
+    /** The installation's sign host, as configured in tawqi.hosts.sign for this test's context. */
+    protected String signHost() {
+        return SIGN_HOST;
+    }
+
+    protected String verifyHost() {
+        return VERIFY_HOST;
+    }
+
     protected String verifyUrl(String path) {
-        return "http://" + VERIFY_HOST + ":" + port + path;
+        return "http://" + verifyHost() + ":" + port + path;
     }
 
     protected String signUrl(String path) {
-        return "http://" + SIGN_HOST + ":" + port + path;
+        return "http://" + signHost() + ":" + port + path;
     }
 
     /**
@@ -125,16 +147,33 @@ public abstract class PlaywrightTestBase {
         page.fill("textarea[name=claims]", "{\"email\":\"" + mail + "\",\"email_verified\":" + verified
                 + (hd == null ? "" : ",\"hd\":\"" + hd + "\"") + "}");
         page.click("input[type=submit]");
-        page.waitForURL(url -> url.contains(SIGN_HOST) && !url.contains("/login/oauth2/"));
+        page.waitForURL(url -> url.contains(signHost()) && !url.contains("/login/oauth2/"));
     }
 
     /**
      * Screenshot for the user manual, referenced from docs/manual as
-     * {@code screenshots/<name>.png}. Full page, so the whole procedure step is visible.
+     * {@code screenshots/<name>.png}: what the browser window shows, as the reader sees it.
      */
     protected void manualScreenshot(String name) {
-        Path target = MANUAL_SCREENSHOTS.resolve(name + ".png");
-        page.screenshot(new Page.ScreenshotOptions().setPath(target).setFullPage(true));
+        page.screenshot(new Page.ScreenshotOptions().setPath(MANUAL_SCREENSHOTS.resolve(name + ".png")));
+    }
+
+    /** Screenshot of one part of the page, e.g. a form or a table, scrolled into view. */
+    protected void manualScreenshot(String name, Locator part) {
+        part.scrollIntoViewIfNeeded();
+        part.screenshot(new Locator.ScreenshotOptions().setPath(MANUAL_SCREENSHOTS.resolve(name + ".png")));
+    }
+
+    /** Image of one page (1-based) of a PDF, e.g. a document before and after signing. */
+    protected void manualScreenshot(String name, byte[] pdf, int pageNumber) {
+        try (PDDocument document = Loader.loadPDF(pdf)) {
+            BufferedImage image = new PDFRenderer(document).renderImageWithDPI(pageNumber - 1, 150);
+            Path target = MANUAL_SCREENSHOTS.resolve(name + ".png");
+            Files.createDirectories(target.getParent());
+            ImageIO.write(image, "png", target.toFile());
+        } catch (IOException e) {
+            throw new UncheckedIOException("Rendering page " + pageNumber + " of " + name, e);
+        }
     }
 
     private void captureDebug(String name) {

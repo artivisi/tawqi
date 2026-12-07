@@ -22,11 +22,11 @@
 
     <section class="status status-hero status-valid" th:if="${doc.signatureValid and !doc.revoked}" data-status="valid">
         <p class="status-label">Sah</p>
-        <p>Dokumen ini diterbitkan oleh <span th:text="${institutionName}">institusi</span> dan belum dicabut.</p>
+        <p>Dokumen ini diterbitkan oleh <span th:text="${institutionName}">institusi</span> dan masih berlaku.</p>
     </section>
 
     <section class="notice">
-        <p>Cocokkan data di bawah ini dengan dokumen kertas. Kode QR asli dapat disalin ke dokumen palsu,
+        <p>Cocokkan data di bawah ini dengan dokumen tercetak. Kode QR asli dapat disalin ke dokumen palsu,
             sehingga status sah saja belum cukup.</p>
     </section>
 
@@ -61,7 +61,7 @@
 
     <section class="card">
         <h2>PDF asli</h2>
-        <p>Untuk pemeriksaan yang lebih teliti, buka PDF asli dan bandingkan isinya dengan dokumen kertas.</p>
+        <p>Untuk pemeriksaan yang lebih teliti, buka PDF asli dan bandingkan isinya dengan dokumen tercetak.</p>
         <p><a class="button" th:href="@{/d/{t}/dokumen.pdf(t=${doc.verificationToken})}">Buka PDF asli</a></p>
     </section>
 

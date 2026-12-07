@@ -260,7 +260,7 @@ public class MailService {
             mail.setText(m.getBody());
             sender.send(mail);
         } catch (MailException e) {
-            error = e.getClass().getSimpleName() + ": " + e.getMessage();
+            error = Errors.describe(e);
         }
         String failure = error;
         int attemptsSoFar = m.getAttempts();

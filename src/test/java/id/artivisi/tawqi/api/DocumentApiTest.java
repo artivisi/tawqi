@@ -54,8 +54,8 @@ class DocumentApiTest {
     private Signer kaprodi;
     private Signer outsider;
     private Signer kiosk;
-    private String silincahKey;
-    private String silincahName;
+    private String siakadKey;
+    private String siakadName;
     private String kioskKey;
 
     @BeforeEach
@@ -67,8 +67,8 @@ class DocumentApiTest {
         outsider = fixtures.activePersonalSigner("Dr. Lain", "Ketua Program Studi MI", Set.of(letterType));
         kiosk = fixtures.activeInstitutionalSigner("Layanan Akademik Mandiri", "Bagian Akademik", Set.of(letterType));
         String suffix = UUID.randomUUID().toString().substring(0, 8);
-        silincahName = "silincah-" + suffix;
-        silincahKey = apiClientService.create(silincahName, Set.of(letterType),
+        siakadName = "siakad-" + suffix;
+        siakadKey = apiClientService.create(siakadName, Set.of(letterType),
                 Set.of(kaprodi.getUsername()), "test").apiKey();
         kioskKey = apiClientService.create("kiosk-" + suffix, Set.of(letterType),
                 Set.of(kiosk.getUsername()), "test").apiKey();
@@ -78,7 +78,7 @@ class DocumentApiTest {
 
     @Test
     void submitPollDownloadRoundTrip() {
-        ResponseEntity<Map> created = submit(silincahKey, submitMetadata());
+        ResponseEntity<Map> created = submit(siakadKey, submitMetadata());
         assertThat(created.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         Map<?, ?> body = created.getBody();
         assertThat(body.get("status")).isEqualTo("PENDING");
@@ -86,12 +86,12 @@ class DocumentApiTest {
         assertThat(created.getHeaders().getLocation()).hasToString("/api/v1/documents/" + body.get("id"));
         UUID id = UUID.fromString((String) body.get("id"));
 
-        assertThat(get(silincahKey, "/api/v1/documents/" + id + "/signed.pdf", byte[].class).getStatusCode())
+        assertThat(get(siakadKey, "/api/v1/documents/" + id + "/signed.pdf", byte[].class).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
 
         signingService.sign(id, kaprodi.getUsername(), "10.0.0.2");
 
-        ResponseEntity<Map> polled = get(silincahKey, "/api/v1/documents/" + id, Map.class);
+        ResponseEntity<Map> polled = get(siakadKey, "/api/v1/documents/" + id, Map.class);
         assertThat(polled.getBody().get("status")).isEqualTo("SIGNED");
         assertThat((List<Map<String, Object>>) polled.getBody().get("signers")).singleElement()
                 .satisfies(s -> {
@@ -104,7 +104,7 @@ class DocumentApiTest {
                     assertThat(s.get("rejectionKind")).isNull();
                 });
 
-        ResponseEntity<byte[]> pdf = get(silincahKey, "/api/v1/documents/" + id + "/signed.pdf", byte[].class);
+        ResponseEntity<byte[]> pdf = get(siakadKey, "/api/v1/documents/" + id + "/signed.pdf", byte[].class);
         assertThat(pdf.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(pdf.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PDF);
         assertThat(verificationService.verifyPdf(pdf.getBody()).valid()).isTrue();
@@ -115,7 +115,7 @@ class DocumentApiTest {
     /** The holder in term today, as the application prints it beside the signature. */
     @Test
     void positionReturnsHolderInTerm() {
-        ResponseEntity<Map> response = get(silincahKey, "/api/v1/positions/" + kaprodi.getUsername(), Map.class);
+        ResponseEntity<Map> response = get(siakadKey, "/api/v1/positions/" + kaprodi.getUsername(), Map.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getBody()).containsEntry("code", kaprodi.getUsername())
                 .containsEntry("title", "Ketua Program Studi SI");
@@ -131,7 +131,7 @@ class DocumentApiTest {
     /** Not granted to the client, or an institutional key: 404, as if it did not exist. */
     @Test
     void positionNotGrantedIsNotFound() {
-        assertThat(get(silincahKey, "/api/v1/positions/" + outsider.getUsername(), Map.class).getStatusCode())
+        assertThat(get(siakadKey, "/api/v1/positions/" + outsider.getUsername(), Map.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(get(kioskKey, "/api/v1/positions/" + kiosk.getUsername(), Map.class).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
@@ -141,8 +141,8 @@ class DocumentApiTest {
     void positionWithoutHolderInTermIsConflict() {
         String code = "waket3-" + UUID.randomUUID().toString().substring(0, 8);
         positionService.createPosition(new PositionService.NewPosition(code, "Wakil Ketua III", Set.of(letterType),
-                Set.of(silincahName)), "test", null);
-        ResponseEntity<Map> response = get(silincahKey, "/api/v1/positions/" + code, Map.class);
+                Set.of(siakadName)), "test", null);
+        ResponseEntity<Map> response = get(siakadKey, "/api/v1/positions/" + code, Map.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat((String) response.getBody().get("detail")).contains("has no holder in term on");
     }
@@ -152,8 +152,8 @@ class DocumentApiTest {
     void positionsListsGrantedPositionsOnly() {
         String code = "waket3-" + UUID.randomUUID().toString().substring(0, 8);
         positionService.createPosition(new PositionService.NewPosition(code, "Wakil Ketua III", Set.of(letterType),
-                Set.of(silincahName)), "test", null);
-        ResponseEntity<List> response = get(silincahKey, "/api/v1/positions", List.class);
+                Set.of(siakadName)), "test", null);
+        ResponseEntity<List> response = get(siakadKey, "/api/v1/positions", List.class);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         List<Map<String, Object>> positions = response.getBody();
         assertThat(positions).extracting(p -> p.get("code"))
@@ -170,14 +170,14 @@ class DocumentApiTest {
     void resubmissionReturnsExistingAndChangedContentConflicts() {
         Map<String, Object> metadata = submitMetadata();
         byte[] pdf = Fixtures.pdf(1);
-        ResponseEntity<Map> first = submit(silincahKey, metadata, pdf);
-        ResponseEntity<Map> again = submit(silincahKey, metadata, pdf);
+        ResponseEntity<Map> first = submit(siakadKey, metadata, pdf);
+        ResponseEntity<Map> again = submit(siakadKey, metadata, pdf);
         assertThat(first.getStatusCode()).isEqualTo(HttpStatus.CREATED);
         assertThat(again.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(again.getBody().get("id")).isEqualTo(first.getBody().get("id"));
 
         metadata.put("title", "Changed");
-        ResponseEntity<Map> changed = submit(silincahKey, metadata, pdf);
+        ResponseEntity<Map> changed = submit(siakadKey, metadata, pdf);
         assertThat(changed.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
         assertThat(changed.getHeaders().getContentType()).isEqualTo(MediaType.APPLICATION_PROBLEM_JSON);
     }
@@ -186,7 +186,7 @@ class DocumentApiTest {
     void missingFieldIsNamed() {
         Map<String, Object> metadata = submitMetadata();
         metadata.remove("issueDate");
-        ResponseEntity<Map> response = submit(silincahKey, metadata);
+        ResponseEntity<Map> response = submit(siakadKey, metadata);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().get("field")).isEqualTo("issueDate");
     }
@@ -195,7 +195,7 @@ class DocumentApiTest {
     void signerWithoutPlacementIsRejected() {
         Map<String, Object> metadata = submitMetadata();
         metadata.put("signers", List.of(Map.of("username", kaprodi.getUsername())));
-        ResponseEntity<Map> response = submit(silincahKey, metadata);
+        ResponseEntity<Map> response = submit(siakadKey, metadata);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().get("field")).isEqualTo("signers[0].signaturePlacement");
     }
@@ -204,21 +204,21 @@ class DocumentApiTest {
     void unknownFieldIsRejected() {
         Map<String, Object> metadata = submitMetadata();
         metadata.put("signaturePlacement", BOX);
-        assertThat(submit(silincahKey, metadata).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
+        assertThat(submit(siakadKey, metadata).getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
     }
 
     @Test
     void callbackMustBeHttps() {
         Map<String, Object> metadata = submitMetadata();
-        metadata.put("callbackUrl", "http://silincah.test.local/cb");
-        ResponseEntity<Map> response = submit(silincahKey, metadata);
+        metadata.put("callbackUrl", "http://siakad.test.local/cb");
+        ResponseEntity<Map> response = submit(siakadKey, metadata);
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().get("field")).isEqualTo("callbackUrl");
     }
 
     @Test
     void notAPdfIsRejected() {
-        ResponseEntity<Map> response = submit(silincahKey, submitMetadata(), "not a pdf".getBytes());
+        ResponseEntity<Map> response = submit(siakadKey, submitMetadata(), "not a pdf".getBytes());
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.BAD_REQUEST);
         assertThat(response.getBody().get("field")).isEqualTo("file");
     }
@@ -249,26 +249,26 @@ class DocumentApiTest {
     void documentTypeOutsideKeyScopeIs403() {
         Map<String, Object> metadata = submitMetadata();
         metadata.put("documentType", memoType);
-        assertThat(submit(silincahKey, metadata).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(submit(siakadKey, metadata).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void signerOutsideKeyScopeIs403() {
         Map<String, Object> metadata = submitMetadata();
         metadata.put("signers", List.of(Map.of("username", outsider.getUsername(), "signaturePlacement", BOX)));
-        assertThat(submit(silincahKey, metadata).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+        assertThat(submit(siakadKey, metadata).getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
     }
 
     @Test
     void otherClientsDocumentIs404() {
-        String id = (String) submit(silincahKey, submitMetadata()).getBody().get("id");
+        String id = (String) submit(siakadKey, submitMetadata()).getBody().get("id");
         assertThat(get(kioskKey, "/api/v1/documents/" + id, Map.class).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
     }
 
     @Test
     void otherClientsExternalReferenceIs409() {
         Map<String, Object> metadata = submitMetadata();
-        submit(silincahKey, metadata);
+        submit(siakadKey, metadata);
         Map<String, Object> kioskMetadata = signNowMetadata();
         kioskMetadata.put("externalReference", metadata.get("externalReference"));
         assertThat(signNow(kioskKey, kioskMetadata).getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
@@ -354,14 +354,14 @@ class DocumentApiTest {
 
     private Map<String, Object> submitMetadata() {
         Map<String, Object> m = new HashMap<>();
-        m.put("externalReference", "silincah:surat:" + UUID.randomUUID());
+        m.put("externalReference", "siakad:surat:" + UUID.randomUUID());
         m.put("documentType", letterType);
         m.put("title", "Surat Pengantar Magang - PT Contoh");
         m.put("subject", Map.of("name", "Aisyah", "identifier", "2021110001", "identifierLabel", "NIM"));
         m.put("issueDate", "2026-11-26");
         m.put("signers", List.of(Map.of("username", kaprodi.getUsername(), "signaturePlacement", BOX)));
         m.put("workflow", "SINGLE");
-        m.put("callbackUrl", "https://silincah.test.local/api/tawqi/callback");
+        m.put("callbackUrl", "https://siakad.test.local/api/tawqi/callback");
         return m;
     }
 
