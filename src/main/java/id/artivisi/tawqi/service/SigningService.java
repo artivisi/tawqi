@@ -162,9 +162,10 @@ public class SigningService {
             workflow.getSigningRequests().add(request);
         }
         SigningWorkflow savedWorkflow = signingWorkflowRepository.save(workflow);
-        // SINGLE has one request; SEQUENTIAL starts with the first.
-        events.publishEvent(new SignatureRequested(savedWorkflow.getSigningRequests().stream()
-                .filter(r -> r.getSequenceOrder() == 1).findFirst().orElseThrow().getId()));
+        // SINGLE has one request and SEQUENTIAL starts with the first; ANY_ORDER asks everyone now.
+        savedWorkflow.getSigningRequests().stream()
+                .filter(r -> cmd.workflow() == WorkflowType.ANY_ORDER || r.getSequenceOrder() == 1)
+                .forEach(r -> events.publishEvent(new SignatureRequested(r.getId())));
 
         audit(doc, "SUBMITTED", actor, ipAddress, Map.of(
                 "externalReference", doc.getExternalReference(),
@@ -194,7 +195,7 @@ public class SigningService {
         if (!READ_STATEMENT.equals(statement)) {
             throw new IllegalArgumentException("Signing needs the read-and-approve statement, got: " + statement);
         }
-        Document doc = document(documentId);
+        Document doc = lockedDocument(documentId);
         requireStatus(doc, DocumentStatus.PENDING);
         Signer signer = signerByUsername(signerUsername, "signer");
         SigningWorkflow workflow = workflow(doc);
@@ -240,7 +241,7 @@ public class SigningService {
         events.publishEvent(new SignatureMade(request.getId(), ipAddress));
         if (allSigned) {
             events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null, null));
-        } else {
+        } else if (workflow.getWorkflowType() == WorkflowType.SEQUENTIAL) {
             workflow.getSigningRequests().stream()
                     .filter(r -> r.getSequenceOrder() == request.getSequenceOrder() + 1)
                     .findFirst()
@@ -253,7 +254,7 @@ public class SigningService {
     @Transactional
     public Document reject(UUID documentId, String signerUsername, String reason, String ipAddress) {
         requireText(reason, "reason");
-        Document doc = document(documentId);
+        Document doc = lockedDocument(documentId);
         requireStatus(doc, DocumentStatus.PENDING);
         Signer signer = signerByUsername(signerUsername, "signer");
         SigningRequest request = pendingRequest(workflow(doc), signer, doc);
@@ -386,6 +387,11 @@ public class SigningService {
     // ---------------------------------------------------------------- reads
 
     @Transactional(readOnly = true)
+    private Document lockedDocument(UUID documentId) {
+        return documentRepository.findForUpdate(documentId)
+                .orElseThrow(() -> new NotFoundException("Document not found: " + documentId));
+    }
+
     public Document document(UUID documentId) {
         return documentRepository.findById(documentId)
                 .filter(d -> d.getDeletedAt() == null)
@@ -579,8 +585,8 @@ public class SigningService {
         if (workflow == WorkflowType.SINGLE && signerCount != 1) {
             throw new InvalidRequestException("signers", "SINGLE workflow takes exactly one signer, got " + signerCount);
         }
-        if (workflow == WorkflowType.SEQUENTIAL && signerCount < 2) {
-            throw new InvalidRequestException("signers", "SEQUENTIAL workflow takes two or more signers");
+        if (workflow != WorkflowType.SINGLE && signerCount < 2) {
+            throw new InvalidRequestException("signers", workflow + " workflow takes two or more signers");
         }
     }
 

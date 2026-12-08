@@ -15,6 +15,8 @@ import id.artivisi.tawqi.domain.SignerCertificate;
 import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.domain.SigningRequest;
 import id.artivisi.tawqi.domain.SigningRequestStatus;
+import id.artivisi.tawqi.domain.SigningWorkflow;
+import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.domain.WebhookDelivery;
 import id.artivisi.tawqi.repository.ApiClientRepository;
 import id.artivisi.tawqi.repository.AuditEntryRepository;
@@ -414,7 +416,8 @@ public class AdminQueryService {
                                  LocalDate issueDate, DocumentStatus status, String client, String externalReference,
                                  String requestedByUser, String requestedByUnit, Instant createdAt, Instant signedAt,
                                  Instant revokedAt, String revokedBy, String revocationReason, String verifyUrl,
-                                 String signedSha256, List<RequestRow> requests, List<WebhookRow> webhooks,
+                                 String signedSha256, WorkflowType workflow, List<RequestRow> requests,
+                                 List<WebhookRow> webhooks,
                                  List<MailRow> mails, List<AuditRow> audit) {
         public boolean revocable() {
             return status == DocumentStatus.SIGNED;
@@ -428,17 +431,17 @@ public class AdminQueryService {
     public DocumentDetail document(UUID id) {
         Document d = documentRepository.findById(id).filter(x -> x.getDeletedAt() == null)
                 .orElseThrow(() -> new NotFoundException("Document not found: " + id));
-        List<RequestRow> requests = workflowRepository.findByDocument(d)
-                .map(w -> requestRepository.findByWorkflowOrderBySequenceOrderAsc(w).stream().map(this::requestRow)
-                        .toList())
-                .orElse(List.of());
+        SigningWorkflow workflow = workflowRepository.findByDocument(d)
+                .orElseThrow(() -> new IllegalStateException("No workflow for document " + d.getDocumentCode()));
+        List<RequestRow> requests = requestRepository.findByWorkflowOrderBySequenceOrderAsc(workflow).stream()
+                .map(this::requestRow).toList();
         return new DocumentDetail(d.getId(), d.getDocumentCode(), d.getTitle(), d.getDocumentType().getName(),
                 d.getSubjectName(), d.getSubjectIdentifier(), d.getSubjectIdentifierLabel(), d.getIssueDate(),
                 d.getStatus(), d.getApiClient() == null ? d.getSubmittedBy() : d.getApiClient().getName(),
                 d.getExternalReference(), d.getRequestedByUser(), d.getRequestedByUnit(), d.getCreatedAt(),
                 d.getSignedAt(), d.getRevokedAt(), d.getRevokedBy(), d.getRevocationReason(),
                 "https://" + properties.hosts().verify() + "/d/" + d.getVerificationToken(), d.getSignedSha256(),
-                requests,
+                workflow.getWorkflowType(), requests,
                 webhookRepository.findByDocumentIdOrderByCreatedAtAsc(id).stream().map(this::webhookRow).toList(),
                 mailRepository.findByDocumentIdOrderByCreatedAtAsc(id).stream().map(this::mailRow).toList(),
                 auditRows(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("Document", id)));

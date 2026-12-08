@@ -69,7 +69,7 @@ public class PortalDocumentService {
             String sentBy, Instant receivedAt, DocumentStatus documentStatus,
             String signerUsername, String signerDisplayName, String position,
             int sequenceOrder, Stage stage, Instant signedAt, String rejectionReason,
-            List<OtherSigner> signers) {
+            WorkflowType workflow, List<OtherSigner> signers) {
     }
 
     /** Every signer of the document, in order. */
@@ -144,7 +144,7 @@ public class PortalDocumentService {
                 doc.getSubjectName(), doc.getSubjectIdentifierLabel(), doc.getSubjectIdentifier(), doc.getIssueDate(),
                 sentBy, r.getCreatedAt(), doc.getStatus(), signer.getUsername(), r.signerName(),
                 signer.getPosition(), r.getSequenceOrder(), stage(r, doc), r.getSignedAt(), r.getRejectionReason(),
-                signers);
+                r.getWorkflow().getWorkflowType(), signers);
     }
 
     private static Stage stage(SigningRequest r, Document doc) {

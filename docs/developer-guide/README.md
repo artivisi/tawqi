@@ -28,7 +28,7 @@ Pattern A uses personal signers, pattern B institutional signers; see `docs/sign
 The application generates the PDF; an official reviews and signs it in the Tawqi portal.
 
 1. Application submits the PDF with its signers and verification fields (`POST /documents`). Tawqi returns the document ID with status `PENDING`.
-2. Tawqi emails the official whose turn it is a link to `https://<sign-host>/dokumen/<document id>` (for `SEQUENTIAL`, the next official after each signature). The official signs or rejects in the portal after a Google login and a TOTP code (`docs/manual/02-penanda-tangan.md`). The application sends no notice of its own.
+2. Tawqi emails the official whose turn it is a link to `https://<sign-host>/dokumen/<document id>` (for `SEQUENTIAL`, the next official after each signature; for `ANY_ORDER`, every official at submission). The official signs or rejects in the portal after a Google login and a TOTP code (`docs/manual/02-penanda-tangan.md`). The application sends no notice of its own.
 3. Tawqi calls the application's webhook with the outcome.
 4. Application downloads the signed PDF (`GET /documents/{id}/signed.pdf`) and makes it available to its user.
 
@@ -85,9 +85,9 @@ The application signs with an institutional key at request time, with no officia
 | `subject` | Yes | Shown on the public verify page so a verifier can match the paper. Use the person the document is about |
 | `issueDate` | Yes | Shown on the verify page |
 | `subject.identifier`, `subject.identifierLabel` | Together or not at all | E.g. `"2021110001"` / `"NIM"`. Omit both for a unit subject such as an announcement |
-| `signers` | Yes | Position codes (or institutional key codes), each with its own `signaturePlacement`; order matters for `SEQUENTIAL`. A position code stays the same when the official holding it changes |
-| `signers[].signaturePlacement` | Yes | Box for that signer's visible signature, in PDF points from the bottom-left; `page` is 1-based, or negative from the end (`-1` = last page). The box must fit the page. The verification QR code is drawn in the first signer's box only; later signers' boxes carry name, position, institution and document code. The application reserves each box in its layout |
-| `workflow` | Yes | `SINGLE` (exactly one signer) or `SEQUENTIAL` (two or more) |
+| `signers` | Yes | Position codes (or institutional key codes), each with its own `signaturePlacement`; order is the signing order for `SEQUENTIAL` and has no effect for `ANY_ORDER`. A position code stays the same when the official holding it changes |
+| `signers[].signaturePlacement` | Yes | Box for that signer's visible signature, in PDF points from the bottom-left; `page` is 1-based, or negative from the end (`-1` = last page). The box must fit the page. The verification QR code is drawn only in the box of the first signature applied (for `ANY_ORDER`, whoever signs first); later boxes carry name, position, institution and document code. The application reserves each box in its layout |
+| `workflow` | Yes | `SINGLE` (exactly one signer), `SEQUENTIAL` (two or more, in the order of `signers`) or `ANY_ORDER` (two or more, all asked at submission, signing in any order). The document is `SIGNED`, and the webhook sent, after the last signature; one rejection ends it as `REJECTED` |
 | `callbackUrl` | Yes | Webhook target, must be HTTPS |
 
 No field has a default. A missing or invalid field returns `400` naming the field; an unknown field is also `400`. The `metadata` part must be sent with `Content-Type: application/json`, the `file` part as an unencrypted PDF.
@@ -185,6 +185,6 @@ Refinements made during implementation, already reflected above:
 
 - `signaturePlacement` moved from the top level into each `signers[]` entry of `POST /documents` (and `POST /batches`), so each signer of a `SEQUENTIAL` document gets its own box. `sign-now` keeps it at the top level.
 - `requestedBy` on `sign-now` is an object, `{ "user", "unit" }`.
-- `SINGLE` takes exactly one signer and `SEQUENTIAL` two or more.
+- `SINGLE` takes exactly one signer, `SEQUENTIAL` and `ANY_ORDER` two or more.
 - Unknown JSON fields are rejected with `400`.
 - Resubmissions return `200`, first submissions `201`.

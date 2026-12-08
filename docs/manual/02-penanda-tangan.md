@@ -42,7 +42,7 @@ Pejabat dengan dua jabatan, misalnya Wakil Ketua I dan Ketua Program Studi, meng
 
 ## 3. Menandatangani dokumen
 
-Saat sebuah dokumen menunggu tanda tangan, Tawqi mengirim email berisi jenis dokumen, judul, nama pemilik dokumen, aplikasi pengirim, dan tautan ke dokumen. Pada alur berurutan, email dikirim setelah penanda tangan sebelumnya selesai.
+Saat sebuah dokumen menunggu tanda tangan, Tawqi mengirim email berisi jenis dokumen, judul, nama pemilik dokumen, aplikasi pengirim, dan tautan ke dokumen. Pada alur berurutan, email dikirim setelah penanda tangan sebelumnya selesai. Pada alur tanpa urutan, semua penanda tangan menerima email saat dokumen dikirim, dan halaman dokumen mencantumkan "Semua penanda tangan dapat menandatangani tanpa menunggu urutan."
 
 1. Buka tautan di email, atau buka menu **Dokumen**.
 
@@ -68,7 +68,7 @@ PDF sebelum ditandatangani (kiri) dan sesudah ditandatangani (kanan):
 
 ![PDF sebelum ditandatangani](screenshots/penanda-tangan/pdf-sebelum.png) ![PDF sesudah ditandatangani](screenshots/penanda-tangan/pdf-sesudah.png)
 
-Isi dokumen tidak berubah. Tawqi menambahkan kotak tanda tangan berisi kode QR verifikasi, nama dan jabatan penanda tangan, nama institusi, dan kode dokumen. Letak kotak ditentukan aplikasi pengirim, biasanya di bawah tanggal pada halaman terakhir. Pada dokumen dengan beberapa penanda tangan, kode QR hanya ada di kotak penanda tangan pertama.
+Isi dokumen tidak berubah. Tawqi menambahkan kotak tanda tangan berisi kode QR verifikasi, nama dan jabatan penanda tangan, nama institusi, dan kode dokumen. Letak kotak ditentukan aplikasi pengirim, biasanya di bawah tanggal pada halaman terakhir. Pada dokumen dengan beberapa penanda tangan, kode QR hanya ada di kotak tanda tangan yang dibubuhkan pertama.
 
 Setiap tanda tangan dilaporkan lewat email ke pemilik akun, berisi judul dan kode dokumen, waktu, dan alamat IP. Jika ada email tanda tangan untuk dokumen yang tidak ditandatangani sendiri, segera hubungi admin untuk mencabut sertifikat.
 

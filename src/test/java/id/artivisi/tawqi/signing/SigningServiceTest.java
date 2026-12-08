@@ -1,6 +1,7 @@
 package id.artivisi.tawqi.signing;
 
 import static id.artivisi.tawqi.support.Fixtures.BOX_LEFT;
+import static id.artivisi.tawqi.support.Fixtures.BOX_MIDDLE;
 import static id.artivisi.tawqi.support.Fixtures.BOX_RIGHT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -10,10 +11,12 @@ import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.domain.AuditEntry;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
+import id.artivisi.tawqi.domain.MailMessage;
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.AuditEntryRepository;
+import id.artivisi.tawqi.repository.MailMessageRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
@@ -31,6 +34,11 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -67,6 +75,8 @@ class SigningServiceTest {
     private JdbcTemplate jdbc;
     @Autowired
     private PositionService positionService;
+    @Autowired
+    private MailMessageRepository mailRepository;
 
     private String letterType;
     private String memoType;
@@ -112,6 +122,92 @@ class SigningServiceTest {
 
         assertThat(Fixtures.readQrCode(pdf)).isEqualTo("https://verify.test.local/d/" + doc.getVerificationToken());
         assertThat(verificationService.verifyByToken(doc.getVerificationToken()).valid()).isTrue();
+    }
+
+    /** ANY_ORDER: everyone is asked on submission, signs in any order, all signatures validate. */
+    @Test
+    void anyOrderSignersSignInAnyOrder() {
+        Signer ketua = fixtures.activePersonalSigner("Prof. Hasan", "Ketua", Set.of(letterType));
+        Commands.Submit cmd = submit(letterType, WorkflowType.ANY_ORDER, List.of(
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT),
+                new Commands.SignerAssignment(ketua.getUsername(), BOX_MIDDLE)));
+        Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
+
+        assertThat(mailRepository.findByDocumentIdOrderByCreatedAtAsc(doc.getId()))
+                .filteredOn(m -> m.getKind() == MailMessage.Kind.SIGNATURE_REQUESTED)
+                .hasSize(3);
+
+        signingService.sign(doc.getId(), ketua.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
+        assertThat(signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.3")
+                .getStatus()).isEqualTo(DocumentStatus.PENDING);
+        Document signed = signingService.sign(doc.getId(), wakilKetua.getUsername(), SigningService.READ_STATEMENT, "10.0.0.4");
+        assertThat(signed.getStatus()).isEqualTo(DocumentStatus.SIGNED);
+
+        byte[] pdf = signingService.signedPdf(signed);
+        VerificationResult result = verificationService.verifyPdf(pdf);
+        assertThat(result.valid()).as(String.valueOf(result.problem())).isTrue();
+        assertThat(result.signatures()).hasSize(3).allSatisfy(s -> assertThat(s.signatureValid()).isTrue());
+        // Signatures appear in the order applied; the QR code is in the first one applied.
+        assertThat(result.signatures().get(0).signerSubject()).contains("CN=Prof. Hasan");
+        assertThat(Fixtures.readQrCode(pdf)).isEqualTo("https://verify.test.local/d/" + doc.getVerificationToken());
+        assertThat(verificationService.verifyByToken(doc.getVerificationToken()).valid()).isTrue();
+    }
+
+    @Test
+    void anyOrderNeedsTwoSigners() {
+        Commands.Submit cmd = submit(letterType, WorkflowType.ANY_ORDER,
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT)));
+        assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
+                .isInstanceOf(InvalidRequestException.class)
+                .hasMessageContaining("ANY_ORDER workflow takes two or more signers");
+    }
+
+    /** One rejection ends an ANY_ORDER document for every signer, including one who already signed. */
+    @Test
+    void anyOrderRejectionEndsTheDocument() {
+        Signer ketua = fixtures.activePersonalSigner("Prof. Hasan", "Ketua", Set.of(letterType));
+        Document doc = signingService.submit(submit(letterType, WorkflowType.ANY_ORDER, List.of(
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT),
+                new Commands.SignerAssignment(ketua.getUsername(), BOX_MIDDLE))), null, "siakad", "10.0.0.1").document();
+
+        signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
+        assertThat(signingService.reject(doc.getId(), ketua.getUsername(), "Tanggal salah", "10.0.0.3").getStatus())
+                .isEqualTo(DocumentStatus.REJECTED);
+        assertThatThrownBy(() -> signingService.sign(doc.getId(), wakilKetua.getUsername(),
+                SigningService.READ_STATEMENT, "10.0.0.4"))
+                .isInstanceOf(ConflictException.class)
+                .hasMessageContaining("is REJECTED");
+    }
+
+    /** Two officials signing one ANY_ORDER document at the same moment: both signatures end up in the PDF. */
+    @Test
+    void concurrentAnyOrderSignaturesAreBothApplied() throws Exception {
+        Document doc = signingService.submit(submit(letterType, WorkflowType.ANY_ORDER, List.of(
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1")
+                .document();
+
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            List<Future<Document>> results = List.of(kaprodi, wakilKetua).stream()
+                    .map(s -> pool.submit(() -> {
+                        start.await();
+                        return signingService.sign(doc.getId(), s.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
+                    }))
+                    .toList();
+            start.countDown();
+            for (Future<Document> f : results) {
+                f.get(60, TimeUnit.SECONDS);
+            }
+        }
+
+        Document signed = signingService.document(doc.getId());
+        assertThat(signed.getStatus()).isEqualTo(DocumentStatus.SIGNED);
+        VerificationResult result = verificationService.verifyPdf(signingService.signedPdf(signed));
+        assertThat(result.valid()).as(String.valueOf(result.problem())).isTrue();
+        assertThat(result.signatures()).hasSize(2).allSatisfy(s -> assertThat(s.signatureValid()).isTrue());
     }
 
     /** The certificate of a personal signer expires at the end of the SK term, in the institution's zone. */

@@ -160,7 +160,7 @@ Per Desember 2026, Tawqi sudah terinstal di STMIK Tazkia (`sign.stmik.tazkia.ac.
 
 | Bagian | Status |
 |---|---|
-| Pengiriman dokumen, penandatanganan tunggal dan berurutan, penolakan, _webhook_, pencabutan dokumen | Fase testing |
+| Pengiriman dokumen, penandatanganan tunggal, berurutan, dan tanpa urutan, penolakan, _webhook_, pencabutan dokumen | Fase testing |
 | Portal pejabat: login Google, aktivasi, kode _authenticator_, laporan email | Fase testing |
 | Halaman admin: jabatan, pemegang jabatan dari SK, aplikasi, tanda tangan otomatis, _audit log_ | Fase testing |
 | `sign-now` dan pencabutan dokumen untuk anjungan | Fase testing |

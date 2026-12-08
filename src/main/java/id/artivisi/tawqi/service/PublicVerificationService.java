@@ -3,12 +3,14 @@ package id.artivisi.tawqi.service;
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
+import id.artivisi.tawqi.domain.SigningRequest;
 import id.artivisi.tawqi.domain.SigningRequestStatus;
 import id.artivisi.tawqi.repository.DocumentRepository;
 import id.artivisi.tawqi.repository.SigningWorkflowRepository;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -130,6 +132,7 @@ public class PublicVerificationService {
                 .orElseThrow(() -> new IllegalStateException("No workflow for document " + doc.getDocumentCode()))
                 .getSigningRequests().stream()
                 .filter(r -> r.getStatus() == SigningRequestStatus.SIGNED)
+                .sorted(Comparator.comparing(SigningRequest::getSignedAt))
                 .map(r -> new SignerView(r.signerName(), r.signerTitle(), r.getSignedAt()))
                 .toList();
         VerificationResult check = verificationService.verifyPdf(storageService.read(doc.getSignedStoragePath()));

@@ -41,6 +41,7 @@ public class Fixtures {
 
     public static final SignaturePlacement BOX_RIGHT = new SignaturePlacement(-1, 380, 90, 180, 70);
     public static final SignaturePlacement BOX_LEFT = new SignaturePlacement(-1, 50, 90, 180, 70);
+    public static final SignaturePlacement BOX_MIDDLE = new SignaturePlacement(-1, 215, 180, 180, 70);
 
     private final DocumentTypeRepository documentTypeRepository;
     private final SignerService signerService;

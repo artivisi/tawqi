@@ -52,6 +52,7 @@
 
     <section class="card">
         <h2>Penanda tangan</h2>
+        <p class="muted" th:if="${doc.workflow().name() == 'ANY_ORDER'}" data-workflow="ANY_ORDER">Semua penanda tangan dapat menandatangani tanpa menunggu urutan.</p>
         <ol class="signers">
             <li th:each="r : ${doc.requests()}">
                 <p class="signer-name" th:text="${r.displayName()}">Nama</p>

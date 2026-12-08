@@ -71,7 +71,7 @@ Aplikasi tidak pernah menandatangani dengan _private key_ pejabat, walaupun peja
 | Waktu | Menit sampai hari, bergantung pejabat | Milidetik |
 | Contoh | Surat penerimaan, SK, surat pengantar | Surat aktif kuliah dari Anjungan Cetak Mandiri |
 
-Pada pola A, dokumen dapat ditandatangani beberapa pejabat berurutan. Tawqi mengirim dokumen ke pejabat berikutnya setelah pejabat sebelumnya selesai.
+Pada pola A, dokumen dapat ditandatangani beberapa pejabat. Aplikasi pengirim memilih salah satu alur: berurutan, yaitu Tawqi mengirim dokumen ke pejabat berikutnya setelah pejabat sebelumnya selesai, atau tanpa urutan, yaitu semua pejabat menerima dokumen sejak dikirim dan menandatangani kapan saja. Pada kedua alur, dokumen selesai setelah semua pejabat menandatangani, dan satu penolakan mengakhiri dokumen.
 
 ## Peran
 
