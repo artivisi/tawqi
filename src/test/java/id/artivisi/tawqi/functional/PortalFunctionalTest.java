@@ -10,6 +10,7 @@ import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.repository.ApiClientRepository;
+import id.artivisi.tawqi.repository.AuditEntryRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.Commands;
@@ -59,6 +60,8 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     private ApiClientRepository apiClientRepository;
     @Autowired
     private TransactionTemplate tx;
+    @Autowired
+    private AuditEntryRepository auditRepository;
 
     private String letterType;
     private String email;
@@ -127,12 +130,19 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         // The activation code used the current step; the next one is the step after it.
         long used = accountRepository.findByEmail(email).orElseThrow().getTotpLastStep();
         String code = Totp.code(secret, used + 1);
+        String statement = page.locator("form[action$=tandatangan] [data-statement]").textContent();
         page.check("input[name=setuju]");
         page.fill("form[action$=tandatangan] #kode", code);
         page.click("form[action$=tandatangan] button[type=submit]");
 
         assertThat(page.locator("[data-status=signed]")).isVisible();
         assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.SIGNED);
+        // The audit entry carries the statement exactly as the page showed it, beside the hash of the PDF shown.
+        var signedEntry = auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("Document", doc.getId())
+                .stream().filter(e -> e.getAction().equals("SIGNED")).findFirst().orElseThrow();
+        assertThat(signedEntry.getDetails()).containsEntry("statement", statement);
+        assertThat(statement).isEqualTo(SigningService.READ_STATEMENT);
+        assertThat(signedEntry.getDetails()).containsKey("inputSha256");
         String signedNotice = await().atMost(Duration.ofSeconds(20))
                 .until(() -> Mailbox.to(email).stream()
                         .filter(mail -> mail.subject().equals("Sudah ditandatangani: " + doc.getTitle())).toList(),
@@ -214,7 +224,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         page.navigate(signUrl("/dokumen/" + doc.getId()));
         assertThat(page.locator("form[action$=tandatangan]")).hasCount(0);
 
-        signingService.sign(doc.getId(), first.getUsername(), "10.0.0.2");
+        signingService.sign(doc.getId(), first.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         await().atMost(Duration.ofSeconds(20)).until(() -> Mailbox.to(email).stream()
                 .anyMatch(mail -> mail.subject().equals("Menunggu tanda tangan: Surat Tugas Bersama")));
         page.navigate(signUrl("/dokumen"));

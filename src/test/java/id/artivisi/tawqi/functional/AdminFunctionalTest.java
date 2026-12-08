@@ -228,7 +228,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         signerService.issueHolderCertificate(next, "test");
         Document resubmitted = signingService.submit(submit(position, "Kirim ulang " + id), null, "siakad",
                 "10.0.0.1").document();
-        signingService.sign(resubmitted.getId(), position.getUsername(), "10.0.0.2");
+        signingService.sign(resubmitted.getId(), position.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         assertThat(signingService.document(resubmitted.getId()).getStatus()).isEqualTo(DocumentStatus.SIGNED);
         List<UUID> signedByNext = tx.execute(st -> signingRequestRepository.findByHolderAndStatus(
                 holderRepository.findById(next.getId()).orElseThrow(), SigningRequestStatus.SIGNED)
@@ -318,7 +318,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
                 List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
-        signingService.sign(doc.getId(), signer.getUsername(), "10.0.0.2");
+        signingService.sign(doc.getId(), signer.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         loginAsAdmin();
 
         page.navigate(signUrl("/admin/dokumen?q=" + doc.getDocumentCode()));
@@ -369,6 +369,9 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         googleLogin("sub-" + officialEmail, officialEmail, true, "test.local");
         assertThat(page.navigate(signUrl("/admin")).status()).isEqualTo(403);
         assertThat(page.navigate(signUrl("/admin/pejabat")).status()).isEqualTo(403);
+        assertThat(page.locator("[data-needed-role]")).hasAttribute("data-needed-role", "ADMIN");
+        assertThat(page.locator("[data-needed-role]")).containsText("tidak memiliki peran tersebut");
+        assertThat(page.locator("button[name=peran]")).hasCount(0);
 
         context.clearCookies();
         loginAsAdmin();
@@ -406,6 +409,58 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         UUID accountId = accountRepository.findByEmail(email).orElseThrow().getId();
         assertThat(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PortalAccount", accountId))
                 .extracting(e -> e.getAction()).containsSubsequence("ROLE_SWITCHED", "ROLE_SWITCHED");
+    }
+
+    /**
+     * An admin who appoints themselves gets the official role in the running session: the role
+     * switch appears at once and leads to activation, with no new login.
+     */
+    @Test
+    void adminAppointingThemselvesActivatesWithoutNewLogin() {
+        Signer position = adminService.createPosition(new PositionService.NewPosition("waket1-" + id, "Wakil Ketua I",
+                Set.of(letterType), Set.of()), "test", null);
+        loginAsAdmin();
+        assertThat(page.locator(".role-switch")).hasCount(0);
+
+        page.navigate(signUrl("/admin/penanda-tangan/" + position.getId()));
+        page.setInputFiles("#skFile", new FilePayload("sk-uji.pdf", "application/pdf", Fixtures.pdf(1)));
+        page.fill("#email", adminEmail);
+        page.fill("#displayName", "Endy Muhardin");
+        page.fill("#nip", "UJI-0001");
+        page.fill("#skNumber", "UJI/001/SK/STMIK-TZ/XII/2026");
+        page.fill("#skDate", LocalDate.now().toString());
+        page.fill("#termStart", LocalDate.now().toString());
+        page.fill("#termEnd", LocalDate.now().plusMonths(2).toString());
+        page.check("input[name=emailNamedInSk]");
+        page.click("[data-section=appoint] button[type=submit]");
+
+        assertThat(page.locator("[data-flash=done]")).containsText("ubah peran ke Pejabat");
+        assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "ADMIN");
+        page.click(".role-switch button[value=SIGNER]");
+        assertThat(page).hasURL(signUrl("/aktivasi"));
+        assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "SIGNER");
+    }
+
+    /**
+     * An admin appointed by someone else while signed in is refused the official's pages with a
+     * page that names the needed role and offers the switch, instead of a generic error.
+     */
+    @Test
+    void adminAppointedDuringSessionIsOfferedTheSwitch() {
+        Signer position = adminService.createPosition(new PositionService.NewPosition("kaak-" + id,
+                "Kepala Bagian Administrasi Akademik dan Kemahasiswaan", Set.of(letterType), Set.of()), "test", null);
+        loginAsAdmin();
+        fixtures.appoint(position, adminEmail, "Wahyudin", LocalDate.now(), LocalDate.now().plusMonths(2));
+
+        assertThat(page.navigate(signUrl("/aktivasi")).status()).isEqualTo(403);
+        assertThat(page.locator("[data-needed-role]")).hasAttribute("data-needed-role", "SIGNER");
+        assertThat(page.locator("[data-needed-role]")).containsText("sedang bertindak sebagai Admin");
+        page.click("button[name=peran][value=SIGNER]");
+        assertThat(page).hasURL(signUrl("/aktivasi"));
+
+        UUID accountId = accountRepository.findByEmail(adminEmail).orElseThrow().getId();
+        assertThat(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PortalAccount", accountId))
+                .extracting(e -> e.getAction()).contains("ROLE_SWITCHED");
     }
 
     /** A person cannot switch to a role they do not hold. */

@@ -91,12 +91,12 @@ class SigningServiceTest {
         assertThat(doc.getDocumentCode()).matches("TQ-\\d{4}-\\d{5}");
         assertThat(doc.getVerificationToken()).matches("[A-Za-z0-9_-]{22}");
 
-        assertThatThrownBy(() -> signingService.sign(doc.getId(), wakilKetua.getUsername(), "10.0.0.2"))
+        assertThatThrownBy(() -> signingService.sign(doc.getId(), wakilKetua.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2"))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("earlier signer");
 
-        signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2");
-        Document signed = signingService.sign(doc.getId(), wakilKetua.getUsername(), "10.0.0.3");
+        signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
+        Document signed = signingService.sign(doc.getId(), wakilKetua.getUsername(), SigningService.READ_STATEMENT, "10.0.0.3");
         assertThat(signed.getStatus()).isEqualTo(DocumentStatus.SIGNED);
         assertThat(signed.getSignedAt()).isNotNull();
 
@@ -125,6 +125,18 @@ class SigningServiceTest {
                 .isEqualTo(termEnd.plusDays(1).atStartOfDay(JAKARTA).toInstant().minusSeconds(1));
     }
 
+    /** Signing needs the read-and-approve statement shown on the sign form, word for word. */
+    @Test
+    void signingWithoutTheReadStatementIsRefused() {
+        Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1")
+                .document();
+        assertThatThrownBy(() -> signingService.sign(doc.getId(), kaprodi.getUsername(), "Saya setuju.", "10.0.0.2"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("read-and-approve statement");
+        assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.PENDING);
+    }
+
     /** The term in the SK is counted by the institution's date, not UTC: no holder in term until tomorrow. */
     @Test
     void positionWithoutHolderInTermIsRefused() {
@@ -146,7 +158,7 @@ class SigningServiceTest {
         jdbc.update("UPDATE signer_certificates SET expires_at = now() - interval '1 minute' "
                 + "WHERE signer_id = ? AND active", kaprodi.getId());
 
-        assertThatThrownBy(() -> signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2"))
+        assertThatThrownBy(() -> signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2"))
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("expired at");
         assertThat(signingService.document(doc.getId()).getStatus()).isEqualTo(DocumentStatus.PENDING);
@@ -304,7 +316,7 @@ class SigningServiceTest {
     private Document signedSingle() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
                 List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1").document();
-        return signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2");
+        return signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
     }
 
     private static Commands.Submit submit(String type, WorkflowType workflow, List<Commands.SignerAssignment> signers) {

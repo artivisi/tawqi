@@ -179,7 +179,7 @@ public class DemoSeeder implements ApplicationRunner {
 
         return switch (d.outcome()) {
             case PENDING -> doc;
-            case PARTIALLY_SIGNED -> signingService.sign(doc.getId(), d.signers().getFirst(), IP);
+            case PARTIALLY_SIGNED -> signingService.sign(doc.getId(), d.signers().getFirst(), SigningService.READ_STATEMENT, IP);
             case SIGNED -> signAll(doc, d);
             case REJECTED -> signingService.reject(doc.getId(), d.signers().getFirst(), d.reason(), IP);
             case REVOKED -> signingService.revoke(signAll(doc, d).getId(), d.reason(), client.getName(), IP);
@@ -189,7 +189,7 @@ public class DemoSeeder implements ApplicationRunner {
     private Document signAll(Document doc, DemoSeed.DocumentSeed d) {
         Document current = doc;
         for (String signer : d.signers()) {
-            current = signingService.sign(doc.getId(), signer, IP);
+            current = signingService.sign(doc.getId(), signer, SigningService.READ_STATEMENT, IP);
         }
         return current;
     }

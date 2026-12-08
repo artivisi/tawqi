@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Akses ditolak</title>
+    <link rel="stylesheet" th:href="@{/css/tawqi.css}">
+    <link rel="stylesheet" th:href="@{/css/theme.css}">
+</head>
+<body class="public">
+<main class="wrap">
+    <section class="status status-unknown" th:attr="data-needed-role=${neededRole}">
+        <p class="status-label">Akses ditolak</p>
+        <th:block th:switch="${neededRole}">
+            <p th:case="'SIGNER'">Halaman ini untuk peran Pejabat.</p>
+            <p th:case="'ADMIN'">Halaman ini untuk peran Admin.</p>
+            <p th:case="*">Akun ini tidak memiliki izin untuk tindakan tersebut.</p>
+        </th:block>
+        <th:block th:if="${neededRole != null}">
+            <p th:if="${canSwitch}">
+                Akun <span th:text="${userEmail}">nama@institusi.ac.id</span> sedang bertindak sebagai
+                <span th:text="${activeRole == 'ADMIN'} ? 'Admin' : 'Pejabat'">Admin</span>.
+                Ubah peran untuk membuka halaman ini.</p>
+            <p th:unless="${canSwitch}">
+                Akun <span th:text="${userEmail}">nama@institusi.ac.id</span> tidak memiliki peran tersebut.
+                Hubungi admin bila Anda sudah ditetapkan sebagai pemegang jabatan atau sebagai admin.</p>
+        </th:block>
+        <form th:if="${canSwitch}" method="post" th:action="@{/peran}">
+            <button type="submit" class="button" name="peran" th:value="${neededRole}"
+                    th:text="${neededRole == 'ADMIN'} ? 'Bertindak sebagai Admin' : 'Bertindak sebagai Pejabat'">
+                Bertindak sebagai Pejabat</button>
+        </form>
+        <form method="post" th:action="@{/keluar}">
+            <a th:href="@{/}">Kembali ke halaman awal</a> ·
+            <button type="submit" class="link-button">Keluar</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

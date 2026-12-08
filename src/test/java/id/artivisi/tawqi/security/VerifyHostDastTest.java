@@ -57,6 +57,6 @@ class VerifyHostDastTest extends ZapDastTestBase {
                 List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT)),
                 WorkflowType.SINGLE, "https://client.dast.local/cb", "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "dast", "127.0.0.1").document();
-        return signingService.sign(doc.getId(), signer.getUsername(), "127.0.0.1");
+        return signingService.sign(doc.getId(), signer.getUsername(), SigningService.READ_STATEMENT, "127.0.0.1");
     }
 }

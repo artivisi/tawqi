@@ -4,7 +4,7 @@ Admin Tawqi ditunjuk institusi, misalnya dari bagian kepegawaian atau unit TI. A
 
 Halaman admin ada di `sign.<domain institusi>/admin`. Admin masuk dengan akun Google institusi, sama seperti pejabat.
 
-Admin yang juga pejabat bertindak dalam satu peran pada satu waktu. Setelah masuk, peran awalnya Pejabat: hanya dokumen dan aktivasi yang terbuka. Pilihan "Bertindak sebagai" di kepala halaman memindahkan peran ke Admin, dan sebaliknya. Halaman peran yang tidak aktif ditolak, dan setiap perpindahan peran tercatat di _audit log_ (`ROLE_SWITCHED`).
+Admin yang juga pejabat bertindak dalam satu peran pada satu waktu. Setelah masuk, peran awalnya Pejabat: hanya dokumen dan aktivasi yang terbuka. Pilihan "Bertindak sebagai" di kepala halaman memindahkan peran ke Admin, dan sebaliknya. Halaman peran yang tidak aktif ditolak dengan keterangan peran yang dibutuhkan halaman tersebut dan tombol untuk pindah peran. Setiap perpindahan peran tercatat di _audit log_ (`ROLE_SWITCHED`).
 
 ![Pilihan peran](screenshots/admin/pilih-peran.png)
 
@@ -81,6 +81,8 @@ Daftar pemegang di halaman jabatan memuat pemegang saat ini dan pemegang sebelum
 ![Pemegang jabatan saat ini dan sebelumnya](screenshots/admin/jabatan-detail.png)
 
 Tawqi mengirim email undangan aktivasi ke pejabat. Pemegang berstatus "Menunggu aktivasi" sampai pejabat menyelesaikan aktivasi (`02-penanda-tangan.md`, bagian 1). Pada saat itu _private key_ pejabat dibuat dan sertifikat atas nama pejabat, jabatan, dan institusi terbit, berlaku sampai akhir masa jabatan. Setiap aktivasi dilaporkan lewat email ke pejabat dan ke alamat IT dan SDM yang ditetapkan instalasi (`tawqi.mail.security-notice-recipients`).
+
+Admin yang menetapkan dirinya sendiri sebagai pemegang jabatan langsung mendapat peran Pejabat tanpa login ulang. Pilih Pejabat pada "Bertindak sebagai" di kepala halaman, lalu lakukan aktivasi.
 
 Admin dapat menetapkan dirinya sendiri, tetapi _audit log_ menandainya sebagai `SELF_ACTION`. Penetapan admin yang juga pejabat sebaiknya dilakukan admin lain.
 

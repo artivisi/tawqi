@@ -178,11 +178,22 @@ public class SigningService {
     // ---------------------------------------------------------------- sign / reject (personal)
 
     /**
+     * The statement the official ticks before signing (portal sign form). Recorded verbatim in
+     * each {@code SIGNED} audit entry with the hash of the PDF shown, as evidence of approval
+     * (UU ITE Pasal 11 ayat 1 huruf f).
+     */
+    public static final String READ_STATEMENT = "Saya sudah membaca seluruh isi dokumen ini dan menyetujuinya.";
+
+    /**
      * Signs the request addressed to position {@code signerUsername}, as the holder bound to it
-     * at submission. The caller has verified that holder's session and TOTP.
+     * at submission. The caller has verified that holder's session and TOTP, and that the holder
+     * ticked {@code statement}, which must be {@link #READ_STATEMENT}.
      */
     @Transactional
-    public Document sign(UUID documentId, String signerUsername, String ipAddress) {
+    public Document sign(UUID documentId, String signerUsername, String statement, String ipAddress) {
+        if (!READ_STATEMENT.equals(statement)) {
+            throw new IllegalArgumentException("Signing needs the read-and-approve statement, got: " + statement);
+        }
         Document doc = document(documentId);
         requireStatus(doc, DocumentStatus.PENDING);
         Signer signer = signerByUsername(signerUsername, "signer");
@@ -224,7 +235,8 @@ public class SigningService {
                 "holder", holder.getId().toString(),
                 "sequenceOrder", request.getSequenceOrder(),
                 "inputSha256", Commands.sha256Hex(input),
-                "signedSha256", Commands.sha256Hex(signed)));
+                "signedSha256", Commands.sha256Hex(signed),
+                "statement", statement));
         events.publishEvent(new SignatureMade(request.getId(), ipAddress));
         if (allSigned) {
             events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.SIGNED, now, null, null));

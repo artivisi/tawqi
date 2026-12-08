@@ -128,6 +128,11 @@ public class PortalAccountService {
         return hasPosition(account(accountId));
     }
 
+    @Transactional(readOnly = true)
+    public boolean isAdmin(UUID accountId) {
+        return account(accountId).isAdmin();
+    }
+
     private boolean hasPosition(PortalAccount account) {
         LocalDate today = LocalDate.now(properties.institution().timeZone());
         return account.getHoldings().stream().anyMatch(h -> !h.isEnded() && !h.getTermEnd().isBefore(today));

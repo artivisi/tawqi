@@ -144,6 +144,7 @@ public class PortalController {
     public String document(@AuthenticationPrincipal PortalUser user, @PathVariable UUID id, Model model) {
         model.addAttribute("item", documentService.item(user.accountId(), id));
         model.addAttribute("pages", documentService.pageCount(user.accountId(), id));
+        model.addAttribute("readStatement", SigningService.READ_STATEMENT);
         return "portal/dokumen-detail";
     }
 
@@ -185,7 +186,8 @@ public class PortalController {
             return "redirect:/dokumen/" + id;
         }
         try {
-            signingService.sign(id, item.signerUsername(), request.getRemoteAddr());
+            signingService.sign(id, item.signerUsername(), SigningService.READ_STATEMENT,
+                    request.getRemoteAddr());
             redirect.addFlashAttribute("signed", true);
         } catch (NotPermittedException | ConflictException | InvalidRequestException e) {
             // Typed values only: the message carries document text and is shown on the page instead.

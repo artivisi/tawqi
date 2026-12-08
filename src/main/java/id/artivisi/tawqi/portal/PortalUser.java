@@ -11,8 +11,8 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 
 /**
  * A signed-in person: the Google identity plus the portal account it was admitted to.
- * {@link #roles()}: what the account may act as, fixed at login (a position, the admin role,
- * or both). Only the {@link #activeRole()} is granted as an authority, so a person with two
+ * {@link #roles()}: what the account may act as (a position, the admin role, or both), read at
+ * login and again by {@link PortalSession} when a request is refused or a role is switched. Only the {@link #activeRole()} is granted as an authority, so a person with two
  * roles acts in one at a time and switches explicitly ({@link RoleController}).
  */
 public class PortalUser extends DefaultOidcUser {
@@ -53,6 +53,21 @@ public class PortalUser extends DefaultOidcUser {
     /** At login: an official starts as signer, an admin without a position as admin. */
     public static PortalUser atLogin(UUID accountId, String email, boolean signer, boolean admin,
                                      OidcIdToken idToken, OidcUserInfo userInfo) {
+        return new PortalUser(accountId, email, roles(email, signer, admin), signer ? Role.SIGNER : Role.ADMIN,
+                idToken, userInfo);
+    }
+
+    /**
+     * The same login with the roles the account holds now, e.g. after an admin appointed
+     * themselves. The active role stays while it is held; otherwise the other role becomes active.
+     */
+    public PortalUser withRoles(boolean signer, boolean admin) {
+        Set<Role> now = roles(email, signer, admin);
+        Role active = now.contains(activeRole) ? activeRole : now.iterator().next();
+        return new PortalUser(accountId, email, now, active, getIdToken(), getUserInfo());
+    }
+
+    private static Set<Role> roles(String email, boolean signer, boolean admin) {
         Set<Role> roles = EnumSet.noneOf(Role.class);
         if (signer) {
             roles.add(Role.SIGNER);
@@ -63,7 +78,7 @@ public class PortalUser extends DefaultOidcUser {
         if (roles.isEmpty()) {
             throw new IllegalArgumentException(email + " holds no position and is not an admin");
         }
-        return new PortalUser(accountId, email, roles, signer ? Role.SIGNER : Role.ADMIN, idToken, userInfo);
+        return roles;
     }
 
     /** The same login acting as {@code role}, which it must hold. */

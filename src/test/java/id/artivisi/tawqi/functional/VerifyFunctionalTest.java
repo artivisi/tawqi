@@ -138,6 +138,6 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
                 LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)),
                 WorkflowType.SINGLE, "https://siakad.test.local/cb", "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
-        return signingService.sign(doc.getId(), kaprodi.getUsername(), "10.0.0.2");
+        return signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
     }
 }

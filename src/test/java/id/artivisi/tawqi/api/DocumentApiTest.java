@@ -89,7 +89,7 @@ class DocumentApiTest {
         assertThat(get(siakadKey, "/api/v1/documents/" + id + "/signed.pdf", byte[].class).getStatusCode())
                 .isEqualTo(HttpStatus.CONFLICT);
 
-        signingService.sign(id, kaprodi.getUsername(), "10.0.0.2");
+        signingService.sign(id, kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
 
         ResponseEntity<Map> polled = get(siakadKey, "/api/v1/documents/" + id, Map.class);
         assertThat(polled.getBody().get("status")).isEqualTo("SIGNED");

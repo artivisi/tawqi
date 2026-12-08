@@ -2,6 +2,7 @@ package id.artivisi.tawqi.admin;
 
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.SignerType;
+import id.artivisi.tawqi.portal.PortalSession;
 import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.AdminQueryService;
 import id.artivisi.tawqi.service.AdminService;
@@ -10,6 +11,7 @@ import id.artivisi.tawqi.service.Exceptions.ConflictException;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
 import id.artivisi.tawqi.service.PositionService;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.time.LocalDate;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -39,12 +41,14 @@ public class AdminOfficialsController {
     private final AdminService adminService;
     private final AdminQueryService queries;
     private final TawqiProperties properties;
+    private final PortalSession portalSession;
 
     public AdminOfficialsController(AdminService adminService, AdminQueryService queries,
-                                    TawqiProperties properties) {
+                                    TawqiProperties properties, PortalSession portalSession) {
         this.adminService = adminService;
         this.queries = queries;
         this.properties = properties;
+        this.portalSession = portalSession;
     }
 
     // ---------------------------------------------------------------- officials
@@ -112,16 +116,21 @@ public class AdminOfficialsController {
     @PostMapping("/admin/penanda-tangan/{id}/pemegang")
     public String appoint(@PathVariable UUID id, @ModelAttribute AppointmentForm form,
                           @RequestParam(name = "skFile", required = false) MultipartFile skFile,
-                          @AuthenticationPrincipal PortalUser user, HttpServletRequest request, Model model,
-                          RedirectAttributes redirect) {
+                          @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
+                          HttpServletResponse response, Model model, RedirectAttributes redirect) {
         try {
             var holder = adminService.appoint(new PositionService.Appointment(id, form.email(), trim(form.displayName()),
                     trim(form.nip()), Optional.ofNullable(trim(form.nidn())).filter(n -> !n.isEmpty()), trim(form.skNumber()), form.skDate(), form.termStart(), form.termEnd(),
                     skFile == null ? null : skFile.getBytes(), form.emailNamedInSk()), Actor.email(user),
                     Actor.ip(request));
-            redirect.addFlashAttribute(Actor.DONE, holder.getDisplayName() + " ditetapkan sebagai "
-                    + holder.getPosition() + ". Undangan aktivasi dikirim ke " + holder.getPortalAccount().getEmail()
-                    + ".");
+            String done = holder.getDisplayName() + " ditetapkan sebagai " + holder.getPosition()
+                    + ". Undangan aktivasi dikirim ke " + holder.getPortalAccount().getEmail() + ".";
+            if (holder.getPortalAccount().getId().equals(user.accountId())) {
+                // The admin appointed themselves: the session gains the official role now, not at the next login.
+                portalSession.refresh(user, request, response);
+                done += " Untuk aktivasi, ubah peran ke Pejabat dengan tombol Pejabat di bagian atas halaman.";
+            }
+            redirect.addFlashAttribute(Actor.DONE, done);
             return "redirect:/admin/penanda-tangan/" + id;
         } catch (InvalidRequestException | ConflictException | IllegalArgumentException e) {
             model.addAttribute("appointment", form);

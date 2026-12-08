@@ -211,6 +211,6 @@ class VerifyPageTest {
     }
 
     private Document signed() {
-        return signingService.sign(submit().getId(), kaprodi.getUsername(), "10.0.0.2");
+        return signingService.sign(submit().getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
     }
 }

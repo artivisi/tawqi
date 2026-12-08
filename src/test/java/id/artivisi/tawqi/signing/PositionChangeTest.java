@@ -90,7 +90,7 @@ class PositionChangeTest {
 
     @Test
     void renamedHolderKeepsWaitingDocumentsAndSignsUnderTheNewNameAfterActivatingAgain() {
-        Document before = signingService.sign(submit().getId(), position.getUsername(), "10.0.0.2");
+        Document before = signingService.sign(submit().getId(), position.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         Document waiting = submit();
         SignerCertificate oldCert = certificateRepository.findByHolderAndActiveTrue(holder).orElseThrow();
 
@@ -108,12 +108,12 @@ class PositionChangeTest {
                 .containsEntry("supersededCertificate", oldCert.getCertificateSerial());
         assertThat(reactivationInvites()).isEqualTo(1);
 
-        assertThatThrownBy(() -> signingService.sign(waiting.getId(), position.getUsername(), "10.0.0.2"))
+        assertThatThrownBy(() -> signingService.sign(waiting.getId(), position.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2"))
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("no active certificate");
 
         activateAgain();
-        Document after = signingService.sign(waiting.getId(), position.getUsername(), "10.0.0.2");
+        Document after = signingService.sign(waiting.getId(), position.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
 
         assertThat(verificationService.verifyPdf(signingService.signedPdf(after)).signatures().getFirst()
                 .signerSubject()).contains("CN=Dr. Ahmad Fauzi\\, M.Kom.");
@@ -124,7 +124,7 @@ class PositionChangeTest {
 
     @Test
     void renamedPositionSupersedesHolderCertificateAndKeepsOldTitleOnSignedDocuments() {
-        Document before = signingService.sign(submit().getId(), position.getUsername(), "10.0.0.2");
+        Document before = signingService.sign(submit().getId(), position.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         SignerCertificate oldCert = certificateRepository.findByHolderAndActiveTrue(holder).orElseThrow();
 
         positionService.renamePosition(position.getId(), "Wakil Ketua Bidang Akademik", "Statuta 2026",
@@ -139,7 +139,7 @@ class PositionChangeTest {
                 .containsEntry("supersededCertificate", oldCert.getCertificateSerial());
 
         activateAgain();
-        Document after = signingService.sign(submit().getId(), position.getUsername(), "10.0.0.2");
+        Document after = signingService.sign(submit().getId(), position.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
 
         assertThat(verificationService.verifyPdf(signingService.signedPdf(after)).signatures().getFirst()
                 .signerSubject()).contains(titleAttribute("Wakil Ketua Bidang Akademik"));

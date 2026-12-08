@@ -63,7 +63,7 @@ class WebhookTest {
         String path = "/cb/" + UUID.randomUUID();
         UUID id = submit(WebhookReceiver.url(path, 0));
 
-        signingService.sign(id, kaprodi.getUsername(), "10.0.0.2");
+        signingService.sign(id, kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         await().atMost(Duration.ofSeconds(10)).until(() -> WebhookReceiver.received(path).size() == 1);
         signingService.revoke(id, "Diterbitkan ulang", client.client().getName(), "10.0.0.1");
         await().atMost(Duration.ofSeconds(10)).until(() -> WebhookReceiver.received(path).size() == 2);
@@ -104,7 +104,7 @@ class WebhookTest {
         String path = "/cb/" + UUID.randomUUID();
         UUID id = submit(WebhookReceiver.url(path, 2));
 
-        signingService.sign(id, kaprodi.getUsername(), "10.0.0.2");
+        signingService.sign(id, kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
 
         await().atMost(Duration.ofSeconds(20)).until(() -> delivery(id).getStatus() == WebhookDelivery.Status.DELIVERED);
         List<Received> calls = WebhookReceiver.received(path);
@@ -119,7 +119,7 @@ class WebhookTest {
         String path = "/cb/" + UUID.randomUUID();
         UUID id = submit(WebhookReceiver.url(path, 100));
 
-        signingService.sign(id, kaprodi.getUsername(), "10.0.0.2");
+        signingService.sign(id, kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
 
         await().atMost(Duration.ofSeconds(30)).until(() -> delivery(id).getStatus() == WebhookDelivery.Status.FAILED);
         assertThat(WebhookReceiver.received(path)).hasSize(4);

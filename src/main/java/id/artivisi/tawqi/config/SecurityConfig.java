@@ -1,6 +1,9 @@
 package id.artivisi.tawqi.config;
 
+import id.artivisi.tawqi.portal.AccessDeniedController;
+import id.artivisi.tawqi.portal.PortalAccessDeniedHandler;
 import id.artivisi.tawqi.portal.PortalOidcUserService;
+import id.artivisi.tawqi.portal.PortalSession;
 import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.PortalAccountService;
@@ -82,7 +85,8 @@ public class SecurityConfig {
      */
     @Bean
     @Order(2)
-    public SecurityFilterChain webFilterChain(HttpSecurity http, PortalAccountService portalAccountService)
+    public SecurityFilterChain webFilterChain(HttpSecurity http, PortalAccountService portalAccountService,
+                                              PortalSession portalSession)
             throws Exception {
         List<String> open = new ArrayList<>(List.of("/error", "/masuk"));
         for (String p : concat(HostRoutingFilter.PUBLIC_PREFIXES, HostRoutingFilter.SHARED_PREFIXES)) {
@@ -91,7 +95,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                         .requestMatchers(open.toArray(String[]::new)).permitAll()
                         .requestMatchers("/admin", "/admin/**").hasAuthority(PortalUser.ADMIN_ROLE)
-                        .requestMatchers("/", "/peran").authenticated()
+                        .requestMatchers("/", "/peran", AccessDeniedController.PATH).authenticated()
                         .anyRequest().hasAuthority(PortalUser.ROLE))
                 .oauth2Login(o -> o
                         .loginPage("/masuk")
@@ -102,6 +106,7 @@ public class SecurityConfig {
                             res.sendRedirect(req.getContextPath() + "/masuk?ditolak="
                                     + URLEncoder.encode(code, StandardCharsets.UTF_8));
                         }))
+                .exceptionHandling(e -> e.accessDeniedHandler(new PortalAccessDeniedHandler(portalSession)))
                 .logout(l -> l
                         .logoutUrl("/keluar")
                         .logoutSuccessUrl("/masuk?keluar"))
