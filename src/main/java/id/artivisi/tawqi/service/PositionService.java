@@ -15,6 +15,7 @@ import id.artivisi.tawqi.repository.SignerRepository;
 import id.artivisi.tawqi.service.Exceptions.ConflictException;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -165,6 +166,63 @@ public class PositionService {
      */
     @Transactional
     public PositionHolder appoint(Appointment a, String actor, String ipAddress) {
+        Signer position = checkAppointment(a);
+        String email = PortalAccount.normalizeEmail(a.email());
+
+        String sha256 = Commands.sha256Hex(a.skPdf());
+        String path = storageService.storeAppointmentSk(sha256, a.skPdf());
+        PortalAccount account = accountRepository.findByEmail(email)
+                .orElseGet(() -> accountRepository.save(PortalAccount.create(email, actor)));
+        PositionHolder holder = holderRepository.save(PositionHolder.appoint(position, account, a.displayName().trim(),
+                a.nip().trim(), a.nidn().orElse(null), a.skNumber().trim(), a.skDate(), sha256, path, a.termStart(),
+                a.termEnd(), actor));
+        account.getHoldings().add(holder);
+        position.getHolders().add(holder);
+
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("position", position.getUsername());
+        details.put("email", email);
+        details.put("displayName", holder.getDisplayName());
+        details.put("nip", holder.getNip());
+        holder.getNidn().ifPresent(n -> details.put("nidn", n));
+        details.put("skNumber", holder.getAppointmentSkNumber());
+        details.put("skDate", holder.getAppointmentSkDate().toString());
+        details.put("skSha256", sha256);
+        details.put("emailNamedInSk", true);
+        details.put("termStart", holder.getTermStart().toString());
+        details.put("termEnd", holder.getTermEnd().toString());
+        auditService.log("PositionHolder", holder.getId(), "APPOINTED", actor, details, ipAddress);
+        mailService.enqueueActivationInvite(holder, actor);
+        log.info("{} appointed to {} ({} to {}) by {}", LogText.clean(email), LogText.clean(position.getUsername()),
+                a.termStart(), a.termEnd(), LogText.clean(actor));
+        return holder;
+    }
+
+    /** What {@link #appoint} would do with {@code a}; refuses exactly as {@code appoint} does. Writes nothing. */
+    public record AppointmentCheck(String position, String positionTitle, String email, boolean accountExists) {
+    }
+
+    @Transactional(readOnly = true)
+    public AppointmentCheck checkOnly(Appointment a) {
+        Signer position = checkAppointment(a);
+        String email = PortalAccount.normalizeEmail(a.email());
+        return new AppointmentCheck(position.getUsername(), position.getPosition(), email,
+                accountRepository.findByEmail(email).isPresent());
+    }
+
+    /** The open holder of {@code positionId} appointed from an SK with this content, if any. */
+    @Transactional(readOnly = true)
+    public Optional<PositionHolder> holderFromSk(UUID positionId, byte[] skPdf) {
+        String sha256 = Commands.sha256Hex(skPdf);
+        return signerRepository.findById(positionId).stream()
+                .flatMap(p -> holderRepository.findBySignerOrderByTermStartDesc(p).stream())
+                .filter(h -> !h.isEnded() && MessageDigest.isEqual(
+                        h.getAppointmentSkSha256().getBytes(StandardCharsets.US_ASCII),
+                        sha256.getBytes(StandardCharsets.US_ASCII)))
+                .findFirst();
+    }
+
+    private Signer checkAppointment(Appointment a) {
         Signer position = signerRepository.findById(a.positionId())
                 .orElseThrow(() -> new Exceptions.NotFoundException("Position not found: " + a.positionId()));
         if (position.getType() != SignerType.PERSONAL) {
@@ -214,34 +272,7 @@ public class PositionService {
                         + "); end that holder first");
             }
         }
-
-        String sha256 = Commands.sha256Hex(a.skPdf());
-        String path = storageService.storeAppointmentSk(sha256, a.skPdf());
-        PortalAccount account = accountRepository.findByEmail(email)
-                .orElseGet(() -> accountRepository.save(PortalAccount.create(email, actor)));
-        PositionHolder holder = holderRepository.save(PositionHolder.appoint(position, account, a.displayName().trim(),
-                a.nip().trim(), a.nidn().orElse(null), a.skNumber().trim(), a.skDate(), sha256, path, a.termStart(),
-                a.termEnd(), actor));
-        account.getHoldings().add(holder);
-        position.getHolders().add(holder);
-
-        Map<String, Object> details = new LinkedHashMap<>();
-        details.put("position", position.getUsername());
-        details.put("email", email);
-        details.put("displayName", holder.getDisplayName());
-        details.put("nip", holder.getNip());
-        holder.getNidn().ifPresent(n -> details.put("nidn", n));
-        details.put("skNumber", holder.getAppointmentSkNumber());
-        details.put("skDate", holder.getAppointmentSkDate().toString());
-        details.put("skSha256", sha256);
-        details.put("emailNamedInSk", true);
-        details.put("termStart", holder.getTermStart().toString());
-        details.put("termEnd", holder.getTermEnd().toString());
-        auditService.log("PositionHolder", holder.getId(), "APPOINTED", actor, details, ipAddress);
-        mailService.enqueueActivationInvite(holder, actor);
-        log.info("{} appointed to {} ({} to {}) by {}", LogText.clean(email), LogText.clean(position.getUsername()),
-                a.termStart(), a.termEnd(), LogText.clean(actor));
-        return holder;
+        return position;
     }
 
     /**
@@ -273,7 +304,7 @@ public class PositionService {
         details.put("reason", reason.trim());
         holder.correctIdentifiers(newNip, nidn.orElse(null), actor);
         auditService.log("PositionHolder", holderId, "IDENTIFIERS_CORRECTED", actor, details, ipAddress);
-        log.info("NIP/NIDN of holder {} of {} corrected by {}", holderId,
+        log.info("NIP/NIDN of holder {} of {} corrected by {}", LogText.clean(holderId),
                 LogText.clean(holder.getSigner().getUsername()), LogText.clean(actor));
         return holder;
     }

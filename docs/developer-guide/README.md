@@ -158,6 +158,27 @@ Errors use RFC 7807 Problem Details. The application shows the error to its user
 | `421` | Request to a host name that is neither the installation's sign nor verify host |
 | `503` | OpenBao or storage unavailable; nothing was signed |
 
+## Admin API
+
+For a tool acting as one admin, e.g. a coding agent that reads a folder of appointment SKs and appoints the holders. Separate from the application contract above: application API keys are refused here, and an admin token is refused on the application endpoints.
+
+- **Credential:** a personal admin token, issued by an admin on Sistem & integrasi > Token API admin (`/admin/token-api`), shown once, valid for at most `tawqi.portal.admin-token-max-hours`. Sent as `Authorization: Bearer tqa_...`. It stops working when it expires, when any admin revokes it, or when its owner loses the admin role (checked on every request).
+- **Audit:** every change is recorded exactly as from the admin pages, with the token's owner as actor, and once more against the token (`AdminApiToken` / `USED`, with `action`, `entityId` and `channel: api`).
+- **Scope:** positions and appointments only. Activation stays with the official (Google login, authenticator, consent). The API cannot activate, reset an authenticator, grant the admin role, end a holding, or revoke a certificate.
+
+| Call | Purpose |
+|---|---|
+| `GET /admin/positions` | Every position: `code`, `title`, `documentTypes`, `applications`, `ended`, `holders` (each with `id`, `email`, `displayName`, `nip`, `nidn`, `skNumber`, `skDate`, `skSha256`, `termStart`, `termEnd`, `status`: `PENDING_ACTIVATION`, `ACTIVE` or `ENDED`) |
+| `POST /admin/positions` | JSON `{code, title, documentTypes, applications}`; `201` with the position. Codes are never reused |
+| `POST /admin/appointments/check` | Multipart: `metadata` (JSON below) and `skFile` (the SK PDF). Runs every check of an appointment and writes nothing. `200` with `outcome`: `APPOINT` (would appoint and email the activation invitation; `accountExists` says whether the person already has an account) or `ALREADY_APPOINTED` (this SK already appointed `holder`) |
+| `POST /admin/appointments` | Same input. `201` with the holder: account created on first appointment, SK stored, activation invitation queued. `200` with the existing holder when this SK (same SHA-256) already appointed it to the position, so a rerun over the same folder is safe |
+| `GET /admin/holders/{id}` | The holder and its status |
+| `POST /admin/holders/{id}/identifiers` | JSON `{nip, nidn, reason}`; NIP/NIDN correction. Not in the certificate: no new activation |
+
+Appointment `metadata`: `position` (code), `email`, `displayName` (as in the SK, with degrees; it becomes the certificate CN), `nip`, `nidn` (10 digits, or null), `skNumber`, `skDate`, `termStart`, `termEnd` (ISO dates), `emailNamedInSk` (`true` only when the email is printed in the SK). Refusals are RFC 7807 problems: `400` with `field` (e.g. `position`, `email`, `nidn`, `emailNamedInSk`, `term`), `409` when the term overlaps another holder of the position.
+
+Agent workflow: `GET /admin/positions`; for each SK, read the fields and `POST /admin/appointments/check`; show the admin one table (file, position, name, email, NIP, NIDN, term, outcome or refusal); after approval, `POST /admin/appointments` for each and report the holder ids. Officials then receive the invitation email and activate.
+
 ## Verification
 
 Documents signed by Tawqi carry Tawqi's QR code, which points to the installation's verify host. An application must not add a second verification QR code of its own to a Tawqi-signed document: two codes on one document, pointing to two pages that can disagree, defeat the purpose. Existing in-app verification pages (e.g. SILINCAH's transcript verification) stay for documents that do not go through Tawqi.
@@ -180,6 +201,8 @@ This contract supersedes the endpoint table in CLAUDE.md where they differ: veri
 | Webhooks | Built. Failed deliveries are logged at ERROR and listed on the admin page, which can send them again |
 | API key issuance | Admin page (`docs/manual/01-admin.md` §3.2): key and webhook secret shown once; replacing them invalidates the old key at once |
 | Signer portal (Google login, activation with TOTP and consent, sign, reject, email notices) | Built |
+| Admin API (positions and appointments with a personal admin token) | Built |
+| `ANY_ORDER` workflow | Built |
 
 Refinements made during implementation, already reflected above:
 

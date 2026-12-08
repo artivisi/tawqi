@@ -116,12 +116,14 @@ public record TawqiProperties(
      * {@code totpLockoutMinutes}. {@code totpIssuer} is the title of the entry in the official's
      * authenticator app (the {@code issuer} of the enrollment QR code), e.g. "Tanda Tangan STMIK
      * Tazkia"; it names the function, since the product name means nothing to an official.
+     * {@code adminTokenMaxHours} caps the lifetime an admin may choose for an admin API token.
      */
     public record Portal(
             @NotEmpty List<@NotBlank @Pattern(regexp = "[a-z0-9.-]+") String> allowedEmailDomains,
             @NotBlank String totpIssuer,
             @NotNull @Positive Integer totpMaxFailures,
-            @NotNull @Positive Integer totpLockoutMinutes) {
+            @NotNull @Positive Integer totpLockoutMinutes,
+            @NotNull @Positive Integer adminTokenMaxHours) {
     }
 
     /**

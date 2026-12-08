@@ -161,6 +161,22 @@ No product names: the text describes what the service does.
     <p>Untuk aplikasi yang dihentikan. Tidak dapat dibatalkan, dan nama aplikasi tidak dapat digunakan lagi.</p>
 </th:block>
 
+<th:block th:fragment="admin-tokens">
+    <h2>Panduan</h2>
+    <h3>Apa yang dapat dilakukan token?</h3>
+    <p>Melihat jabatan dan pemegangnya, membuat jabatan, menetapkan pemegang jabatan dari SK, dan mengoreksi NIP
+        atau NIDN. Token tidak dapat mengaktifkan jabatan, menghapus pendaftaran <em>authenticator</em>, memberi
+        peran admin, mengakhiri pemegang jabatan, atau mencabut sertifikat.</p>
+    <h3>Siapa yang tercatat di audit log?</h3>
+    <p>Pemilik token, sama seperti perubahan dari halaman admin. Setiap perubahan juga dicatat pada token.</p>
+    <h3>Kapan token tidak berlaku?</h3>
+    <p>Setelah masa berlakunya habis, setelah dicabut, atau setelah pemiliknya tidak lagi menjadi admin. Cabut
+        token setelah pekerjaan selesai.</p>
+    <h3>Penyimpanan</h3>
+    <p>Simpan token di file yang hanya dapat dibaca pemiliknya, lalu arahkan alat ke file tersebut. Jangan
+        menempelkan token ke percakapan atau dokumen.</p>
+</th:block>
+
 <th:block th:fragment="credentials">
     <h2>Panduan</h2>
     <h3>Alamat layanan</h3>

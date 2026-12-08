@@ -1,0 +1,59 @@
+package id.artivisi.tawqi.config;
+
+import id.artivisi.tawqi.service.AdminApiTokenService;
+import id.artivisi.tawqi.service.AdminApiTokenService.AdminApiPrincipal;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+/**
+ * Authenticates {@code Authorization: Bearer tqa_...} on {@code /api/v1/admin/**}. A present but
+ * unknown, expired or revoked token, or one whose owner is no longer an admin, is rejected here
+ * with 401.
+ */
+public class AdminTokenAuthenticationFilter extends OncePerRequestFilter {
+
+    public static final String ROLE = "ROLE_ADMIN_API";
+    private static final String BEARER = "Bearer ";
+    private static final Logger log = LoggerFactory.getLogger(AdminTokenAuthenticationFilter.class);
+
+    private final AdminApiTokenService tokenService;
+    private final ProblemWriter problemWriter;
+
+    public AdminTokenAuthenticationFilter(AdminApiTokenService tokenService, ProblemWriter problemWriter) {
+        this.tokenService = tokenService;
+        this.problemWriter = problemWriter;
+    }
+
+    @Override
+    protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
+            throws ServletException, IOException {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        if (header != null && header.startsWith(BEARER)) {
+            String token = header.substring(BEARER.length()).trim();
+            Optional<AdminApiPrincipal> principal = tokenService.authenticate(token);
+            if (principal.isEmpty()) {
+                log.warn("Invalid, expired or revoked admin token {}... from {}",
+                        token.substring(0, Math.min(12, token.length())), request.getRemoteAddr());
+                problemWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED,
+                        "Invalid, expired or revoked admin token, or its owner is no longer an admin");
+                return;
+            }
+            var auth = UsernamePasswordAuthenticationToken.authenticated(principal.get(), null,
+                    List.of(new SimpleGrantedAuthority(ROLE)));
+            SecurityContextHolder.getContext().setAuthentication(auth);
+        }
+        chain.doFilter(request, response);
+    }
+}

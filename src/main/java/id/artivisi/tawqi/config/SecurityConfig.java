@@ -5,6 +5,7 @@ import id.artivisi.tawqi.portal.PortalAccessDeniedHandler;
 import id.artivisi.tawqi.portal.PortalOidcUserService;
 import id.artivisi.tawqi.portal.PortalSession;
 import id.artivisi.tawqi.portal.PortalUser;
+import id.artivisi.tawqi.service.AdminApiTokenService;
 import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.PortalAccountService;
 import jakarta.servlet.http.HttpServletResponse;
@@ -54,8 +55,33 @@ public class SecurityConfig {
         return http.build();
     }
 
+    /**
+     * Admin API ({@code /api/v1/admin/**}): personal admin tokens only, never application API
+     * keys. Ahead of the application API chain, which matches {@code /api/v1/**}.
+     */
     @Bean
     @Order(1)
+    public SecurityFilterChain adminApiFilterChain(HttpSecurity http, AdminApiTokenService adminApiTokenService,
+                                                   ProblemWriter problemWriter) throws Exception {
+        http.securityMatcher("/api/v1/admin/**")
+                .authorizeHttpRequests(auth -> auth.anyRequest().hasAuthority(AdminTokenAuthenticationFilter.ROLE))
+                .csrf(csrf -> csrf.disable())
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(
+                        "default-src 'none'; frame-ancestors 'none'")))
+                .addFilterBefore(new AdminTokenAuthenticationFilter(adminApiTokenService, problemWriter),
+                        AnonymousAuthenticationFilter.class)
+                .exceptionHandling(e -> e
+                        .authenticationEntryPoint((req, res, ex) -> problemWriter.write(res,
+                                HttpServletResponse.SC_UNAUTHORIZED,
+                                "Missing admin token: Authorization: Bearer tqa_..."))
+                        .accessDeniedHandler((req, res, ex) -> problemWriter.write(res,
+                                HttpServletResponse.SC_FORBIDDEN, "Not permitted")));
+        return http.build();
+    }
+
+    @Bean
+    @Order(2)
     public SecurityFilterChain apiFilterChain(HttpSecurity http, ApiClientService apiClientService,
                                               ProblemWriter problemWriter) throws Exception {
         http.securityMatcher("/api/v1/**")
@@ -84,7 +110,7 @@ public class SecurityConfig {
      * JavaScript; the CSP allows none.
      */
     @Bean
-    @Order(2)
+    @Order(3)
     public SecurityFilterChain webFilterChain(HttpSecurity http, PortalAccountService portalAccountService,
                                               PortalSession portalSession)
             throws Exception {

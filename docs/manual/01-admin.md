@@ -134,6 +134,18 @@ Kode jabatan, aplikasi yang diberi akses, pemegang, dan dokumen yang menunggu ti
 
 Jika tugas jabatan dipecah atau digabung, jabatan itu bukan berganti nama: buat jabatan baru dengan kode baru (bagian 1.1), tetapkan pemegangnya, akhiri pemegang jabatan lama, lalu hapus jabatan lama (bagian 2.3). Pengelola aplikasi mengganti kode jabatan yang dikirim aplikasinya.
 
+### 1.7 Penetapan dari kumpulan SK dengan token API admin
+
+Untuk banyak SK sekaligus, misalnya awal periode jabatan, penetapan dapat dijalankan alat seperti Claude Code melalui API admin. Hasilnya sama dengan penetapan di halaman admin: akun dibuat, SK disimpan, dan email undangan aktivasi dikirim ke setiap pejabat. Pejabat tetap mengaktifkan jabatan sendiri.
+
+1. Buka Sistem & integrasi, lalu Token API admin. Isi Keterangan, misalnya alat dan pekerjaannya, dan Masa berlaku dalam jam, lalu pilih Buat token.
+2. Salin token yang ditampilkan ke file yang hanya dapat dibaca pemiliknya. Token hanya ditampilkan sekali.
+3. Serahkan folder SK dan lokasi file token ke alat. Alat membaca setiap SK, memeriksanya ke Tawqi tanpa menyimpan apa pun, lalu menampilkan satu tabel: file SK, jabatan, nama, email, NIP, NIDN, masa jabatan, dan hasil pemeriksaan.
+4. Periksa tabel tersebut dengan SK aslinya. Setelah disetujui, alat menetapkan setiap pemegang jabatan.
+5. Cabut token di halaman Token API admin setelah pekerjaan selesai.
+
+Alat hanya menandai email tercantum di SK jika email tersebut memang tertulis di SK. SK tanpa email pejabat ditolak dan dilaporkan di tabel. Menjalankan ulang alat pada folder yang sama tidak menetapkan pemegang dua kali. Audit log mencatat admin pemilik token sebagai pelaku. Token tidak dapat mengaktifkan jabatan, menghapus pendaftaran _authenticator_, memberi peran admin, mengakhiri pemegang jabatan, atau mencabut sertifikat.
+
 ## 2. Pergantian pejabat
 
 ### 2.1 Masa jabatan selesai

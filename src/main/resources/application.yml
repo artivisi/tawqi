@@ -83,6 +83,8 @@ tawqi:
   portal:
     totp-max-failures: 5
     totp-lockout-minutes: 15
+    # Longest lifetime an admin may choose for an admin API token (/admin/token-api).
+    admin-token-max-hours: 24
   mail:
     poll-seconds: 15
     retry-count: 5

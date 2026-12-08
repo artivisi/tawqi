@@ -31,13 +31,18 @@ public final class Http {
 
     /** multipart/form-data with a JSON {@code metadata} part and a PDF {@code file} part. */
     public static MultiValueMap<String, Object> multipart(Map<String, Object> metadata, byte[] pdf) {
+        return multipart(metadata, pdf, "file");
+    }
+
+    /** multipart/form-data with a JSON {@code metadata} part and a PDF part named {@code filePart}. */
+    public static MultiValueMap<String, Object> multipart(Map<String, Object> metadata, byte[] pdf, String filePart) {
         HttpHeaders jsonHeaders = new HttpHeaders();
         jsonHeaders.setContentType(MediaType.APPLICATION_JSON);
         HttpHeaders pdfHeaders = new HttpHeaders();
         pdfHeaders.setContentType(MediaType.APPLICATION_PDF);
         MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
         body.add("metadata", new HttpEntity<>(JSON.writeValueAsString(metadata), jsonHeaders));
-        body.add("file", new HttpEntity<>(new ByteArrayResource(pdf) {
+        body.add(filePart, new HttpEntity<>(new ByteArrayResource(pdf) {
             @Override
             public String getFilename() {
                 return "document.pdf";

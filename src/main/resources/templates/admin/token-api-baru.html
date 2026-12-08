@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Token API admin</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <section class="status status-unknown">
+        <p class="status-label">Hanya ditampilkan sekali</p>
+        <p>Salin sekarang. Yang tersimpan hanya sidik (<em>hash</em>) token, sehingga halaman ini tidak dapat dibuka
+            lagi.</p>
+    </section>
+    <div class="with-guide">
+    <section class="card">
+        <h1>Token dibuat: <span th:text="${label}">keterangan</span></h1>
+        <dl class="fields">
+            <dt>Alamat layanan</dt>
+            <dd class="code" th:text="${baseUrl}">https://</dd>
+            <dt>Token</dt>
+            <dd class="code secret" data-secret="admin-token" th:text="${token}">tqa_</dd>
+            <dt>Berlaku sampai</dt>
+            <dd th:text="${@fmt.dateTime(expiresAt)}">waktu</dd>
+        </dl>
+        <p><a class="button" th:href="@{/admin/token-api}">Selesai, buka daftar token</a></p>
+    </section>
+    <aside class="guide" th:insert="~{admin/guides :: admin-tokens}"></aside>
+    </div>
+</div>
+</body>
+</html>

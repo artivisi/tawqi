@@ -13,7 +13,8 @@
 #   <client_dir>/secrets/<instance>/apps/<name>.yml with tawqi_base_url, tawqi_api_key,
 #   tawqi_webhook_secret. Refuses to run when it exists.
 # Positions, return URLs and TOTP resets need no output: the runner refuses an existing position
-# code. Holders are appointed on the admin pages with the SK PDF, never from a provision file.
+# code. Holders are appointed with the SK PDF on the admin pages or through the admin API
+# (/api/v1/admin/appointments), never from a provision file.
 # The run is one transaction on the server (ProvisionRunner); the key and secret exist in
 # plain text only in a root-owned temporary directory that is removed afterwards.
 

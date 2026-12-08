@@ -39,6 +39,7 @@ class RequiredConfigurationTest {
             "tawqi.portal.totp-issuer=Tanda Tangan STMIK Tazkia",
             "tawqi.portal.totp-max-failures=5",
             "tawqi.portal.totp-lockout-minutes=15",
+            "tawqi.portal.admin-token-max-hours=24",
             "tawqi.mail.from=noreply@tazkia.ac.id",
             "tawqi.mail.security-notice-recipients=it@tazkia.ac.id,sdm@tazkia.ac.id",
             "tawqi.mail.poll-seconds=15",

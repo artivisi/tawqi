@@ -56,7 +56,7 @@ public class AdminAdvice {
             case "jenis-dokumen", "jabatan", "pejabat", "pemegang", "penanda-tangan", "key-institusi" ->
                     NavGroup.PENGATURAN;
             case "dokumen", "audit", "audit.csv" -> NavGroup.DATA;
-            case "aplikasi", "pengiriman", "sistem", "admin" -> NavGroup.SISTEM;
+            case "aplikasi", "pengiriman", "sistem", "admin", "token-api" -> NavGroup.SISTEM;
             default -> NavGroup.RINGKASAN;
         };
         model.addAttribute("navGroup", group.name());

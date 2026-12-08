@@ -516,6 +516,28 @@ class AdminFunctionalTest extends PlaywrightTestBase {
 
     // ---------------------------------------------------------------- helpers
 
+    /** Admin API token: issued on the page and shown once, works on the admin API, stops when revoked. */
+    @Test
+    void adminTokenIssuedUsedAndRevoked() {
+        loginAsAdmin();
+        page.navigate(signUrl("/admin/token-api"));
+        page.fill("#token-label", "Claude Code, SK uji " + id);
+        page.fill("#token-hours", "2");
+        page.click("form[action$='/admin/token-api'] button[type=submit]");
+        String token = page.locator("[data-secret=admin-token]").textContent().trim();
+        assertThat(token).startsWith("tqa_");
+
+        var api = Http.client(port, SIGN_HOST);
+        assertThat(api.get().uri("/api/v1/admin/positions").header("Authorization", "Bearer " + token)
+                .retrieve().toEntity(String.class).getStatusCode().value()).isEqualTo(200);
+
+        page.navigate(signUrl("/admin/token-api"));
+        page.locator("tr[data-token='" + token.substring(0, 12) + "'] button").click();
+        assertThat(page.locator("[data-flash=done]")).containsText("Token dicabut.");
+        assertThat(api.get().uri("/api/v1/admin/positions").header("Authorization", "Bearer " + token)
+                .retrieve().toEntity(String.class).getStatusCode().value()).isEqualTo(401);
+    }
+
     private void loginAsAdmin() {
         page.navigate(signUrl("/admin"));
         googleLogin("sub-" + adminEmail, adminEmail, true, "test.local");

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="id" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+      layout:decorate="~{layout/admin}">
+<head>
+    <title>Token API admin</title>
+</head>
+<body>
+<div layout:fragment="content">
+    <h1>Token API admin</h1>
+    <p class="lead">Token untuk alat yang menjalankan pekerjaan admin melalui API, misalnya penetapan pemegang
+        jabatan dari kumpulan SK.</p>
+    <div class="with-guide">
+    <div>
+    <section class="card table-scroll">
+        <p class="muted" th:if="${tokens.isEmpty()}">Belum ada token.</p>
+        <table class="table" th:unless="${tokens.isEmpty()}">
+            <thead><tr><th>Pemilik</th><th>Keterangan</th><th>Awalan</th><th>Dibuat</th><th>Berlaku sampai</th>
+                <th>Dipakai terakhir</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+            <tr th:each="t : ${tokens}" th:attr="data-token=${t.prefix()}">
+                <td th:text="${t.owner()}">email</td>
+                <td th:text="${t.label()}">keterangan</td>
+                <td class="code" th:text="${t.prefix()} + '…'">tqa_</td>
+                <td class="nowrap" th:text="${@fmt.dateTime(t.createdAt())}">waktu</td>
+                <td class="nowrap" th:text="${@fmt.dateTime(t.expiresAt())}">waktu</td>
+                <td class="nowrap" th:text="${t.lastUsedAt() != null} ? ${@fmt.dateTime(t.lastUsedAt())} : '-'">-</td>
+                <td>
+                    <span class="badge badge-active" th:if="${t.usable()}">Berlaku</span>
+                    <span class="badge badge-revoked" th:if="${t.revokedAt() != null}"
+                          th:text="'Dicabut oleh ' + ${t.revokedBy()}">Dicabut</span>
+                    <span class="badge badge-ended" th:if="${!t.usable() and t.revokedAt() == null}">Tidak berlaku</span>
+                </td>
+                <td><form method="post" th:if="${t.revokedAt() == null}"
+                          th:action="@{/admin/token-api/{id}/cabut(id=${t.id()})}">
+                    <button type="submit" class="button button-plain">Cabut</button></form></td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+    <form class="card" method="post" th:action="@{/admin/token-api}">
+        <h2>Buat token</h2>
+        <label for="token-label">Keterangan</label>
+        <input id="token-label" name="label" type="text" class="text-input" maxlength="100" required>
+        <p class="hint">Alat dan pekerjaannya, misalnya "Claude Code, penetapan pejabat dari SK Desember 2026".</p>
+        <label for="token-hours">Masa berlaku (jam)</label>
+        <input id="token-hours" name="hours" type="number" class="text-input" min="1" th:max="${maxHours}" required>
+        <p class="hint">Paling lama <span th:text="${maxHours}">24</span> jam. Token dibuat atas nama akun yang
+            sedang login.</p>
+        <button type="submit" class="button">Buat token</button>
+    </form>
+    </div>
+    <aside class="guide" th:insert="~{admin/guides :: admin-tokens}"></aside>
+    </div>
+</div>
+</body>
+</html>

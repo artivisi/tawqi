@@ -30,14 +30,15 @@ to be a false positive, with a comment stating which.
     </Match>
 
     <!--
-    SPRING_CSRF_PROTECTION_DISABLED in SecurityConfig.apiFilterChain only. That chain matches
-    /api/v1/** and is STATELESS: callers authenticate per request with X-API-Key, no session
-    cookie is issued, so a cross-site request carries no credential to abuse. The web chain
-    (portal) keeps CSRF enabled.
+    SPRING_CSRF_PROTECTION_DISABLED in SecurityConfig.apiFilterChain and adminApiFilterChain
+    only. They match /api/v1/** and /api/v1/admin/** and are STATELESS: callers authenticate per
+    request with X-API-Key or Authorization: Bearer (admin token), no session cookie is issued,
+    so a cross-site request carries no credential to abuse. The web chain (portal) keeps CSRF
+    enabled.
     -->
     <Match>
         <Class name="id.artivisi.tawqi.config.SecurityConfig"/>
-        <Method name="~.*apiFilterChain.*"/>
+        <Method name="~.*(apiFilterChain|adminApiFilterChain).*"/>
         <Bug pattern="SPRING_CSRF_PROTECTION_DISABLED"/>
     </Match>
 
