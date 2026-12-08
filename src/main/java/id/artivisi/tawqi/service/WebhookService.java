@@ -180,7 +180,7 @@ public class WebhookService {
             log.warn("Webhook {} {} to {} attempt {} failed: {}", deliveryId, a.event(), a.url(),
                     a.attemptsSoFar() + 1, error);
             try {
-                Thread.sleep(retryDelay.multipliedBy(a.attemptsSoFar() + 1));
+                Thread.sleep(retryDelay.multipliedBy(a.attemptsSoFar() + 1L));
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 log.error("Webhook {} interrupted; left PENDING, resent at next startup", deliveryId);

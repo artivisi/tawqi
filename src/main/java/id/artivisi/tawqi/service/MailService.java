@@ -273,7 +273,7 @@ public class MailService {
             } else {
                 row.recordFailure(failure, now, finalAttempt ? null
                         : now.plus(Duration.ofSeconds(properties.mail().retryDelaySeconds())
-                                .multipliedBy(attemptsSoFar + 1)));
+                                .multipliedBy(attemptsSoFar + 1L)));
             }
         });
         if (failure == null) {

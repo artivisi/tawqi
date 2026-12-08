@@ -6,8 +6,10 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /** Inputs to {@link SigningService}. Field rules: docs/developer-guide/README.md. */
@@ -46,6 +48,44 @@ public final class Commands {
             return hash(pdf, "submit", externalReference, documentType, title, subject.toString(),
                     issueDate.toString(), signerPart, workflow.name(), callbackUrl);
         }
+
+        /** Compares the pdf array by content; toString prints its length, not the bytes. */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Submit other
+                    && Objects.equals(externalReference, other.externalReference)
+                    && Objects.equals(documentType, other.documentType)
+                    && Objects.equals(title, other.title)
+                    && Objects.equals(subject, other.subject)
+                    && Objects.equals(issueDate, other.issueDate)
+                    && Objects.equals(signers, other.signers)
+                    && Objects.equals(workflow, other.workflow)
+                    && Objects.equals(callbackUrl, other.callbackUrl)
+                    && Objects.equals(originalFilename, other.originalFilename)
+                    && Arrays.equals(pdf, other.pdf);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(externalReference, documentType, title, subject, issueDate,
+                    signers, workflow, callbackUrl, originalFilename) + Arrays.hashCode(pdf);
+        }
+
+        @Override
+        public String toString() {
+            return "Submit["
+                    + "externalReference=" + externalReference
+                    + ", documentType=" + documentType
+                    + ", title=" + title
+                    + ", subject=" + subject
+                    + ", issueDate=" + issueDate
+                    + ", signers=" + signers
+                    + ", workflow=" + workflow
+                    + ", callbackUrl=" + callbackUrl
+                    + ", originalFilename=" + originalFilename
+                    + ", pdf=" + (pdf == null ? "null" : pdf.length + " bytes")
+                    + "]";
+        }
     }
 
     public record SignNow(
@@ -63,6 +103,44 @@ public final class Commands {
         String submissionHash() {
             return hash(pdf, "sign-now", externalReference, documentType, title, subject.toString(),
                     issueDate.toString(), institutionalKey, requestedBy.toString(), placement.toString());
+        }
+
+        /** Compares the pdf array by content; toString prints its length, not the bytes. */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof SignNow other
+                    && Objects.equals(externalReference, other.externalReference)
+                    && Objects.equals(documentType, other.documentType)
+                    && Objects.equals(title, other.title)
+                    && Objects.equals(subject, other.subject)
+                    && Objects.equals(issueDate, other.issueDate)
+                    && Objects.equals(institutionalKey, other.institutionalKey)
+                    && Objects.equals(requestedBy, other.requestedBy)
+                    && Objects.equals(placement, other.placement)
+                    && Objects.equals(originalFilename, other.originalFilename)
+                    && Arrays.equals(pdf, other.pdf);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(externalReference, documentType, title, subject, issueDate,
+                    institutionalKey, requestedBy, placement, originalFilename) + Arrays.hashCode(pdf);
+        }
+
+        @Override
+        public String toString() {
+            return "SignNow["
+                    + "externalReference=" + externalReference
+                    + ", documentType=" + documentType
+                    + ", title=" + title
+                    + ", subject=" + subject
+                    + ", issueDate=" + issueDate
+                    + ", institutionalKey=" + institutionalKey
+                    + ", requestedBy=" + requestedBy
+                    + ", placement=" + placement
+                    + ", originalFilename=" + originalFilename
+                    + ", pdf=" + (pdf == null ? "null" : pdf.length + " bytes")
+                    + "]";
         }
     }
 

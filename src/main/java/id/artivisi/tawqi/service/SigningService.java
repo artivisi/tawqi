@@ -290,7 +290,7 @@ public class SigningService {
         }
         if (rejected > 0) {
             log.info("Rejected {} document(s) waiting for holder {} of {}: {}", rejected, holder.getId(),
-                    holder.getSigner().getUsername(), reason);
+                    LogText.clean(holder.getSigner().getUsername()), LogText.clean(reason));
         }
         return rejected;
     }

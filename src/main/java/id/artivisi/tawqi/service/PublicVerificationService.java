@@ -8,7 +8,9 @@ import id.artivisi.tawqi.repository.DocumentRepository;
 import id.artivisi.tawqi.repository.SigningWorkflowRepository;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -87,6 +89,26 @@ public class PublicVerificationService {
     }
 
     public record SignedFile(String documentCode, byte[] content) {
+        /** Compares the content array by content; toString prints its length, not the bytes. */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof SignedFile other
+                    && Objects.equals(documentCode, other.documentCode)
+                    && Arrays.equals(content, other.content);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(documentCode) + Arrays.hashCode(content);
+        }
+
+        @Override
+        public String toString() {
+            return "SignedFile["
+                    + "documentCode=" + documentCode
+                    + ", content=" + (content == null ? "null" : content.length + " bytes")
+                    + "]";
+        }
     }
 
     /** Verifies an uploaded PDF and, if it is byte-identical to a document issued here, returns that document. */

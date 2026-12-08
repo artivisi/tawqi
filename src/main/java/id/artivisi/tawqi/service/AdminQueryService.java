@@ -41,10 +41,12 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
@@ -251,6 +253,26 @@ public class AdminQueryService {
 
     /** The holder's appointment SK file, for the admin to open. */
     public record AppointmentSk(String fileName, byte[] pdf) {
+        /** Compares the pdf array by content; toString prints its length, not the bytes. */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof AppointmentSk other
+                    && Objects.equals(fileName, other.fileName)
+                    && Arrays.equals(pdf, other.pdf);
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(fileName) + Arrays.hashCode(pdf);
+        }
+
+        @Override
+        public String toString() {
+            return "AppointmentSk["
+                    + "fileName=" + fileName
+                    + ", pdf=" + (pdf == null ? "null" : pdf.length + " bytes")
+                    + "]";
+        }
     }
 
     public AppointmentSk appointmentSk(UUID holderId) {

@@ -15,7 +15,9 @@ import id.artivisi.tawqi.service.Exceptions.NotFoundException;
 import id.artivisi.tawqi.service.Exceptions.NotPermittedException;
 import id.artivisi.tawqi.service.QrCodeService;
 import id.artivisi.tawqi.service.SigningService;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -49,6 +51,28 @@ public class ApiDocumentService {
     }
 
     public record SignedPdf(DocumentResponse document, byte[] pdf, boolean created) {
+        /** Compares the pdf array by content; toString prints its length, not the bytes. */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof SignedPdf other
+                    && Objects.equals(document, other.document)
+                    && Arrays.equals(pdf, other.pdf)
+                    && created == other.created;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(document, created) + Arrays.hashCode(pdf);
+        }
+
+        @Override
+        public String toString() {
+            return "SignedPdf["
+                    + "document=" + document
+                    + ", pdf=" + (pdf == null ? "null" : pdf.length + " bytes")
+                    + ", created=" + created
+                    + "]";
+        }
     }
 
     @Transactional

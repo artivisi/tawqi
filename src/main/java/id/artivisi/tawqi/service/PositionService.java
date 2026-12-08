@@ -20,6 +20,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -102,7 +103,8 @@ public class PositionService {
             auditService.log("ApiClient", client.getId(), "SIGNER_GRANTED", actor,
                     Map.of("signer", position.getUsername()), ipAddress);
         }
-        log.info("Position {} ({}) created by {}", position.getUsername(), position.getPosition(), actor);
+        log.info("Position {} ({}) created by {}", LogText.clean(position.getUsername()),
+                LogText.clean(position.getPosition()), LogText.clean(actor));
         return position;
     }
 
@@ -115,6 +117,45 @@ public class PositionService {
     public record Appointment(UUID positionId, String email, String displayName, String nip, Optional<String> nidn,
                               String skNumber, LocalDate skDate,
                               LocalDate termStart, LocalDate termEnd, byte[] skPdf, boolean emailNamedInSk) {
+        /** Compares the skPdf array by content; toString prints its length, not the bytes. */
+        @Override
+        public boolean equals(Object o) {
+            return o instanceof Appointment other
+                    && Objects.equals(positionId, other.positionId)
+                    && Objects.equals(email, other.email)
+                    && Objects.equals(displayName, other.displayName)
+                    && Objects.equals(nip, other.nip)
+                    && Objects.equals(nidn, other.nidn)
+                    && Objects.equals(skNumber, other.skNumber)
+                    && Objects.equals(skDate, other.skDate)
+                    && Objects.equals(termStart, other.termStart)
+                    && Objects.equals(termEnd, other.termEnd)
+                    && Arrays.equals(skPdf, other.skPdf)
+                    && emailNamedInSk == other.emailNamedInSk;
+        }
+
+        @Override
+        public int hashCode() {
+            return 31 * Objects.hash(positionId, email, displayName, nip, nidn, skNumber, skDate, termStart, termEnd,
+                    emailNamedInSk) + Arrays.hashCode(skPdf);
+        }
+
+        @Override
+        public String toString() {
+            return "Appointment["
+                    + "positionId=" + positionId
+                    + ", email=" + email
+                    + ", displayName=" + displayName
+                    + ", nip=" + nip
+                    + ", nidn=" + nidn
+                    + ", skNumber=" + skNumber
+                    + ", skDate=" + skDate
+                    + ", termStart=" + termStart
+                    + ", termEnd=" + termEnd
+                    + ", skPdf=" + (skPdf == null ? "null" : skPdf.length + " bytes")
+                    + ", emailNamedInSk=" + emailNamedInSk
+                    + "]";
+        }
     }
 
     /**
@@ -134,9 +175,7 @@ public class PositionService {
         }
         requireText(a.displayName(), "displayName");
         requireText(a.nip(), "nip");
-        if (a.nidn() == null) {
-            throw new IllegalArgumentException("nidn must be an Optional");
-        }
+        Objects.requireNonNull(a.nidn(), "nidn must be an Optional");
         a.nidn().ifPresent(n -> {
             if (!NIDN.matcher(n).matches()) {
                 throw new InvalidRequestException("nidn", "10 digits");
@@ -200,8 +239,8 @@ public class PositionService {
         details.put("termEnd", holder.getTermEnd().toString());
         auditService.log("PositionHolder", holder.getId(), "APPOINTED", actor, details, ipAddress);
         mailService.enqueueActivationInvite(holder, actor);
-        log.info("{} appointed to {} ({} to {}) by {}", email, position.getUsername(), a.termStart(), a.termEnd(),
-                actor);
+        log.info("{} appointed to {} ({} to {}) by {}", LogText.clean(email), LogText.clean(position.getUsername()),
+                a.termStart(), a.termEnd(), LogText.clean(actor));
         return holder;
     }
 
@@ -214,9 +253,7 @@ public class PositionService {
                                              String actor, String ipAddress) {
         PositionHolder holder = openHolder(holderId);
         requireText(nip, "nip");
-        if (nidn == null) {
-            throw new IllegalArgumentException("nidn must be an Optional");
-        }
+        Objects.requireNonNull(nidn, "nidn must be an Optional");
         nidn.ifPresent(n -> {
             if (!NIDN.matcher(n).matches()) {
                 throw new InvalidRequestException("nidn", "10 digits");
@@ -236,7 +273,8 @@ public class PositionService {
         details.put("reason", reason.trim());
         holder.correctIdentifiers(newNip, nidn.orElse(null), actor);
         auditService.log("PositionHolder", holderId, "IDENTIFIERS_CORRECTED", actor, details, ipAddress);
-        log.info("NIP/NIDN of holder {} of {} corrected by {}", holderId, holder.getSigner().getUsername(), actor);
+        log.info("NIP/NIDN of holder {} of {} corrected by {}", holderId,
+                LogText.clean(holder.getSigner().getUsername()), LogText.clean(actor));
         return holder;
     }
 
@@ -265,7 +303,8 @@ public class PositionService {
         holder.rename(newName, actor);
         supersedeCertificate(holder, "Nama diubah: " + reason.trim(), actor, details);
         auditService.log("PositionHolder", holderId, "RENAMED", actor, details, ipAddress);
-        log.info("Holder {} of {} renamed by {}", holderId, holder.getSigner().getUsername(), actor);
+        log.info("Holder {} of {} renamed by {}", holderId, LogText.clean(holder.getSigner().getUsername()),
+                LogText.clean(actor));
         return holder;
     }
 
@@ -310,7 +349,7 @@ public class PositionService {
             }
         }
         auditService.log("Signer", positionId, "POSITION_RENAMED", actor, details, ipAddress);
-        log.info("Position {} renamed by {}", position.getUsername(), actor);
+        log.info("Position {} renamed by {}", LogText.clean(position.getUsername()), LogText.clean(actor));
         return position;
     }
 
@@ -366,8 +405,8 @@ public class PositionService {
                 "Jabatan berakhir: " + reason.trim(),
                 actor));
         auditService.log("PositionHolder", holderId, "ENDED", actor, details, ipAddress);
-        log.info("Holder {} of {} ended by {}", holder.getPortalAccount().getEmail(), holder.getSigner().getUsername(),
-                actor);
+        log.info("Holder {} of {} ended by {}", LogText.clean(holder.getPortalAccount().getEmail()),
+                LogText.clean(holder.getSigner().getUsername()), LogText.clean(actor));
     }
 
     /**

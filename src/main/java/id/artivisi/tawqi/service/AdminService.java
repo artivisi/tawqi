@@ -110,7 +110,7 @@ public class AdminService {
         auditService.log("PortalAccount", account.getId(), "ADMIN_GRANTED", actor, Map.of("email", normalized),
                 ipAddress);
         flagSelf(account, "ADMIN_GRANTED", actor, ipAddress);
-        log.info("Admin role granted to {} by {}", normalized, actor);
+        log.info("Admin role granted to {} by {}", LogText.clean(normalized), LogText.clean(actor));
         return account;
     }
 
@@ -128,7 +128,7 @@ public class AdminService {
         auditService.log("PortalAccount", accountId, "ADMIN_REVOKED", actor, Map.of("email", account.getEmail()),
                 ipAddress);
         flagSelf(account, "ADMIN_REVOKED", actor, ipAddress);
-        log.info("Admin role revoked from {} by {}", account.getEmail(), actor);
+        log.info("Admin role revoked from {} by {}", LogText.clean(account.getEmail()), LogText.clean(actor));
     }
 
     // ---------------------------------------------------------------- officials
@@ -223,7 +223,7 @@ public class AdminService {
                     Map.of("signer", signer.getUsername()), ipAddress);
         }
         signerService.issueInstitutionalCertificate(signer, actor);
-        log.info("Institutional key {} created by {}", signer.getUsername(), actor);
+        log.info("Institutional key {} created by {}", LogText.clean(signer.getUsername()), LogText.clean(actor));
         return signer;
     }
 
@@ -280,7 +280,7 @@ public class AdminService {
             details.put("revokedCertificate", cert.getCertificateSerial());
         }
         auditService.log("Signer", signerId, "ENDED", actor, details, ipAddress);
-        log.info("Signer {} ended by {}; certificate {}", signer.getUsername(), actor,
+        log.info("Signer {} ended by {}; certificate {}", LogText.clean(signer.getUsername()), LogText.clean(actor),
                 cert == null ? "none" : cert.getCertificateSerial() + " revoked");
     }
 
