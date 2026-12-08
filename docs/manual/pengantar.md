@@ -63,17 +63,17 @@ Dokumen Word juga dapat ditandatangani secara elektronik, tetapi tampilan dokume
 
 Tabel berikut membandingkan Tawqi dengan layanan PSrE.
 
-| | Tawqi | Layanan PSrE |
+| | Layanan PSrE | Tawqi |
 |---|---|---|
-| Tempat instalasi | Server yang dikelola institusi, _on-premise_ atau VPS | Server PSrE |
-| Jenis tanda tangan | Tidak tersertifikasi (CA institusi) | Tersertifikasi (CA yang sertifikatnya diterbitkan PSrE Induk) |
-| Pemeriksaan identitas saat pendaftaran | Admin institusi memeriksa SK pengangkatan | PSrE memeriksa e-KTP dan foto wajah dengan _liveness detection_ |
-| Pemeriksaan setiap kali menandatangani | Login akun Google institusi dan kode _authenticator_ dari ponsel pejabat | Kode OTP atau foto wajah, sesuai PSrE |
-| Biaya | Server dan pengelolaan server, tanpa biaya per tanda tangan | Per sertifikat atau per tanda tangan |
-| Tempat penyimpanan kunci rahasia dan dokumen | Server yang dikelola institusi | Server PSrE |
-| Integrasi dengan aplikasi kampus | REST API dan _webhook_ yang sama untuk semua aplikasi | Mengikuti API masing-masing PSrE |
-| Penandatanganan otomatis oleh layanan, misalnya Anjungan Cetak Mandiri | Tersedia, terbatas pada jenis dokumen dalam SK | Bergantung pada PSrE |
-| Cocok untuk | Surat akademik dan administrasi dalam jumlah besar | Dokumen yang mensyaratkan tanda tangan tersertifikasi |
+| Tempat instalasi | Server PSrE | Server yang dikelola institusi, _on-premise_ atau VPS |
+| Jenis tanda tangan | Tersertifikasi (CA yang sertifikatnya diterbitkan PSrE Induk) | Tidak tersertifikasi (CA institusi) |
+| Pemeriksaan identitas saat pendaftaran | PSrE memeriksa e-KTP dan foto wajah dengan _liveness detection_ | Admin institusi memeriksa SK pengangkatan |
+| Pemeriksaan setiap kali menandatangani | Kode OTP atau foto wajah, sesuai PSrE | Login akun Google institusi dan kode _authenticator_ dari ponsel pejabat |
+| Biaya | Per sertifikat atau per tanda tangan | Server dan pengelolaan server, tanpa biaya per tanda tangan |
+| Tempat penyimpanan kunci rahasia dan dokumen | Server PSrE | Server yang dikelola institusi |
+| Integrasi dengan aplikasi kampus | Mengikuti API masing-masing PSrE | REST API dan _webhook_ yang sama untuk semua aplikasi |
+| Penandatanganan otomatis oleh layanan, misalnya Anjungan Cetak Mandiri | Bergantung pada PSrE | Tersedia, terbatas pada jenis dokumen dalam SK |
+| Cocok untuk | Dokumen yang mensyaratkan tanda tangan tersertifikasi | Surat akademik dan administrasi dalam jumlah besar |
 
 Bila Tawqi diinstal di VPS, kunci rahasia memang berada di server penyedia _cloud_, tetapi tersimpan terenkripsi di penyimpanan kunci tanda tangan, yaitu perangkat lunak terpisah yang diinstal bersama Tawqi khusus untuk menyimpan kunci rahasia dan CA institusi. Kunci pembuka penyimpanan dipegang pengelola server institusi. Setiap kali server di-_restart_, penyimpanan kunci terkunci sampai pengelola server melakukan _unseal_ (`docs/deployment.md`).
 
@@ -83,12 +83,12 @@ Institusi dapat menggunakan Tawqi dan layanan PSrE sekaligus. Peraturan institus
 
 PSrE dapat memeriksa foto wajah karena memiliki pembanding, yaitu data kependudukan. Tawqi tidak menggunakan cara yang sama, karena keadaan di institusi berbeda:
 
-| | Tawqi | Layanan PSrE |
+| | Layanan PSrE | Tawqi |
 |---|---|---|
-| Pembanding foto wajah | Tidak ada. Institusi harus merekam foto pembanding sendiri saat aktivasi, sehingga foto pembanding hanya dapat dipercaya sejauh pemeriksaan saat aktivasi | Data kependudukan, yang dapat diakses PSrE sebagai penyelenggara yang diakui |
-| Pencocokan wajah dan _liveness detection_ | Harus diinstal dan dirawat di server institusi. _Liveness detection_ sederhana, misalnya meminta pejabat berkedip atau menoleh, dapat dikelabui dengan video pejabat yang diputar di ponsel lain | Layanan khusus yang dikembangkan atau dibeli PSrE |
-| Data biometrik | Institusi menjadi pengelola data biometrik pejabat. UU PDP menggolongkan data biometrik sebagai data pribadi yang bersifat spesifik, dengan kewajiban perlindungan yang lebih berat | Dikelola PSrE sebagai bagian dari layanan |
-| Beban pejabat | Pejabat menandatangani surat dalam jumlah besar, misalnya surat penerimaan mahasiswa baru untuk satu gelombang. Foto wajah pada setiap tanda tangan justru mendorong pejabat menyerahkan pekerjaan kepada staf | Sepadan untuk dokumen yang mensyaratkan tanda tangan tersertifikasi |
+| Pembanding foto wajah | Data kependudukan, yang dapat diakses PSrE sebagai penyelenggara yang diakui | Tidak ada. Institusi harus merekam foto pembanding sendiri saat aktivasi, sehingga foto pembanding hanya dapat dipercaya sejauh pemeriksaan saat aktivasi |
+| Pencocokan wajah dan _liveness detection_ | Layanan khusus yang dikembangkan atau dibeli PSrE | Harus diinstal dan dirawat di server institusi. _Liveness detection_ sederhana, misalnya meminta pejabat berkedip atau menoleh, dapat dikelabui dengan video pejabat yang diputar di ponsel lain |
+| Data biometrik | Dikelola PSrE sebagai bagian dari layanan | Institusi menjadi pengelola data biometrik pejabat. UU PDP menggolongkan data biometrik sebagai data pribadi yang bersifat spesifik, dengan kewajiban perlindungan yang lebih berat |
+| Beban pejabat | Sepadan untuk dokumen yang mensyaratkan tanda tangan tersertifikasi | Pejabat menandatangani surat dalam jumlah besar, misalnya surat penerimaan mahasiswa baru untuk satu gelombang. Foto wajah pada setiap tanda tangan justru mendorong pejabat menyerahkan pekerjaan kepada staf |
 
 Tawqi memeriksa pejabat pada setiap penandatanganan dengan login akun Google institusi dan kode _authenticator_ dari ponsel pejabat. Pejabat yang sengaja menyerahkan akun dan ponsel kepada staf tidak dapat dicegah sepenuhnya dengan cara teknis, termasuk dengan foto wajah: pejabat cukup hadir di samping staf saat foto diambil. Karena itu, larangan menyerahkan akses akun dimuat dalam peraturan institusi (bagian Peraturan institusi). Setiap tanda tangan juga dilaporkan lewat email ke pejabat, sehingga pejabat mengetahui setiap tanda tangan yang dibuat atas nama pejabat dan bertanggung jawab atas tanda tangan tersebut.
 
