@@ -5,6 +5,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.access.AccessDeniedHandlerImpl;
@@ -29,8 +30,9 @@ public class PortalAccessDeniedHandler implements AccessDeniedHandler {
     @Override
     public void handle(HttpServletRequest request, HttpServletResponse response, AccessDeniedException e)
             throws IOException, ServletException {
-        if (e instanceof CsrfException
-                || !(SecurityContextHolder.getContext().getAuthentication().getPrincipal() instanceof PortalUser user)) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (e instanceof CsrfException || authentication == null
+                || !(authentication.getPrincipal() instanceof PortalUser user)) {
             plain.handle(request, response, e);
             return;
         }

@@ -7,7 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 
 /**
@@ -19,10 +20,20 @@ public class AccessDeniedController {
 
     public static final String PATH = "/akses-ditolak";
 
-    // Any method: a refused POST (e.g. /peran) is forwarded here as a POST.
-    @RequestMapping(PATH)
+    @GetMapping(PATH)
     @ResponseStatus(HttpStatus.FORBIDDEN)
-    public String denied(@AuthenticationPrincipal PortalUser user, HttpServletRequest request, Model model) {
+    public String deniedGet(@AuthenticationPrincipal PortalUser user, HttpServletRequest request, Model model) {
+        return denied(user, request, model);
+    }
+
+    /** A refused POST (e.g. /peran, an admin form) is forwarded as a POST; it passed the CSRF check first. */
+    @PostMapping(PATH)
+    @ResponseStatus(HttpStatus.FORBIDDEN)
+    public String deniedPost(@AuthenticationPrincipal PortalUser user, HttpServletRequest request, Model model) {
+        return denied(user, request, model);
+    }
+
+    private String denied(@AuthenticationPrincipal PortalUser user, HttpServletRequest request, Model model) {
         String uri = (String) request.getAttribute(RequestDispatcher.FORWARD_REQUEST_URI);
         String path = uri == null ? "" : uri.substring(request.getContextPath().length());
         Role needed = path.equals("/admin") || path.startsWith("/admin/") ? Role.ADMIN
