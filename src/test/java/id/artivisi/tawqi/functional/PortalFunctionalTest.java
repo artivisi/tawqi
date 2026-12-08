@@ -24,6 +24,7 @@ import id.artivisi.tawqi.ui.PlaywrightTestBase;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Base64;
 import java.util.Optional;
 import java.util.List;
 import java.util.Set;
@@ -95,6 +96,11 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-position=pending]")).containsText("Wakil Ketua I");
         assertThat(page.locator("[data-position=pending]")).containsText("SK 003/SK-SDM/STMIK-TZK/II/2024");
         String secret = page.locator("[data-totp-secret]").textContent().replace(" ", "");
+        // The authenticator entry is titled by tawqi.portal.totp-issuer, not the product name.
+        String qr = page.locator(".qr img").getAttribute("src");
+        String enrollment = Fixtures.readQrCodePng(Base64.getDecoder().decode(qr.substring(qr.indexOf(',') + 1)));
+        assertThat(enrollment).startsWith("otpauth://totp/Tanda%20Tangan%20Uji:")
+                .contains("secret=" + secret).contains("&issuer=Tanda%20Tangan%20Uji&");
         page.fill("#kode", Totp.code(secret, Totp.step(Instant.now())));
         page.check("input[name=setuju]");
         page.click("form.card button[type=submit]");

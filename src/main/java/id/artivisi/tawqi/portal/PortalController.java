@@ -103,7 +103,7 @@ public class PortalController {
                 secret = Totp.newSecret();
                 session.setAttribute(ENROLLMENT_SECRET, secret);
             }
-            String uri = Totp.otpauthUri(properties.institution().name(), user.email(), secret);
+            String uri = Totp.otpauthUri(properties.portal().totpIssuer(), user.email(), secret);
             model.addAttribute("totpQr", "data:image/png;base64,"
                     + Base64.getEncoder().encodeToString(qrCodeService.generateQrCodePng(uri, 240, 240)));
             model.addAttribute("totpSecret", secret.replaceAll("(.{4})(?!$)", "$1 "));

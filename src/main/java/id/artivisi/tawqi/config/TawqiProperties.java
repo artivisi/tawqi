@@ -113,10 +113,13 @@ public record TawqiProperties(
      * account is admitted only when the email is verified, the {@code hd} claim and the email
      * domain are both in {@code allowedEmailDomains} (exact match), and the email belongs to a
      * registered portal account. {@code totpMaxFailures} consecutive wrong codes lock TOTP for
-     * {@code totpLockoutMinutes}.
+     * {@code totpLockoutMinutes}. {@code totpIssuer} is the title of the entry in the official's
+     * authenticator app (the {@code issuer} of the enrollment QR code), e.g. "Tanda Tangan STMIK
+     * Tazkia"; it names the function, since the product name means nothing to an official.
      */
     public record Portal(
             @NotEmpty List<@NotBlank @Pattern(regexp = "[a-z0-9.-]+") String> allowedEmailDomains,
+            @NotBlank String totpIssuer,
             @NotNull @Positive Integer totpMaxFailures,
             @NotNull @Positive Integer totpLockoutMinutes) {
     }

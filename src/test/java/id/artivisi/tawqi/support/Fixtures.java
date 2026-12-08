@@ -16,6 +16,7 @@ import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.service.PositionService;
 import id.artivisi.tawqi.service.SignerService;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.time.LocalDate;
@@ -23,6 +24,7 @@ import java.util.Optional;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import javax.imageio.ImageIO;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -115,11 +117,27 @@ public class Fixtures {
     /** Renders the last page and decodes the QR code on it. */
     public static String readQrCode(byte[] pdf) {
         try (PDDocument doc = Loader.loadPDF(pdf)) {
-            BufferedImage image = new PDFRenderer(doc).renderImageWithDPI(doc.getNumberOfPages() - 1, 300);
-            BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(image)));
-            return new QRCodeReader().decode(bitmap, Map.of(DecodeHintType.TRY_HARDER, Boolean.TRUE)).getText();
+            return decodeQr(new PDFRenderer(doc).renderImageWithDPI(doc.getNumberOfPages() - 1, 300));
         } catch (IOException | NotFoundException | ChecksumException | FormatException e) {
             throw new IllegalStateException("No QR code found on the last page", e);
         }
+    }
+
+    /** The text of the QR code in a PNG image, e.g. the authenticator enrollment code. */
+    public static String readQrCodePng(byte[] png) {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
+            if (image == null) {
+                throw new IllegalStateException("Not a readable image");
+            }
+            return decodeQr(image);
+        } catch (IOException | NotFoundException | ChecksumException | FormatException e) {
+            throw new IllegalStateException("No QR code found in the image", e);
+        }
+    }
+
+    private static String decodeQr(BufferedImage image) throws NotFoundException, ChecksumException, FormatException {
+        BinaryBitmap bitmap = new BinaryBitmap(new HybridBinarizer(new BufferedImageLuminanceSource(image)));
+        return new QRCodeReader().decode(bitmap, Map.of(DecodeHintType.TRY_HARDER, Boolean.TRUE)).getText();
     }
 }

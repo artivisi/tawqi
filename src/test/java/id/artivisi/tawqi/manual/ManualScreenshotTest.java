@@ -88,6 +88,7 @@ class ManualScreenshotTest extends PlaywrightTestBase {
         r.add("tawqi.hosts.sign-base-url", () -> "https://" + MANUAL_SIGN_HOST + "/");
         r.add("tawqi.signing.document-code-prefix", () -> "STMIK");
         r.add("tawqi.portal.allowed-email-domains", () -> DOMAIN);
+        r.add("tawqi.portal.totp-issuer", () -> "Tanda Tangan STMIK Tazkia");
         r.add("tawqi.mail.from", () -> "Tawqi STMIK Tazkia <tawqi@" + DOMAIN + ">");
         r.add("tawqi.mail.security-notice-recipients", () -> "it@" + DOMAIN + ",sdm@" + DOMAIN);
         r.add("tawqi.branding.primary-color", () -> "#194189");

@@ -62,6 +62,7 @@ tawqi:
   portal:
     # demo.invalid: the officials in the demo seed pack
     allowed-email-domains: tazkia.ac.id,stmik.tazkia.ac.id,demo.invalid
+    totp-issuer: Tanda Tangan STMIK Tazkia (dev)
   mail:
     from: Tawqi Dev <noreply@tazkia.ac.id>
     security-notice-recipients: it@tazkia.ac.id,sdm@tazkia.ac.id

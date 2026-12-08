@@ -66,6 +66,8 @@ tawqi:
   portal:
     # Comma-separated, e.g. tazkia.ac.id,stmik.tazkia.ac.id
     allowed-email-domains: ${TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS}
+    # Title of the entry in the official's authenticator app, e.g. Tanda Tangan STMIK Tazkia
+    totp-issuer: ${TAWQI_PORTAL_TOTP_ISSUER}
   mail:
     from: ${TAWQI_MAIL_FROM}
     # Comma-separated, e.g. it@tazkia.ac.id,sdm@tazkia.ac.id

@@ -22,7 +22,7 @@ Login ditolak jika akun Google tersebut tidak terdaftar sebagai penanda tangan. 
 Dijalankan satu kali untuk setiap pengangkatan. Email undangan aktivasi dikirim saat admin menetapkan pejabat sebagai pemegang jabatan dari SK pengangkatan, yang mencantumkan email Google institusi pejabat. Jabatan yang masa jabatannya belum mulai tercantum di halaman aktivasi dan baru dapat diaktifkan pada hari pertama masa jabatan.
 
 1. Periksa data yang akan tercantum di sertifikat: nama, jabatan, institusi, nomor dan tanggal SK, masa jabatan. Jika ada yang salah, hentikan aktivasi dan hubungi admin.
-2. Pindai kode QR dengan aplikasi _authenticator_. Tanpa kamera, masukkan kunci yang tertulis di bawah kode QR.
+2. Pindai kode QR dengan aplikasi _authenticator_. Tanpa kamera, masukkan kunci yang tertulis di bawah kode QR. Entri baru di aplikasi _authenticator_ diberi judul sesuai instalasi, misalnya "Tanda Tangan STMIK Tazkia".
 3. Masukkan kode enam digit dari aplikasi _authenticator_.
 4. Baca dan setujui pernyataan berikut:
 

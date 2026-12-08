@@ -1,6 +1,6 @@
 # Settings shared by every installation. Installation-specific settings
 # (tawqi.institution, tawqi.hosts, tawqi.storage, tawqi.openbao, tawqi.signing,
-# tawqi.portal.allowed-email-domains, tawqi.mail.from, tawqi.mail.security-notice-recipients, datasource, OpenBao connection under
+# tawqi.portal.allowed-email-domains, tawqi.portal.totp-issuer, tawqi.mail.from, tawqi.mail.security-notice-recipients, datasource, OpenBao connection under
 # spring.cloud.vault, Google OAuth client, SMTP host) have no value here and must be provided per
 # installation; startup fails naming any that is missing (docs/deployment.md).
 spring:

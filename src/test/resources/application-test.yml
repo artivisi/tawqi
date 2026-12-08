@@ -22,6 +22,7 @@ tawqi:
     retry-delay-seconds: 1
   portal:
     allowed-email-domains: test.local,staff.test.local
+    totp-issuer: Tanda Tangan Uji
   mail:
     from: Tawqi Test <noreply@test.local>
     security-notice-recipients: it@test.local,sdm@test.local

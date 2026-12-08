@@ -18,6 +18,7 @@
       - tawqi_openbao_role_id
       - tawqi_openbao_secret_id
       - tawqi_portal_allowed_email_domains
+      - tawqi_portal_totp_issuer
       - tawqi_mail_from
       - tawqi_mail_security_notice_recipients
       - tawqi_smtp_host
