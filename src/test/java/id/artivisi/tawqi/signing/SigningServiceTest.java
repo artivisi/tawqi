@@ -28,6 +28,7 @@ import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.service.VerificationResult;
 import id.artivisi.tawqi.service.VerificationService;
 import id.artivisi.tawqi.support.Fixtures;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Arrays;
@@ -291,6 +292,28 @@ class SigningServiceTest {
 
         assertThat(result.valid()).isFalse();
         assertThat(result.problem()).isEqualTo(VerificationResult.Problem.MODIFIED_AFTER_SIGNING);
+    }
+
+    /**
+     * A signed PDF rewritten as a whole (macOS Preview saves this way) keeps its signature
+     * dictionary, but the byte range then points at ordinary content. That is a broken signature,
+     * not an unreadable file.
+     */
+    @Test
+    void rewrittenPdfIsAnInvalidSignatureNotUnreadable() {
+        Document doc = signedSingle();
+        byte[] pdf = signingService.signedPdf(doc);
+        int headerEnd = new String(pdf, 0, 64, StandardCharsets.ISO_8859_1).indexOf('\n') + 1;
+        byte[] padding = "% rewritten by another application\n".repeat(8).getBytes();
+        byte[] rewritten = new byte[pdf.length + padding.length];
+        System.arraycopy(pdf, 0, rewritten, 0, headerEnd);
+        System.arraycopy(padding, 0, rewritten, headerEnd, padding.length);
+        System.arraycopy(pdf, headerEnd, rewritten, headerEnd + padding.length, pdf.length - headerEnd);
+
+        VerificationResult result = verificationService.verifyPdf(rewritten);
+
+        assertThat(result.valid()).isFalse();
+        assertThat(result.problem()).isEqualTo(VerificationResult.Problem.INVALID_SIGNATURE);
     }
 
     @Test

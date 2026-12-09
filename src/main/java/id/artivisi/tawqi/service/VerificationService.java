@@ -83,9 +83,20 @@ public class VerificationService {
         int[] range = sig.getByteRange();
         boolean coversWholeFile = range.length == 4 && range[0] == 0 && range[2] + range[3] == pdf.length;
         Instant signedAt = sig.getSignDate() == null ? null : sig.getSignDate().toInstant();
+        byte[] signedContent;
+        byte[] contents;
         try {
-            CMSSignedData cms = new CMSSignedData(new CMSProcessableByteArray(sig.getSignedContent(pdf)),
-                    sig.getContents(pdf));
+            signedContent = sig.getSignedContent(pdf);
+            contents = sig.getContents(pdf);
+        } catch (IOException e) {
+            // A readable PDF whose signature points at bytes that are not one: the file was
+            // rewritten after signing (e.g. saved by macOS Preview), so the byte range no longer
+            // holds the signature. A broken signature, not an unreadable file.
+            log.info("Signature bytes unreadable at its byte range: {}", e.getMessage());
+            return new SignatureCheck(null, null, signedAt, false, false, coversWholeFile);
+        }
+        try {
+            CMSSignedData cms = new CMSSignedData(new CMSProcessableByteArray(signedContent), contents);
             SignerInformation signerInfo = cms.getSignerInfos().getSigners().iterator().next();
             @SuppressWarnings("unchecked")
             Collection<X509CertificateHolder> matches = cms.getCertificates().getMatches(signerInfo.getSID());
