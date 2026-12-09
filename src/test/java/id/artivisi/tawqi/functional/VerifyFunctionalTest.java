@@ -109,6 +109,15 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
         assertThat(page.locator("[data-status=valid]")).isVisible();
     }
 
+    /** The bare verify host opens the upload check. */
+    @Test
+    void verifyHostRootOpensTheUploadCheck() {
+        page.navigate(verifyUrl("/"));
+
+        page.waitForURL("**/verify");
+        assertThat(page.locator("#file")).isVisible();
+    }
+
     /** Manual §2: a PDF changed after signing is reported as changed. */
     @Test
     void uploadModifiedPdf() {

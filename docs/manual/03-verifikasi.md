@@ -21,7 +21,7 @@ Kode QR asli dapat disalin ke dokumen palsu. Karena itu, langkah 3 tetap diperlu
 
 ### 2.1 Memeriksa PDF di halaman verifikasi
 
-1. Buka `verify.<domain institusi>/verify`, misalnya `verify.stmik.tazkia.ac.id/verify`.
+1. Buka `verify.<domain institusi>`, misalnya `verify.stmik.tazkia.ac.id`.
 2. Pilih file PDF yang diterima, lalu pilih **Periksa**. PDF hanya diperiksa dan tidak disimpan.
 3. Jika PDF sama dengan dokumen yang diterbitkan institusi, halaman verifikasi dokumen tersebut terbuka. Lanjutkan dengan langkah 3 di bagian 1.
 4. Jika tidak sama, halaman menampilkan salah satu hasil berikut.

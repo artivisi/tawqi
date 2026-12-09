@@ -12,8 +12,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 /**
  * Routes by Host (docs/deployment.md, "Hostnames"). The verify host serves only public
- * verification paths; the sign host serves everything else; any other host is rejected
- * with 421 and logged. Wrong path for a known host is 404.
+ * verification paths and redirects its root to {@code /verify}; the sign host serves everything
+ * else; any other host is rejected with 421 and logged. Wrong path for a known host is 404.
  */
 public class HostRoutingFilter extends OncePerRequestFilter {
 
@@ -41,7 +41,10 @@ public class HostRoutingFilter extends OncePerRequestFilter {
         if (matches(path, SHARED_PREFIXES)) {
             chain.doFilter(request, response);
         } else if (verifyHost.equalsIgnoreCase(host)) {
-            if (matches(path, PUBLIC_PREFIXES)) {
+            if (path.isEmpty() || path.equals("/")) {
+                // The bare verify host is the address people type: send it to the upload check.
+                response.sendRedirect(request.getContextPath() + "/verify");
+            } else if (matches(path, PUBLIC_PREFIXES)) {
                 chain.doFilter(request, response);
             } else {
                 response.sendError(HttpServletResponse.SC_NOT_FOUND);
