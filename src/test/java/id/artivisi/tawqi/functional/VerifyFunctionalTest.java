@@ -11,6 +11,7 @@ import id.artivisi.tawqi.domain.WorkflowType;
 import id.artivisi.tawqi.service.Commands;
 import id.artivisi.tawqi.service.SigningService;
 import id.artivisi.tawqi.support.Fixtures;
+import id.artivisi.tawqi.support.Http;
 import id.artivisi.tawqi.ui.PlaywrightTestBase;
 import java.time.LocalDate;
 import java.util.Arrays;
@@ -116,6 +117,21 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
 
         page.waitForURL("**/verify");
         assertThat(page.locator("#file")).isVisible();
+    }
+
+    /**
+     * One jar serves both hosts: only the verify host's root goes to the upload check. The sign
+     * host's root stays the portal (a login redirect when signed out), never /verify.
+     */
+    @Test
+    void onlyTheVerifyHostRootRedirectsToTheUploadCheck() {
+        var verifyRoot = Http.client(port, VERIFY_HOST).get().uri("/").retrieve().toBodilessEntity();
+        assertThat(verifyRoot.getStatusCode().value()).isEqualTo(302);
+        assertThat(verifyRoot.getHeaders().getLocation()).hasPath("/verify");
+
+        var signRoot = Http.client(port, SIGN_HOST).get().uri("/").retrieve().toBodilessEntity();
+        assertThat(signRoot.getStatusCode().value()).isEqualTo(302);
+        assertThat(signRoot.getHeaders().getLocation().getPath()).isEqualTo("/masuk");
     }
 
     /** Manual §2: a PDF changed after signing is reported as changed. */
