@@ -48,7 +48,13 @@ import org.springframework.stereotype.Component;
  * Refuses a database that already has document types. API keys and webhook secrets are written
  * once to {@code tawqi.demo.credentials-file} and never logged.
  *
- * <pre>./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo \
+ * Test sources only, so the production jar carries neither the seeder nor the packs. test-run puts
+ * the test classes on the classpath; {@code TawqiTestConfig} and {@code Fixtures} are
+ * {@code @Profile("test")}, so they stay out of this run. The main class is named because the test
+ * sources have their own (UserManualGenerator).
+ *
+ * <pre>./mvnw spring-boot:test-run -Dspring-boot.run.main-class=id.artivisi.tawqi.TawqiApplication \
+ *   -Dspring-boot.run.profiles=dev,demo \
  *   -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"</pre>
  */
 @Component

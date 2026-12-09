@@ -25,4 +25,4 @@ Setiap institusi memiliki satu instalasi dengan dua alamat:
 
 ## Tentang panduan ini
 
-Tangkapan layar diambil otomatis dari instalasi contoh STMIK Tazkia yang berisi data rekaan (`src/main/resources/demo/stmik`); pejabat, dokumen, dan email di dalamnya fiktif. Warna dan logo juga contoh. Tampilan di institusi mengikuti warna dan logo institusi tersebut. Situs panduan diterbitkan ulang setiap kali panduan atau tampilan aplikasi berubah.
+Tangkapan layar diambil otomatis dari instalasi contoh STMIK Tazkia yang berisi data rekaan (`src/test/resources/demo/stmik`); pejabat, dokumen, dan email di dalamnya fiktif. Warna dan logo juga contoh. Tampilan di institusi mengikuti warna dan logo institusi tersebut. Situs panduan diterbitkan ulang setiap kali panduan atau tampilan aplikasi berubah.

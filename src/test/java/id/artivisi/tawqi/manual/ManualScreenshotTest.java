@@ -34,7 +34,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /**
  * Takes every screenshot of the user manual (docs/manual) on an installation of its own: a
- * fresh database loaded with the STMIK demo seed pack (src/main/resources/demo/stmik), the STMIK
+ * fresh database loaded with the STMIK demo seed pack (src/test/resources/demo/stmik), the STMIK
  * hosts and colours, and an OpenBao institution named STMIK Tazkia. The functional tests take no
  * screenshots, so nothing they create shows up in the manual.
  *

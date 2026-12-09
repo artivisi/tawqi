@@ -33,9 +33,11 @@ import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.apache.pdfbox.rendering.PDFRenderer;
+import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 /** Test data created through the real services, against the real database and OpenBao. */
+@Profile("test")
 @Component
 public class Fixtures {
 

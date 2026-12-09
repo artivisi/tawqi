@@ -26,13 +26,13 @@ Requires Java 25 and Docker (tests start PostgreSQL, OpenBao, ZAP and an HTTPS w
 
 ## Demo data
 
-A seed pack (`src/main/resources/demo/<pack>/seed.yml`) loads document types, personal and institutional signers with real Transit keys and certificates, API clients, and letters in every status into an **empty** installation, through the same services as the API:
+A seed pack (`src/test/resources/demo/<pack>/seed.yml`, test sources only, so the production jar carries neither the seeder nor the packs) loads document types, personal and institutional signers with real Transit keys and certificates, API clients, and letters in every status into an **empty** installation, through the same services as the API:
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 # Once per OpenBao start (dev mode is in memory): CA chain, Transit, policy and AppRole for code `dev`
 docker compose -f docker/docker-compose.yml exec openbao sh /openbao/scripts/dev-init.sh dev "STMIK Tazkia (dev)" verify.localhost
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,demo \
+./mvnw spring-boot:test-run -Dspring-boot.run.main-class=id.artivisi.tawqi.TawqiApplication -Dspring-boot.run.profiles=dev,demo \
   -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"
 ```
 
