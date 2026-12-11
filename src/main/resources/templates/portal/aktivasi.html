@@ -57,7 +57,7 @@
         </ul>
     </section>
 
-    <form class="card" method="post" th:action="@{/aktivasi}"
+    <form class="card" method="post" th:action="@{/aktivasi}" data-tawqi="activate-form"
           th:if="${!state.complete()}">
         <h1 th:text="${state.pending().isEmpty()} ? 'Daftarkan aplikasi authenticator' : 'Aktivasi tanda tangan elektronik'">Aktivasi</h1>
 
@@ -85,24 +85,24 @@
                 ponsel.</p>
             <p class="qr"><img th:src="${totpQr}" width="240" height="240" alt="Kode QR pendaftaran authenticator"></p>
             <p class="muted">Tanpa kamera, masukkan kunci ini secara manual:
-                <span class="code" data-totp-secret th:text="${totpSecret}">ABCD EFGH</span></p>
+                <span class="code" data-totp-secret data-tawqi="totp-secret" th:text="${totpSecret}">ABCD EFGH</span></p>
         </th:block>
 
         <h2>Masukkan kode</h2>
         <label for="kode">Kode enam digit dari aplikasi authenticator</label>
-        <input id="kode" name="kode" class="code-input" inputmode="numeric" autocomplete="one-time-code"
+        <input id="kode" name="kode" class="code-input" data-tawqi="activate-code" inputmode="numeric" autocomplete="one-time-code"
                pattern="[0-9]{6}" maxlength="6" required>
 
         <th:block th:unless="${state.pending().isEmpty()}">
         <h2>Pernyataan persetujuan</h2>
         <blockquote th:text="${consentStatement}">Pernyataan</blockquote>
-        <label class="check"><input type="checkbox" name="setuju" value="true" required>
+        <label class="check"><input type="checkbox" name="setuju" value="true" data-tawqi="activate-consent" required>
             Saya menyetujui pernyataan di atas.</label>
         <p class="muted">Persetujuan dicatat beserta waktunya sebagai bukti persetujuan penanda tangan (UU ITE Pasal 11
             huruf f).</p>
         </th:block>
 
-        <button type="submit" class="button" th:text="${state.pending().isEmpty()} ? 'Simpan' : 'Aktifkan'">Aktifkan</button>
+        <button type="submit" class="button" data-tawqi="activate-submit" th:text="${state.pending().isEmpty()} ? 'Simpan' : 'Aktifkan'">Aktifkan</button>
     </form>
 </main>
 </body>

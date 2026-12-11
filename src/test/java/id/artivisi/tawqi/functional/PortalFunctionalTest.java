@@ -98,15 +98,15 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         page.waitForURL("**/aktivasi**");
         assertThat(page.locator("[data-position=pending]")).containsText("Wakil Ketua I");
         assertThat(page.locator("[data-position=pending]")).containsText("SK 003/SK-SDM/STMIK-TZK/II/2024");
-        String secret = page.locator("[data-totp-secret]").textContent().replace(" ", "");
+        String secret = page.locator("[data-tawqi=totp-secret]").textContent().replace(" ", "");
         // The authenticator entry is titled by tawqi.portal.totp-issuer, not the product name.
         String qr = page.locator(".qr img").getAttribute("src");
         String enrollment = Fixtures.readQrCodePng(Base64.getDecoder().decode(qr.substring(qr.indexOf(',') + 1)));
         assertThat(enrollment).startsWith("otpauth://totp/Tanda%20Tangan%20Uji:")
                 .contains("secret=" + secret).contains("&issuer=Tanda%20Tangan%20Uji&");
-        page.fill("#kode", Totp.code(secret, Totp.step(Instant.now())));
-        page.check("input[name=setuju]");
-        page.click("form.card button[type=submit]");
+        page.fill("[data-tawqi=activate-code]", Totp.code(secret, Totp.step(Instant.now())));
+        page.check("[data-tawqi=activate-consent]");
+        page.click("[data-tawqi=activate-submit]");
 
         assertThat(page.locator("[data-status=activated]")).isVisible();
         assertThat(page.locator("[data-position=active]")).containsText("Wakil Ketua I");

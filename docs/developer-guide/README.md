@@ -241,6 +241,13 @@ Through the portal, as in `docs/manual/02-penanda-tangan.md`:
 
 TOTP is RFC 6238 (HMAC-SHA1, 6 digits, 30 s) from the holder's `totp-secret`. A code is accepted once and only for a later time step than the holder's last accepted code (one signature per holder per 30 s step; the window is one step each way). A test that signs several documents as the same holder uses the previous, the current and the next step in that order, or waits for the next step.
 
+Activating an appointed holder (for example the successor appointed with `POST /admin/appointments`) goes through the portal too, as the official does:
+
+1. Log in as in the first steps above, with the holder's email, then open `http://sign.localhost:8080/aktivasi`.
+2. Read the authenticator key from `[data-tawqi=totp-secret]`. It is shown in groups of four characters separated by spaces; remove the spaces. It is the base32 secret for the TOTP code.
+3. Fill `[data-tawqi=activate-code]` with the current code, check `[data-tawqi=activate-consent]`, click `[data-tawqi=activate-submit]`. The page shows `[data-status=activated]`, and the holder's status in `GET /admin/positions` becomes `ACTIVE`.
+4. The activation uses up that code: the next signing as this holder needs a code of a later 30-second step (the code of the next step is accepted), as in the limit above.
+
 Ending an appointment while a document waits (to get `HOLDER_ENDED`): `POST /api/v1/admin/holders/{id}/end` with the pack's admin token (Admin API above); find the holder id with `GET /api/v1/admin/positions`.
 
 | Hook | Page |
@@ -249,6 +256,8 @@ Ending an appointment while a document waits (to get `HOLDER_ENDED`): `POST /api
 | `[data-tawqi=sign-form]`, `sign-confirm`, `sign-code`, `sign-submit` | document page, signing form (only when it is the holder's turn) |
 | `[data-tawqi=reject-form]`, `reject-reason`, `reject-submit` | document page, rejection form |
 | `[data-status=signed]`, `[data-status=rejected]`, `[data-error=...]` | document page, result after the action |
+| `[data-tawqi=activate-form]`, `totp-secret`, `activate-code`, `activate-consent`, `activate-submit` | `/aktivasi`, activation of an appointed holder (below) |
+| `[data-status=activated]`, `[data-error=...]` (`WRONG_CODE`, `LOCKED`, `CONSENT_REQUIRED`) | `/aktivasi`, result after the action |
 
 What the client API returns for the usual refusals is the same as on an installation: a position whose holder has not activated, or a document type not granted to the key (an unknown type looks the same), is `403`; `externalReference` repeated returns the existing document.
 
