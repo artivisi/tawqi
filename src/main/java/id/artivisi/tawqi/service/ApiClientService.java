@@ -195,6 +195,15 @@ public class ApiClientService {
                 .orElseThrow(() -> new Exceptions.NotFoundException("API client not found: " + clientId));
     }
 
+    /** Lets {@code name} call the holder endpoints of the admin API. */
+    @Transactional
+    public void grantHolderAdmin(String name, String actor) {
+        ApiClient client = apiClientRepository.findByName(name)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown API client: " + name));
+        client.grantHolderAdmin(actor);
+        auditService.log("ApiClient", client.getId(), "HOLDER_ADMIN_GRANTED", actor, Map.of("name", name), null);
+    }
+
     /** The active client holding {@code apiKey}, if any. */
     @Transactional(readOnly = true)
     public Optional<ApiClient> authenticate(String apiKey) {

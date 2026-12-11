@@ -7,6 +7,7 @@ import id.artivisi.tawqi.portal.PortalSession;
 import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.AdminApiTokenService;
 import id.artivisi.tawqi.service.ApiClientService;
+import org.springframework.http.HttpMethod;
 import id.artivisi.tawqi.service.PortalAccountService;
 import jakarta.servlet.http.HttpServletResponse;
 import java.net.URLEncoder;
@@ -62,14 +63,24 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain adminApiFilterChain(HttpSecurity http, AdminApiTokenService adminApiTokenService,
+                                                   ApiClientService apiClientService,
                                                    ProblemWriter problemWriter) throws Exception {
         http.securityMatcher("/api/v1/admin/**")
-                .authorizeHttpRequests(auth -> auth.anyRequest().hasAuthority(AdminTokenAuthenticationFilter.ROLE))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/positions", "/api/v1/admin/holders/*")
+                        .hasAnyAuthority(AdminTokenAuthenticationFilter.ROLE,
+                                AdminTokenAuthenticationFilter.APPLICATION_ROLE)
+                        .requestMatchers(HttpMethod.POST, "/api/v1/admin/appointments",
+                                "/api/v1/admin/appointments/check", "/api/v1/admin/holders/*/end",
+                                "/api/v1/admin/holders/*/identifiers")
+                        .hasAnyAuthority(AdminTokenAuthenticationFilter.ROLE,
+                                AdminTokenAuthenticationFilter.APPLICATION_ROLE)
+                        .anyRequest().hasAuthority(AdminTokenAuthenticationFilter.ROLE))
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .headers(h -> h.contentSecurityPolicy(csp -> csp.policyDirectives(
                         "default-src 'none'; frame-ancestors 'none'")))
-                .addFilterBefore(new AdminTokenAuthenticationFilter(adminApiTokenService, problemWriter),
+                .addFilterBefore(new AdminTokenAuthenticationFilter(adminApiTokenService, apiClientService, problemWriter),
                         AnonymousAuthenticationFilter.class)
                 .exceptionHandling(e -> e
                         .authenticationEntryPoint((req, res, ex) -> problemWriter.write(res,

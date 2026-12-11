@@ -63,6 +63,7 @@ class ProvisionRunnerTest {
                     - name: prov-app
                       document-types: [PROV_SURAT, PROV_PENGUMUMAN]
                       signers: []
+                      holder-admin: false
                   positions:
                     - code: prov-waket1
                       title: Wakil Ketua I

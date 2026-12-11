@@ -26,7 +26,7 @@ Jabatan yang digunakan dalam contoh ini:
 | `ketua` | Ketua | SK pengangkatan, surat penerimaan, SK kalender akademik, memo |
 | `waket1` | Wakil Ketua I | Surat pengantar magang dan penelitian, transkrip nilai, surat tugas mengajar, memo |
 | `kaprodi.si` | Ketua Program Studi Sistem Informasi | Surat rekomendasi, memo |
-| `kaak` | Kepala Bagian Administrasi Akademik dan Kemahasiswaan | Surat aktif kuliah dan surat keterangan mahasiswa yang diajukan mahasiswa di SIAKAD |
+| `kabag.aak` | Kepala Bagian Administrasi Akademik dan Kemahasiswaan | Surat aktif kuliah dan surat keterangan mahasiswa yang diajukan mahasiswa di SIAKAD |
 
 Tanda tangan otomatis `stmik-layanan-akademik-mandiri` (Layanan Akademik Mandiri) digunakan anjungan untuk jenis dokumen yang tercantum di SK Ketua.
 

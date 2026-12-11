@@ -58,8 +58,12 @@ public class AdminApiTokenService {
         }
     }
 
-    /** The owner and token behind an authenticated admin API request. */
-    public record AdminApiPrincipal(UUID tokenId, UUID accountId, String email) {
+    /**
+     * The credential behind an authenticated admin API request: a personal token (actor: the
+     * owner's email) or an application credential (actor: {@code client:<name>}, {@code application}
+     * true), which may call the holder endpoints only.
+     */
+    public record AdminApiPrincipal(String entityType, UUID credentialId, String email, boolean application) {
     }
 
     public record TokenRow(UUID id, String owner, String label, String prefix, Instant createdAt, Instant expiresAt,
@@ -145,7 +149,7 @@ public class AdminApiTokenService {
                 .filter(t -> t.getOwner().isAdmin())
                 .map(t -> {
                     t.markUsed(now);
-                    return new AdminApiPrincipal(t.getId(), t.getOwner().getId(), t.getOwner().getEmail());
+                    return new AdminApiPrincipal("AdminApiToken", t.getId(), t.getOwner().getEmail(), false);
                 });
     }
 

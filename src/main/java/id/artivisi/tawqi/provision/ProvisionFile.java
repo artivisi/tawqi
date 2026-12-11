@@ -24,8 +24,13 @@ public record ProvisionFile(
     public record DocumentTypeEntry(String code, String name) {
     }
 
-    /** {@code signers}: usernames the client may address; may be empty until signers are registered. */
-    public record ApiClientEntry(String name, List<String> documentTypes, List<String> signers) {
+    /**
+     * {@code signers}: usernames the client may address; may be empty until signers are registered.
+     * {@code holderAdmin}: the client may also call the holder endpoints of the admin API
+     * (appointments, ending holdings, identifier corrections), as an application credential.
+     */
+    public record ApiClientEntry(String name, List<String> documentTypes, List<String> signers,
+                                 Boolean holderAdmin) {
     }
 
     /**

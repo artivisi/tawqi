@@ -188,7 +188,7 @@ public class AdminApiService {
     }
 
     private void used(AdminApiPrincipal admin, String action, String entityType, UUID entityId, String ipAddress) {
-        auditService.log("AdminApiToken", admin.tokenId(), "USED", admin.email(), Map.of(
+        auditService.log(admin.entityType(), admin.credentialId(), "USED", admin.email(), Map.of(
                 "action", action, "entityType", entityType, "entityId", entityId.toString(), "channel", "api"),
                 ipAddress);
     }

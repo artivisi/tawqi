@@ -209,6 +209,56 @@ class AdminApiTest {
         assertThat(status(token)).isEqualTo(HttpStatus.UNAUTHORIZED);
     }
 
+    /** An application credential reaches the holder endpoints only, and is audited under its client name. */
+    @Test
+    void applicationCredentialReachesHolderEndpointsOnly() {
+        String code = "kabag-" + id;
+        post("/api/v1/admin/positions", Map.of("code", code, "title", "Kepala Bagian",
+                "documentTypes", List.of(letterType), "applications", List.of()));
+        String govName = "tata-kelola-" + id;
+        String govKey = apiClientService.create(govName, Set.of(), Set.of(), "test").apiKey();
+
+        // An API client without holder-admin is refused everywhere on the admin API.
+        assertThat(asApplication(govKey, "/api/v1/admin/positions")).isEqualTo(HttpStatus.UNAUTHORIZED);
+        apiClientService.grantHolderAdmin(govName, "test");
+        assertThat(asApplication(govKey, "/api/v1/admin/positions")).isEqualTo(HttpStatus.OK);
+
+        String email = "holder." + id + "@test.local";
+        ResponseEntity<Map> appointed = sign.post().uri("/api/v1/admin/appointments")
+                .header("Authorization", "Bearer " + govKey).contentType(MediaType.MULTIPART_FORM_DATA)
+                .body(Http.multipart(appointment(code, email), Fixtures.pdf(1), "skFile"))
+                .retrieve().toEntity(Map.class);
+        assertThat(appointed.getStatusCode()).isEqualTo(HttpStatus.CREATED);
+        UUID holderId = UUID.fromString((String) appointed.getBody().get("id"));
+        assertThat(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PositionHolder", holderId))
+                .anySatisfy(e -> {
+                    assertThat(e.getAction()).isEqualTo("APPOINTED");
+                    assertThat(e.getActor()).isEqualTo("client:" + govName);
+                });
+
+        // Positions, document types and the like stay with admins.
+        ResponseEntity<Map> createPosition = sign.post().uri("/api/v1/admin/positions")
+                .header("Authorization", "Bearer " + govKey).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("code", "x-" + id, "title", "X", "documentTypes", List.of(), "applications", List.of()))
+                .retrieve().toEntity(Map.class);
+        assertThat(createPosition.getStatusCode()).isEqualTo(HttpStatus.FORBIDDEN);
+
+        ResponseEntity<Map> ended = sign.post().uri("/api/v1/admin/holders/" + holderId + "/end")
+                .header("Authorization", "Bearer " + govKey).contentType(MediaType.APPLICATION_JSON)
+                .body(Map.of("reason", "Dimutasi")).retrieve().toEntity(Map.class);
+        assertThat(ended.getStatusCode()).isEqualTo(HttpStatus.OK);
+
+        // Revoked: no longer accepted.
+        UUID clientId = jdbc.queryForObject("select id from api_clients where name = ?", UUID.class, govName);
+        apiClientService.revoke(clientId, "test", null);
+        assertThat(asApplication(govKey, "/api/v1/admin/positions")).isEqualTo(HttpStatus.UNAUTHORIZED);
+    }
+
+    private HttpStatus asApplication(String key, String path) {
+        return HttpStatus.valueOf(sign.get().uri(path).header("Authorization", "Bearer " + key)
+                .retrieve().toEntity(String.class).getStatusCode().value());
+    }
+
     private Map<String, Object> appointment(String position, String email) {
         LocalDate today = LocalDate.now(JAKARTA);
         Map<String, Object> m = new HashMap<>();

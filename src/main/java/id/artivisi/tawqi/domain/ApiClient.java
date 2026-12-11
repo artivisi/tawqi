@@ -38,6 +38,10 @@ public class ApiClient extends BaseAuditableEntity {
     @Column(name = "revoked_by")
     private String revokedBy;
 
+    /** May call the holder endpoints of the admin API (appointments, end, identifiers). */
+    @Column(name = "holder_admin", nullable = false)
+    private boolean holderAdmin;
+
     @ManyToMany
     @JoinTable(name = "api_client_document_types",
             joinColumns = @JoinColumn(name = "api_client_id"),
@@ -68,6 +72,15 @@ public class ApiClient extends BaseAuditableEntity {
 
     public boolean mayUseSigner(UUID signerId) {
         return signers.stream().anyMatch(s -> s.getId().equals(signerId));
+    }
+
+    public boolean isHolderAdmin() {
+        return holderAdmin;
+    }
+
+    public void grantHolderAdmin(String actor) {
+        this.holderAdmin = true;
+        setUpdatedBy(actor);
     }
 
     public boolean isRevoked() {

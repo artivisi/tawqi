@@ -95,6 +95,9 @@ public class ProvisionRunner implements ApplicationRunner {
                 }
                 var issued = apiClientService.create(c.name(), new HashSet<>(c.documentTypes()),
                         new HashSet<>(c.signers()), ACTOR);
+                if (c.holderAdmin()) {
+                    apiClientService.grantHolderAdmin(c.name(), ACTOR);
+                }
                 lines.add(c.name() + ".api-key=" + issued.apiKey());
                 lines.add(c.name() + ".webhook-secret=" + issued.webhookSecret());
             }
@@ -172,9 +175,10 @@ public class ProvisionRunner implements ApplicationRunner {
                 }
             }
             for (ProvisionFile.ApiClientEntry c : file.apiClients()) {
-                if (c.name() == null || c.documentTypes() == null || c.signers() == null) {
+                if (c.name() == null || c.documentTypes() == null || c.signers() == null
+                        || c.holderAdmin() == null) {
                     throw new IllegalStateException("Provision file " + path
-                            + ": every API client needs name, document-types and signers");
+                            + ": every API client needs name, document-types, signers and holder-admin");
                 }
             }
             return file;

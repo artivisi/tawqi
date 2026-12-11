@@ -1,6 +1,8 @@
 package id.artivisi.tawqi.config;
 
+import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.service.AdminApiTokenService.AdminApiPrincipal;
+import id.artivisi.tawqi.service.ApiClientService;
 import id.artivisi.tawqi.service.AdminApiTokenService;
 import id.artivisi.tawqi.service.LogText;
 import jakarta.servlet.FilterChain;
@@ -26,14 +28,19 @@ import org.springframework.web.filter.OncePerRequestFilter;
 public class AdminTokenAuthenticationFilter extends OncePerRequestFilter {
 
     public static final String ROLE = "ROLE_ADMIN_API";
+    /** An application credential: the holder endpoints only. */
+    public static final String APPLICATION_ROLE = "ROLE_HOLDER_ADMIN_API";
     private static final String BEARER = "Bearer ";
     private static final Logger log = LoggerFactory.getLogger(AdminTokenAuthenticationFilter.class);
 
     private final AdminApiTokenService tokenService;
+    private final ApiClientService apiClientService;
     private final ProblemWriter problemWriter;
 
-    public AdminTokenAuthenticationFilter(AdminApiTokenService tokenService, ProblemWriter problemWriter) {
+    public AdminTokenAuthenticationFilter(AdminApiTokenService tokenService, ApiClientService apiClientService,
+                                          ProblemWriter problemWriter) {
         this.tokenService = tokenService;
+        this.apiClientService = apiClientService;
         this.problemWriter = problemWriter;
     }
 
@@ -43,16 +50,20 @@ public class AdminTokenAuthenticationFilter extends OncePerRequestFilter {
         String header = request.getHeader(HttpHeaders.AUTHORIZATION);
         if (header != null && header.startsWith(BEARER)) {
             String token = header.substring(BEARER.length()).trim();
-            Optional<AdminApiPrincipal> principal = tokenService.authenticate(token);
+            Optional<AdminApiPrincipal> principal = token.startsWith(AdminApiTokenService.TOKEN_MARKER)
+                    ? tokenService.authenticate(token)
+                    : apiClientService.authenticate(token).filter(ApiClient::isHolderAdmin)
+                            .map(c -> new AdminApiPrincipal("ApiClient", c.getId(), "client:" + c.getName(), true));
             if (principal.isEmpty()) {
-                log.warn("Invalid, expired or revoked admin token (fingerprint {}) from {}",
+                log.warn("Invalid, expired or revoked admin credential (fingerprint {}) from {}",
                         LogText.fingerprint(token), request.getRemoteAddr());
                 problemWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED,
-                        "Invalid, expired or revoked admin token, or its owner is no longer an admin");
+                        "Invalid, expired or revoked admin credential, an owner who is no longer an admin, "
+                                + "or an application without holder-admin");
                 return;
             }
             var auth = UsernamePasswordAuthenticationToken.authenticated(principal.get(), null,
-                    List.of(new SimpleGrantedAuthority(ROLE)));
+                    List.of(new SimpleGrantedAuthority(principal.get().application() ? APPLICATION_ROLE : ROLE)));
             SecurityContextHolder.getContext().setAuthentication(auth);
         }
         chain.doFilter(request, response);
