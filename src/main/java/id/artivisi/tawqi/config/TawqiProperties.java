@@ -109,10 +109,11 @@ public record TawqiProperties(
     }
 
     /**
-     * Signer portal on the sign host. Login is OIDC (registration {@code google}); an
-     * account is admitted only when the email is verified, the {@code hd} claim and the email
-     * domain are both in {@code allowedEmailDomains} (exact match), and the email belongs to a
-     * registered portal account. {@code totpMaxFailures} consecutive wrong codes lock TOTP for
+     * Signer portal on the sign host. Login is OIDC through the institution's identity provider
+     * (registration {@code sso}, see {@link Sso}); an account is admitted only when the email is
+     * verified, its domain (and the {@link Sso#domainClaim}, unless {@code none}) is in
+     * {@code allowedEmailDomains} (exact match), and the email belongs to a registered portal
+     * account. {@code totpMaxFailures} consecutive wrong codes lock TOTP for
      * {@code totpLockoutMinutes}. {@code totpIssuer} is the title of the entry in the official's
      * authenticator app (the {@code issuer} of the enrollment QR code), e.g. "Tanda Tangan STMIK
      * Tazkia"; it names the function, since the product name means nothing to an official.
@@ -123,7 +124,26 @@ public record TawqiProperties(
             @NotBlank String totpIssuer,
             @NotNull @Positive Integer totpMaxFailures,
             @NotNull @Positive Integer totpLockoutMinutes,
-            @NotNull @Positive Integer adminTokenMaxHours) {
+            @NotNull @Positive Integer adminTokenMaxHours,
+            @NotNull @Valid Sso sso) {
+    }
+
+    /**
+     * The OIDC identity provider of the portal login ({@code spring.security.oauth2.client}
+     * registration and provider {@code sso}). {@code name} is shown to officials ("Masuk dengan
+     * Google", "akun Google institusi"). {@code domainClaim}: an ID token claim that must name an
+     * allowed domain, or {@code none}. Google: {@code hd}, because anyone can create a personal
+     * Google account with an institutional address and Google marks it verified; only {@code hd}
+     * shows the account is managed by the institution's Workspace. A provider that issues only
+     * institution accounts (Keycloak, Microsoft Entra single tenant) can use {@code none}.
+     */
+    public record Sso(
+            @NotBlank String name,
+            @NotBlank @Pattern(regexp = "none|[a-z][a-z0-9_]*") String domainClaim) {
+
+        public boolean checksDomainClaim() {
+            return !"none".equals(domainClaim);
+        }
     }
 
     /**

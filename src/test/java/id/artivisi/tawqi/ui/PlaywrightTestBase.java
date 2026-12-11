@@ -136,12 +136,12 @@ public abstract class PlaywrightTestBase {
     }
 
     /**
-     * From /masuk through the OIDC provider's login form (a container standing in for Google);
-     * {@code hd} null leaves the claim out.
+     * From /masuk through the OIDC provider's login form (mock-oauth2-server standing in for the
+     * institution's provider); {@code hd} null leaves the claim out.
      */
-    protected void googleLogin(String subject, String mail, boolean verified, String hd) {
+    protected void oidcLogin(String subject, String mail, boolean verified, String hd) {
         page.waitForURL("**/masuk**");
-        page.click("text=Masuk dengan Google");
+        page.click("[data-login=sso]");
         page.waitForSelector("input[name=username]");
         page.fill("input[name=username]", subject);
         page.fill("textarea[name=claims]", "{\"email\":\"" + mail + "\",\"email_verified\":" + verified

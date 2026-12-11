@@ -178,7 +178,7 @@ class ManualScreenshotTest extends PlaywrightTestBase {
         page.waitForURL("**/masuk**");
         manualScreenshot("penanda-tangan/masuk");
 
-        googleLogin("sub-dosen", "dosen.tamu@" + DOMAIN, true, DOMAIN);
+        oidcLogin("sub-dosen", "dosen.tamu@" + DOMAIN, true, DOMAIN);
         assertThat(page.locator("[data-refusal=NOT_REGISTERED]")).isVisible();
         manualScreenshot("penanda-tangan/belum-terdaftar");
     }
@@ -189,7 +189,7 @@ class ManualScreenshotTest extends PlaywrightTestBase {
     void activation() {
         phone();
         page.navigate(signUrl("/"));
-        googleLogin("sub-rina", RINA, true, DOMAIN);
+        oidcLogin("sub-rina", RINA, true, DOMAIN);
         page.waitForURL("**/aktivasi**");
         assertThat(page.locator("[data-position=pending]")).containsText("Teknik Informatika");
         manualScreenshot("penanda-tangan/aktivasi");
@@ -204,7 +204,7 @@ class ManualScreenshotTest extends PlaywrightTestBase {
     void signAndReject() {
         phone();
         page.navigate(signUrl("/"));
-        googleLogin("sub-budi", BUDI, true, DOMAIN);
+        oidcLogin("sub-budi", BUDI, true, DOMAIN);
         page.waitForURL("**/aktivasi**");
         enrol(BUDI, false);
 
@@ -245,7 +245,7 @@ class ManualScreenshotTest extends PlaywrightTestBase {
     @Order(5)
     void roleSwitch() {
         page.navigate(signUrl("/"));
-        googleLogin("sub-ahmad", AHMAD, true, DOMAIN);
+        oidcLogin("sub-ahmad", AHMAD, true, DOMAIN);
         page.waitForURL("**/aktivasi**");
         enrol(AHMAD, false);
         page.navigate(signUrl("/dokumen"));
@@ -402,7 +402,7 @@ class ManualScreenshotTest extends PlaywrightTestBase {
 
     private void loginAsAdmin() {
         page.navigate(signUrl("/admin"));
-        googleLogin("sub-tik", ADMIN, true, DOMAIN);
+        oidcLogin("sub-tik", ADMIN, true, DOMAIN);
         assertThat(page.locator("h1")).hasText("Ringkasan");
     }
 

@@ -3,6 +3,7 @@ package id.artivisi.tawqi.config;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -40,6 +41,8 @@ class RequiredConfigurationTest {
             "tawqi.portal.totp-max-failures=5",
             "tawqi.portal.totp-lockout-minutes=15",
             "tawqi.portal.admin-token-max-hours=24",
+            "tawqi.portal.sso.name=Google",
+            "tawqi.portal.sso.domain-claim=hd",
             "tawqi.mail.from=noreply@tazkia.ac.id",
             "tawqi.mail.security-notice-recipients=it@tazkia.ac.id,sdm@tazkia.ac.id",
             "tawqi.mail.poll-seconds=15",
@@ -75,7 +78,8 @@ class RequiredConfigurationTest {
             runner.withPropertyValues(without.toArray(String[]::new)).run(ctx -> {
                 assertThat(ctx).as("startup without " + key).hasFailed();
                 // Names the leaf property, or its group when the whole group is absent.
-                String parent = key.split("\\.")[1];
+                String[] parts = key.split("\\.");
+                String parent = String.join(".", Arrays.copyOfRange(parts, 1, parts.length - 1));
                 assertThat(rootMessage(ctx.getStartupFailure())).as(key)
                         .containsAnyOf("field '" + parent + "." + lastSegment(key) + "'", "field '" + parent + "'");
             });

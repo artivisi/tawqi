@@ -319,7 +319,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     }
 
     private void login(String subject, String mail, boolean verified, String hd) {
-        googleLogin(subject, mail, verified, hd);
+        oidcLogin(subject, mail, verified, hd);
     }
 
     private Document submit(String title, String signer) {

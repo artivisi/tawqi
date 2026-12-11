@@ -29,8 +29,13 @@ spring:
     oauth2:
       client:
         registration:
-          google:
-            # Portal login. client-id and client-secret are per installation.
+          sso:
+            # Portal login through the institution's OIDC provider (tawqi.portal.sso). client-id,
+            # client-secret and provider.sso.issuer-uri are per installation. Redirect URI to
+            # register at the provider: https://<sign-host>/login/oauth2/code/sso
+            provider: sso
+            authorization-grant-type: authorization_code
+            redirect-uri: "{baseUrl}/login/oauth2/code/{registrationId}"
             scope: openid,email,profile
   servlet:
     multipart:

@@ -23,8 +23,11 @@
       - tawqi_mail_security_notice_recipients
       - tawqi_smtp_host
       - tawqi_smtp_port
-      - tawqi_google_client_id
-      - tawqi_google_client_secret
+      - tawqi_sso_name
+      - tawqi_sso_issuer_uri
+      - tawqi_sso_domain_claim
+      - tawqi_sso_client_id
+      - tawqi_sso_client_secret
       - tawqi_branding_primary_color
       - tawqi_branding_accent_color
       - tawqi_branding_logo

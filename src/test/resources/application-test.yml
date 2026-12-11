@@ -23,6 +23,9 @@ tawqi:
   portal:
     allowed-email-domains: test.local,staff.test.local
     totp-issuer: Tanda Tangan Uji
+    sso:
+      name: Google
+      domain-claim: hd
   mail:
     from: Tawqi Test <noreply@test.local>
     security-notice-recipients: it@test.local,sdm@test.local
@@ -44,6 +47,6 @@ spring:
     oauth2:
       client:
         registration:
-          google:
+          sso:
             client-id: tawqi-test
             client-secret: tawqi-test

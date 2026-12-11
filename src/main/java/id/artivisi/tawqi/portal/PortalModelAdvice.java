@@ -20,6 +20,7 @@ public class PortalModelAdvice {
     @ModelAttribute
     void common(Model model, @AuthenticationPrincipal PortalUser user, HttpServletRequest request) {
         model.addAttribute("institutionName", properties.institution().name());
+        model.addAttribute("ssoName", properties.portal().sso().name());
         model.addAttribute("currentPath", request.getRequestURI().substring(request.getContextPath().length()));
         if (user != null) {
             model.addAttribute("userEmail", user.email());

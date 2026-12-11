@@ -28,7 +28,7 @@
     </section>
     <form class="card" method="post" th:action="@{/admin/admin}">
         <h2>Tambah admin</h2>
-        <label for="admin-email">Email Google institusi</label>
+        <label for="admin-email">Email akun [[${ssoName}]] institusi</label>
         <input id="admin-email" name="email" type="email" class="text-input" required>
         <p class="hint">Domain yang diizinkan: <span class="code" th:text="${#strings.listJoin(allowedDomains, ', ')}">domain</span>.</p>
         <button type="submit" class="button">Jadikan admin</button>

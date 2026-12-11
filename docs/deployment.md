@@ -85,9 +85,9 @@ Every installation-specific value is required. The application refuses to start,
 | `tawqi.openbao.pki-mount` | `pki-stmik` |
 | `tawqi.openbao.transit-mount`, `transit-key-prefix` | `transit-stmik`, `signer-` |
 | `tawqi.openbao.webhook-secret-key`, `totp-secret-key` | `webhook-secrets`, `totp-secrets` |
-| `tawqi.portal.allowed-email-domains` (portal login: Google `hd` and email domain, exact match) | `tazkia.ac.id,stmik.tazkia.ac.id,nplecturer.tazkia.ac.id` |
+| `tawqi.portal.allowed-email-domains` (portal login: email domain, and the `tawqi.portal.sso.domain-claim` value unless `none`; exact match) | `tazkia.ac.id,stmik.tazkia.ac.id,nplecturer.tazkia.ac.id` |
 | `tawqi.portal.totp-issuer` (title of the entry in the official's authenticator app; name the function, not the product) | `Tanda Tangan STMIK Tazkia` |
-| Google OAuth client, type Web application, user type Internal (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`); redirect URI `https://<sign-host>/login/oauth2/code/google` | client `tawqi-stmik` in project `tawqi` |
+| Portal login provider (OIDC): `TAWQI_SSO_NAME` (shown to officials), `TAWQI_SSO_ISSUER_URI`, `TAWQI_SSO_DOMAIN_CLAIM` (`hd` for Google: only Workspace-managed accounts; `none` for a provider that issues institution accounts only), `TAWQI_SSO_CLIENT_ID`, `TAWQI_SSO_CLIENT_SECRET`; redirect URI `https://<sign-host>/login/oauth2/code/sso`. Google: OAuth client type Web application, user type Internal, issuer `https://accounts.google.com` | client `tawqi-stmik` in project `tawqi` |
 | SMTP relay (`SMTP_HOST`, `SMTP_PORT`; STARTTLS required, no SMTP login) and sender `tawqi.mail.from` | `smtp-relay.gmail.com`, `587`, `noreply@tazkia.ac.id` |
 | `tawqi.mail.security-notice-recipients` (copy of every activation and authenticator enrollment; IT and SDM, outside the control of a single mailbox) | IT and SDM addresses (not yet set) |
 | `tawqi.branding.primary-color` (header bands, buttons, links; white text on it needs 4.5:1) | `#194189` |

@@ -13,7 +13,7 @@
     <section class="card">
         <h2>Akun</h2>
         <dl class="fields">
-            <dt>Login Google</dt>
+            <dt>Login [[${ssoName}]]</dt>
             <dd th:text="${account.oidcBound()} ? 'Sudah pernah masuk' : 'Belum pernah masuk'">-</dd>
             <dt>Masuk terakhir</dt>
             <dd th:text="${account.lastLoginAt() != null} ? ${@fmt.dateTime(account.lastLoginAt())} : '-'">-</dd>

@@ -366,7 +366,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         Signer official = fixtures.activePersonalSigner("Dr. Biasa, M.T.", "Ketua Program Studi", Set.of(letterType));
         String officialEmail = holderEmail(official);
         page.navigate(signUrl("/dokumen"));
-        googleLogin("sub-" + officialEmail, officialEmail, true, "test.local");
+        oidcLogin("sub-" + officialEmail, officialEmail, true, "test.local");
         assertThat(page.navigate(signUrl("/admin")).status()).isEqualTo(403);
         assertThat(page.navigate(signUrl("/admin/pejabat")).status()).isEqualTo(403);
         assertThat(page.locator("[data-needed-role]")).hasAttribute("data-needed-role", "ADMIN");
@@ -390,7 +390,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         String email = holderEmail(official);
         adminService.grantAdmin(email, "test", null);
         page.navigate(signUrl("/"));
-        googleLogin("sub-" + email, email, true, "test.local");
+        oidcLogin("sub-" + email, email, true, "test.local");
 
         assertThat(page.locator(".role-switch")).hasAttribute("data-active-role", "SIGNER");
         assertThat(page.navigate(signUrl("/admin")).status()).isEqualTo(403);
@@ -540,7 +540,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
 
     private void loginAsAdmin() {
         page.navigate(signUrl("/admin"));
-        googleLogin("sub-" + adminEmail, adminEmail, true, "test.local");
+        oidcLogin("sub-" + adminEmail, adminEmail, true, "test.local");
         assertThat(page.locator("h1")).hasText("Ringkasan");
     }
 

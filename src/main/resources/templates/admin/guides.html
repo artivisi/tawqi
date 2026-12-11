@@ -23,13 +23,13 @@ No product names: the text describes what the service does.
 <th:block th:fragment="officials">
     <h2>Panduan</h2>
     <h3>Akun dan jabatan</h3>
-    <p>Satu akun untuk satu orang, dikenali dari email Google institusi. Satu akun dapat memegang beberapa jabatan,
+    <p>Satu akun untuk satu orang, dikenali dari email akun [[${ssoName}]] institusi. Satu akun dapat memegang beberapa jabatan,
         masing-masing dengan SK pengangkatannya sendiri. Pejabat ditetapkan dari halaman jabatan.</p>
     <h3>Sebelum pejabat dapat menandatangani</h3>
     <ol>
         <li>Admin menetapkan pejabat sebagai pemegang jabatan dan mengunggah SK yang mencantumkan emailnya. Pejabat
             menerima email undangan.</li>
-        <li>Pejabat masuk dengan Google, memasang aplikasi <em>authenticator</em> di ponselnya, dan menyetujui
+        <li>Pejabat masuk dengan akun [[${ssoName}]], memasang aplikasi <em>authenticator</em> di ponselnya, dan menyetujui
             pernyataan tanda tangan elektronik. Sertifikat terbit saat itu dan berlaku sampai akhir masa jabatan.</li>
         <li>Aktivasi dilaporkan lewat email ke pejabat, IT, dan SDM.</li>
     </ol>
@@ -42,7 +42,7 @@ No product names: the text describes what the service does.
         tidak dapat menandatangani atas nama pejabat lain.</p>
     <h3>Siapa yang dijadikan admin?</h3>
     <p>Staf yang ditunjuk institusi, misalnya dari bagian SDM atau unit TI. Tidak harus memegang jabatan. Admin
-        masuk dengan akun Google institusi.</p>
+        masuk dengan akun [[${ssoName}]] institusi.</p>
     <h3>Berapa banyak?</h3>
     <p>Sebaiknya dua orang atau lebih, supaya penetapan jabatan seorang admin yang juga pejabat dilakukan admin lain.
         Admin terakhir tidak dapat dicabut.</p>
@@ -81,7 +81,7 @@ No product names: the text describes what the service does.
 <th:block th:fragment="account">
     <h2>Panduan</h2>
     <h3>Dasar identitas pejabat</h3>
-    <p>SK pengangkatan mencantumkan email Google institusi pejabat. SK diunggah saat pejabat ditetapkan dan
+    <p>SK pengangkatan mencantumkan email akun [[${ssoName}]] institusi pejabat. SK diunggah saat pejabat ditetapkan dan
         disimpan beserta sidik digitalnya (SHA-256). Tanda tangan elektronik ini tidak diterbitkan oleh
         penyelenggara sertifikasi elektronik pemerintah, sehingga SK inilah dasar identitas penanda tangan
         (UU ITE Pasal 11).</p>

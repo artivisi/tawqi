@@ -23,11 +23,11 @@ spring:
     oauth2:
       client:
         registration:
-          google:
+          sso:
             client-id: tawqi-dev
             client-secret: tawqi-dev
         provider:
-          google:
+          sso:
             issuer-uri: http://localhost:8090/default
   # Mailpit in docker-compose; messages at http://localhost:8025
   mail:
@@ -63,6 +63,9 @@ tawqi:
     # demo.invalid: the officials in the demo seed pack
     allowed-email-domains: tazkia.ac.id,stmik.tazkia.ac.id,demo.invalid
     totp-issuer: Tanda Tangan STMIK Tazkia (dev)
+    sso:
+      name: Google (dev)
+      domain-claim: hd
   mail:
     from: Tawqi Dev <noreply@tazkia.ac.id>
     security-notice-recipients: it@tazkia.ac.id,sdm@tazkia.ac.id

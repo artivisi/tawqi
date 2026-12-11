@@ -66,8 +66,12 @@ public class PortalAccountService {
 
     // ---------------------------------------------------------------- login
 
-    /** Claims taken from a verified ID token. {@code hostedDomain} is Google's {@code hd}. */
-    public record OidcIdentity(String subject, String email, Boolean emailVerified, String hostedDomain) {
+    /**
+     * Claims taken from a verified ID token. {@code domainClaim}: the value of the provider's
+     * domain claim ({@code tawqi.portal.sso.domain-claim}, e.g. Google's {@code hd}); null when
+     * the provider has none configured or the token lacks it.
+     */
+    public record OidcIdentity(String subject, String email, Boolean emailVerified, String domainClaim) {
     }
 
     public enum LoginRefusal { EMAIL_NOT_VERIFIED, DOMAIN_NOT_ALLOWED, NOT_REGISTERED, SUBJECT_MISMATCH }
@@ -86,7 +90,7 @@ public class PortalAccountService {
     }
 
     /**
-     * Admits a Google login. The account is found by OIDC subject, or at the first login by
+     * Admits an OIDC login. The account is found by OIDC subject, or at the first login by
      * email (and the subject is bound). Never creates an account.
      */
     @Transactional(noRollbackFor = LoginRefusedException.class)
@@ -96,9 +100,12 @@ public class PortalAccountService {
         }
         String email = PortalAccount.normalizeEmail(id.email());
         List<String> allowed = properties.portal().allowedEmailDomains();
-        if (id.hostedDomain() == null || !allowed.contains(id.hostedDomain()) || !allowed.contains(domainOf(email))) {
-            throw refused(LoginRefusal.DOMAIN_NOT_ALLOWED, id, "hd '" + id.hostedDomain() + "', email domain '"
-                    + domainOf(email) + "', allowed " + allowed);
+        TawqiProperties.Sso sso = properties.portal().sso();
+        boolean claimAllowed = !sso.checksDomainClaim()
+                || (id.domainClaim() != null && allowed.contains(id.domainClaim()));
+        if (!claimAllowed || !allowed.contains(domainOf(email))) {
+            throw refused(LoginRefusal.DOMAIN_NOT_ALLOWED, id, sso.domainClaim() + " '" + id.domainClaim()
+                    + "', email domain '" + domainOf(email) + "', allowed " + allowed);
         }
         PortalAccount account = accountRepository.findByOidcSubject(id.subject()).orElse(null);
         if (account != null && !account.getEmail().equals(email)) {
@@ -112,14 +119,24 @@ public class PortalAccountService {
             }
             account.bindOidcSubject(id.subject());
             auditService.log("PortalAccount", account.getId(), "OIDC_SUBJECT_BOUND", email,
-                    Map.of("subject", id.subject(), "hd", id.hostedDomain()), ipAddress);
+                    loginDetails(id, Map.of("subject", id.subject())), ipAddress);
         }
         if (!hasPosition(account) && !account.isAdmin()) {
             throw refused(LoginRefusal.NOT_REGISTERED, id, "account has no position and is not an admin");
         }
         account.recordLogin(Instant.now());
-        auditService.log("PortalAccount", account.getId(), "LOGIN", email, Map.of("hd", id.hostedDomain()), ipAddress);
+        auditService.log("PortalAccount", account.getId(), "LOGIN", email, loginDetails(id, Map.of()), ipAddress);
         return account;
+    }
+
+    /** Audit details of a login: the domain claim under its own name, when the provider has one. */
+    private Map<String, Object> loginDetails(OidcIdentity id, Map<String, Object> base) {
+        Map<String, Object> details = new LinkedHashMap<>(base);
+        TawqiProperties.Sso sso = properties.portal().sso();
+        if (sso.checksDomainClaim()) {
+            details.put(sso.domainClaim(), id.domainClaim());
+        }
+        return details;
     }
 
     /** Holds a position now or later: a holding not ended whose term has not passed. */

@@ -112,7 +112,7 @@ public class SecurityConfig {
     @Bean
     @Order(3)
     public SecurityFilterChain webFilterChain(HttpSecurity http, PortalAccountService portalAccountService,
-                                              PortalSession portalSession)
+                                              PortalSession portalSession, TawqiProperties properties)
             throws Exception {
         List<String> open = new ArrayList<>(List.of("/error", "/masuk"));
         for (String p : concat(HostRoutingFilter.PUBLIC_PREFIXES, HostRoutingFilter.SHARED_PREFIXES)) {
@@ -125,7 +125,8 @@ public class SecurityConfig {
                         .anyRequest().hasAuthority(PortalUser.ROLE))
                 .oauth2Login(o -> o
                         .loginPage("/masuk")
-                        .userInfoEndpoint(u -> u.oidcUserService(new PortalOidcUserService(portalAccountService)))
+                        .userInfoEndpoint(u -> u.oidcUserService(new PortalOidcUserService(portalAccountService,
+                                properties.portal().sso())))
                         .failureHandler((req, res, ex) -> {
                             String code = ex instanceof OAuth2AuthenticationException oae
                                     ? oae.getError().getErrorCode() : "LOGIN_FAILED";

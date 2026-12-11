@@ -9,25 +9,25 @@
     <th:block th:if="${refusal != null}" th:switch="${refusal}">
         <section class="status status-invalid" data-refusal="EMAIL_NOT_VERIFIED" th:case="'EMAIL_NOT_VERIFIED'">
             <p class="status-label">Login ditolak</p>
-            <p>Email akun Google ini belum diverifikasi Google.</p>
+            <p>Email akun [[${ssoName}]] ini belum diverifikasi oleh [[${ssoName}]].</p>
         </section>
         <section class="status status-invalid" data-refusal="DOMAIN_NOT_ALLOWED" th:case="'DOMAIN_NOT_ALLOWED'">
             <p class="status-label">Login ditolak</p>
-            <p>Gunakan akun Google institusi dengan alamat
+            <p>Gunakan akun [[${ssoName}]] institusi dengan alamat
                 <th:block th:each="d, s : ${allowedDomains}"><strong th:text="'@' + ${d}">@institusi.ac.id</strong><span
                         th:unless="${s.last}">, </span></th:block>.</p>
         </section>
         <section class="status status-invalid" data-refusal="NOT_REGISTERED" th:case="'NOT_REGISTERED'">
             <p class="status-label">Belum terdaftar</p>
-            <p>Akun Google ini tidak terdaftar sebagai penanda tangan. Hubungi admin layanan tanda tangan elektronik.</p>
+            <p>Akun [[${ssoName}]] ini tidak terdaftar sebagai penanda tangan. Hubungi admin layanan tanda tangan elektronik.</p>
         </section>
         <section class="status status-invalid" data-refusal="SUBJECT_MISMATCH" th:case="'SUBJECT_MISMATCH'">
             <p class="status-label">Login ditolak</p>
-            <p>Akun Google ini tidak cocok dengan akun penanda tangan yang terdaftar. Hubungi admin.</p>
+            <p>Akun [[${ssoName}]] ini tidak cocok dengan akun penanda tangan yang terdaftar. Hubungi admin.</p>
         </section>
         <section class="status status-invalid" data-refusal="LOGIN_FAILED" th:case="*">
             <p class="status-label">Login gagal</p>
-            <p>Login dengan Google tidak selesai. Coba lagi.</p>
+            <p>Login dengan [[${ssoName}]] tidak selesai. Coba lagi.</p>
         </section>
     </th:block>
 
@@ -38,8 +38,8 @@
     <section class="card">
         <h1>Masuk</h1>
         <p>Halaman ini untuk pejabat penanda tangan dokumen elektronik
-            <span th:text="${institutionName}">institusi</span>. Login dengan akun Google institusi.</p>
-        <a class="button" th:href="@{/oauth2/authorization/google}">Masuk dengan Google</a>
+            <span th:text="${institutionName}">institusi</span>. Login dengan akun [[${ssoName}]] institusi.</p>
+        <a class="button" data-login="sso" th:href="@{/oauth2/authorization/sso}">Masuk dengan [[${ssoName}]]</a>
     </section>
 </main>
 </body>

@@ -84,7 +84,7 @@ public class MailService {
                 "Buka dokumen:",
                 link,
                 "",
-                "Login dengan akun Google institusi, baca dokumen, lalu masukkan kode dari aplikasi authenticator "
+                "Login dengan akun " + properties.portal().sso().name() + " institusi, baca dokumen, lalu masukkan kode dari aplikasi authenticator "
                         + "untuk menandatangani.",
                 "",
                 "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + properties.institution().name()
@@ -107,7 +107,7 @@ public class MailService {
                 "Aktivasi tanda tangan elektronik:",
                 properties.hosts().signBaseUrl() + "aktivasi",
                 "",
-                "Login dengan akun Google institusi (" + email + "). Siapkan aplikasi authenticator di ponsel, "
+                "Login dengan akun " + properties.portal().sso().name() + " institusi (" + email + "). Siapkan aplikasi authenticator di ponsel, "
                         + "misalnya Google Authenticator atau Microsoft Authenticator.",
                 "",
                 "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + institution + ".");
@@ -135,7 +135,7 @@ public class MailService {
                 "",
                 properties.hosts().signBaseUrl() + "aktivasi",
                 "",
-                "Login dengan akun Google institusi (" + email + ") dan masukkan kode dari aplikasi "
+                "Login dengan akun " + properties.portal().sso().name() + " institusi (" + email + ") dan masukkan kode dari aplikasi "
                         + "authenticator yang sudah terdaftar.",
                 "",
                 "Email ini dikirim otomatis oleh layanan tanda tangan elektronik " + institution + ".");

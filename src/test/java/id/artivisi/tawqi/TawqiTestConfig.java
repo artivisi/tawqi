@@ -69,7 +69,7 @@ public class TawqiTestConfig {
                 .withExposedPorts(8080)
                 .waitingFor(Wait.forHttp("/default/.well-known/openid-configuration").forStatusCode(200));
         OIDC.start();
-        System.setProperty("spring.security.oauth2.client.provider.google.issuer-uri", oidcIssuer());
+        System.setProperty("spring.security.oauth2.client.provider.sso.issuer-uri", oidcIssuer());
 
         MAILPIT = new GenericContainer<>("axllent/mailpit:v1.27")
                 .withExposedPorts(1025, 8025)

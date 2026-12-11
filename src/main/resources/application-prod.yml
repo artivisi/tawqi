@@ -29,9 +29,13 @@ spring:
     oauth2:
       client:
         registration:
-          google:
-            client-id: ${GOOGLE_CLIENT_ID}
-            client-secret: ${GOOGLE_CLIENT_SECRET}
+          sso:
+            client-id: ${TAWQI_SSO_CLIENT_ID}
+            client-secret: ${TAWQI_SSO_CLIENT_SECRET}
+        provider:
+          sso:
+            # Google: https://accounts.google.com
+            issuer-uri: ${TAWQI_SSO_ISSUER_URI}
   # Google Workspace SMTP relay: admitted by the server's IP, STARTTLS, no SMTP login.
   mail:
     host: ${SMTP_HOST}
@@ -68,6 +72,11 @@ tawqi:
     allowed-email-domains: ${TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS}
     # Title of the entry in the official's authenticator app, e.g. Tanda Tangan STMIK Tazkia
     totp-issuer: ${TAWQI_PORTAL_TOTP_ISSUER}
+    sso:
+      # Shown to officials, e.g. Google
+      name: ${TAWQI_SSO_NAME}
+      # Google: hd (Workspace-managed accounts only); none for a provider with institution accounts only
+      domain-claim: ${TAWQI_SSO_DOMAIN_CLAIM}
   mail:
     from: ${TAWQI_MAIL_FROM}
     # Comma-separated, e.g. it@tazkia.ac.id,sdm@tazkia.ac.id

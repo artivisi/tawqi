@@ -153,13 +153,13 @@
           th:if="${s.type().name() == 'PERSONAL' and s.endedAt() == null}"
           th:action="@{/admin/penanda-tangan/{id}/pemegang(id=${s.id()})}">
         <h2 class="form-full">Tetapkan pemegang jabatan</h2>
-        <p class="form-full muted">Diisi dari SK pengangkatan. SK harus mencantumkan email Google institusi
+        <p class="form-full muted">Diisi dari SK pengangkatan. SK harus mencantumkan email akun [[${ssoName}]] institusi
             pejabat. Undangan aktivasi dikirim ke email tersebut.</p>
 
         <label for="skFile">File SK (PDF)</label>
         <input id="skFile" name="skFile" type="file" accept="application/pdf" required>
 
-        <label for="email">Email Google institusi</label>
+        <label for="email">Email akun [[${ssoName}]] institusi</label>
         <div>
             <input id="email" name="email" type="email" class="text-input" th:value="${appointment.email()}" required>
             <p class="hint">Domain: <span class="code" th:text="${#strings.listJoin(allowedDomains, ', ')}">domain</span></p>
