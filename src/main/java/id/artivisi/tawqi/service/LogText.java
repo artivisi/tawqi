@@ -18,6 +18,7 @@ public final class LogText {
 
     /** Replaces control characters (CR and LF among them) so a value cannot start a forged log line. */
     public static String clean(Object value) {
-        return String.valueOf(value).replaceAll("\\p{Cntrl}", "_");
+        // CR and LF first, in the form SpotBugs recognises as a log sanitiser; then the other control characters.
+        return String.valueOf(value).replaceAll("[\r\n]", "_").replaceAll("\\p{Cntrl}", "_");
     }
 }
