@@ -346,6 +346,8 @@ body.admin { background: var(--ground); }
     padding: .7rem 1.5rem; background: var(--paper); border-bottom: 1px solid var(--line);
     font-size: .86rem; color: var(--muted);
 }
+.admin-footer { padding: 1rem 1.5rem 1.5rem; margin-top: auto; }
+.admin-footer p, .site-footer .build-version { margin: 0; }
 .admin-topbar .role-switch { color: var(--ink-700); margin-left: 0; margin-right: auto; }
 .admin-topbar .role-switch-label { color: var(--muted); opacity: 1; }
 .admin-topbar .role-switch button { border-color: var(--line-strong); color: var(--ink-700); }

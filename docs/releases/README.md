@@ -4,7 +4,7 @@ Versions are calendar versions, `YYYY.MM.DD`, with `.N` appended for a second re
 
 To release:
 
-1. Write `docs/releases/<tag>.md`: contents of the product on the first release, then changes, upgrade steps and known limits. The release workflow fails without it.
+1. Set `<revision>` in `pom.xml` to the version. Write `docs/releases/<tag>.md`: contents of the product on the first release, then changes, upgrade steps and known limits. The release workflow fails without it.
 2. Merge to `main` with the full build passing (`./mvnw verify`).
 3. `git tag <tag> && git push origin <tag>`.
 

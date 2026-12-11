@@ -13,11 +13,14 @@
 
     <groupId>id.artivisi</groupId>
     <artifactId>tawqi</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>${revision}</version>
     <name>Tawqi</name>
     <description>Self-hosted digital document signing platform with PKI-based certificate management</description>
 
     <properties>
+        <!-- Version of the next release, calendar version (docs/releases/README.md). Set it with the release notes;
+             release.yml refuses a tag that differs from it. -->
+        <revision>2026.12.11.2</revision>
         <java.version>25</java.version>
         <spring-cloud.version>2025.1.0</spring-cloud.version>
         <pdfbox.version>3.0.6</pdfbox.version>

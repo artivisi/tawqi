@@ -55,6 +55,9 @@
             </section>
             <th:block layout:fragment="content"></th:block>
         </main>
+        <footer class="admin-footer">
+            <p class="build-version small muted" data-build-version th:text="${'Versi ' + build.label() + ' (' + build.commit() + '), dibuat ' + @fmt.dateTime(build.builtAt())}">Versi</p>
+        </footer>
     </div>
 </div>
 </body>

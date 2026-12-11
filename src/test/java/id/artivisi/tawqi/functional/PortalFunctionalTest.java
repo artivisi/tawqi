@@ -6,6 +6,7 @@ import static id.artivisi.tawqi.support.Fixtures.BOX_RIGHT;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
+import id.artivisi.tawqi.config.BuildVersion;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.WorkflowType;
@@ -47,6 +48,8 @@ class PortalFunctionalTest extends PlaywrightTestBase {
 
     @Autowired
     private Fixtures fixtures;
+    @Autowired
+    private BuildVersion build;
     @Autowired
     private PortalAccountService accountService;
     @Autowired
@@ -204,6 +207,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         Document doc = submit("Surat Pengantar Magang dengan nama perusahaan salah", username);
 
         page.navigate(signUrl("/dokumen/" + doc.getId()));
+        assertThat(page.locator("[data-build-version]")).containsText(build.label());
         page.fill("#alasan", "Nama perusahaan salah tulis");
         page.click("form[action$=tolak] button[type=submit]");
 

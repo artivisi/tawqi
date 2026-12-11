@@ -7,6 +7,7 @@ import static org.awaitility.Awaitility.await;
 
 import com.microsoft.playwright.Browser;
 import com.microsoft.playwright.options.FilePayload;
+import id.artivisi.tawqi.config.BuildVersion;
 import id.artivisi.tawqi.domain.Document;
 import id.artivisi.tawqi.domain.DocumentStatus;
 import id.artivisi.tawqi.domain.MailMessage;
@@ -59,6 +60,8 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     @Autowired
     private AdminService adminService;
     @Autowired
+    private BuildVersion build;
+    @Autowired
     private Fixtures fixtures;
     @Autowired
     private SigningService signingService;
@@ -99,6 +102,18 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         adminEmail = "admin." + id + "@test.local";
         letterType = fixtures.documentType("SURAT_PENGANTAR_MAGANG", "Surat Pengantar Magang");
         adminService.grantAdmin(adminEmail, "test", null);
+    }
+
+    /** The admin pages name the running build, the public verify pages do not. */
+    @Test
+    void signedInPagesShowTheRunningBuild() {
+        loginAsAdmin();
+        page.navigate(signUrl("/admin/sistem"));
+        assertThat(page.locator("[data-build-version]")).containsText(build.label());
+        assertThat(page.locator("[data-build-version]")).containsText(build.commit());
+        page.navigate(verifyUrl("/verify"));
+        assertThat(page.locator("[data-build-version]")).hasCount(0);
+        assertThat(page.locator("body")).not().containsText(build.commit());
     }
 
     /** Manual §1: create a position, appoint its holder from the SK PDF; the invitation goes out. */

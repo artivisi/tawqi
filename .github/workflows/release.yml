@@ -18,6 +18,12 @@ jobs:
           distribution: temurin
           cache: maven
 
+      # The tag, the pom version and the notes name the same release.
+      - name: Tag matches the pom version
+        run: |
+          version=$(./mvnw -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          [ "${GITHUB_REF_NAME%-RELEASE}" = "$version" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match pom version $version"; exit 1; }
+
       - name: Build JAR and SBOM
         run: ./mvnw -B package -DskipTests
 

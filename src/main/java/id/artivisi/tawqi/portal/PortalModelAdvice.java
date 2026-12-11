@@ -1,5 +1,6 @@
 package id.artivisi.tawqi.portal;
 
+import id.artivisi.tawqi.config.BuildVersion;
 import id.artivisi.tawqi.config.TawqiProperties;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -12,15 +13,18 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 public class PortalModelAdvice {
 
     private final TawqiProperties properties;
+    private final BuildVersion build;
 
-    public PortalModelAdvice(TawqiProperties properties) {
+    public PortalModelAdvice(TawqiProperties properties, BuildVersion build) {
         this.properties = properties;
+        this.build = build;
     }
 
     @ModelAttribute
     void common(Model model, @AuthenticationPrincipal PortalUser user, HttpServletRequest request) {
         model.addAttribute("institutionName", properties.institution().name());
         model.addAttribute("ssoName", properties.portal().sso().name());
+        model.addAttribute("build", build);
         model.addAttribute("currentPath", request.getRequestURI().substring(request.getContextPath().length()));
         if (user != null) {
             model.addAttribute("userEmail", user.email());

@@ -32,5 +32,10 @@
     </nav>
 </header>
 <main class="wrap" layout:fragment="content"></main>
+<footer class="site-footer">
+    <div class="wrap">
+        <p class="build-version small muted" data-build-version th:text="${'Versi ' + build.label() + ' (' + build.commit() + '), dibuat ' + @fmt.dateTime(build.builtAt())}">Versi</p>
+    </div>
+</footer>
 </body>
 </html>
