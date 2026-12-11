@@ -208,6 +208,12 @@
                     </systemPropertyVariables>
                 </configuration>
             </plugin>
+            <!-- SBOM (CycloneDX) in the jar's META-INF/sbom and attached to the release; the Spring Boot
+                 parent supplies version and execution. -->
+            <plugin>
+                <groupId>org.cyclonedx</groupId>
+                <artifactId>cyclonedx-maven-plugin</artifactId>
+            </plugin>
             <!-- Build information for /actuator/info and the page footer. -->
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
