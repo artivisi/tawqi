@@ -21,7 +21,8 @@ jobs:
       # The tag, the pom version and the notes name the same release.
       - name: Tag matches the pom version
         run: |
-          version=$(./mvnw -B -q help:evaluate -Dexpression=project.version -DforceStdout)
+          version=$(sed -n 's|^ *<revision>\(.*\)</revision> *$|\1|p' pom.xml)
+          [ -n "$version" ] || { echo "::error::No <revision> in pom.xml"; exit 1; }
           [ "${GITHUB_REF_NAME%-RELEASE}" = "$version" ] || { echo "::error::Tag $GITHUB_REF_NAME does not match pom version $version"; exit 1; }
 
       - name: Build JAR and SBOM
