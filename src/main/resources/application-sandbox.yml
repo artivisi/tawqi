@@ -73,6 +73,8 @@ tawqi:
     allow-http-callbacks: true
   portal:
     totp-issuer: Tanda Tangan Sandbox
+    # local: holders are managed on the admin pages; external: only the client application pushes them
+    signer-management: local
     sso:
       name: Sandbox
       # The sandbox provider has no hosted-domain claim

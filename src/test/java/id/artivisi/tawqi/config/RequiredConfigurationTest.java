@@ -42,6 +42,7 @@ class RequiredConfigurationTest {
             "tawqi.portal.totp-max-failures=5",
             "tawqi.portal.totp-lockout-minutes=15",
             "tawqi.portal.admin-token-max-hours=24",
+            "tawqi.portal.signer-management=local",
             "tawqi.portal.sso.name=Google",
             "tawqi.portal.sso.domain-claim=hd",
             "tawqi.mail.from=noreply@tazkia.ac.id",

@@ -134,7 +134,7 @@ class WebhookTest {
     private UUID submit(String callbackUrl) {
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Surat",
                 new Commands.Subject("Aisyah", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), Fixtures.BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), Fixtures.BOX_RIGHT, null)),
                 WorkflowType.SINGLE, callbackUrl, "surat.pdf", Fixtures.pdf(1));
         return signingService.submit(cmd, client.client(), client.client().getName(), "10.0.0.1").document().getId();
     }

@@ -160,7 +160,7 @@ class VerifyFunctionalTest extends PlaywrightTestBase {
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType,
                 "Surat Pengantar Magang di PT Sinar Teknologi Nusantara",
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"),
-                LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)),
+                LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null)),
                 WorkflowType.SINGLE, "https://siakad.test.local/cb", "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
         return signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");

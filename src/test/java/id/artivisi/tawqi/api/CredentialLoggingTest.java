@@ -41,7 +41,7 @@ class CredentialLoggingTest {
 
         assertThat(output.getAll())
                 .contains("Invalid or revoked API key (fingerprint " + LogText.fingerprint(apiKey) + ")")
-                .contains("Invalid, expired or revoked admin token (fingerprint " + LogText.fingerprint(adminToken) + ")")
+                .contains("Invalid, expired or revoked admin credential (fingerprint " + LogText.fingerprint(adminToken) + ")")
                 .doesNotContain("tq_AAAA").doesNotContain("tqa_BBBB");
     }
 

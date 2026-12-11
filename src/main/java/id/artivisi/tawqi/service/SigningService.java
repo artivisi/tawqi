@@ -146,7 +146,7 @@ public class SigningService {
                         a.username() + " is an institutional signer; use POST /documents/sign-now");
             }
             requireAllowed(signer, type);
-            holderCertificate(currentHolder(signer, field + ".username"));
+            holderCertificate(currentHolder(signer, a.acting(), field));
         }
         validatePdf(cmd.pdf(), cmd.signers().stream().map(Commands.SignerAssignment::placement).toList(),
                 "signers[].signaturePlacement");
@@ -163,7 +163,7 @@ public class SigningService {
             Commands.SignerAssignment a = cmd.signers().get(i);
             Signer signer = signerByUsername(a.username(), "signers[" + i + "].username");
             SigningRequest request = newRequest(workflow, signer, i + 1, a.placement(), actor);
-            request.setHolder(currentHolder(signer, "signers[" + i + "].username"));
+            request.setHolder(currentHolder(signer, a.acting(), "signers[" + i + "]"));
             workflow.getSigningRequests().add(request);
         }
         SigningWorkflow savedWorkflow = signingWorkflowRepository.save(workflow);
@@ -226,7 +226,7 @@ public class SigningService {
 
         String fileName = "signed-" + request.getSequenceOrder() + ".pdf";
         doc.setSigned(storageService.store(doc.getDocumentCode(), fileName, signed), Commands.sha256Hex(signed));
-        request.markSigned(now, holder.getDisplayName(), signer.roleLabel(), holder.getPortalAccount().getEmail());
+        request.markSigned(now, holder.getDisplayName(), holder.getPosition(), holder.getPortalAccount().getEmail());
 
         boolean allSigned = workflow.getSigningRequests().stream()
                 .allMatch(r -> r.getStatus() == SigningRequestStatus.SIGNED);
@@ -440,7 +440,7 @@ public class SigningService {
                 placement,
                 withQr ? qrCodeService.verificationUrl(doc.getVerificationToken()) : null,
                 holder != null ? holder.getDisplayName() : signer.getDisplayName(),
-                signer.roleLabel(),
+                holder != null ? holder.getPosition() : signer.roleLabel(),
                 properties.institution().name(),
                 doc.getDocumentCode());
         Calendar cal = new GregorianCalendar(TimeZone.getTimeZone(ZoneOffset.UTC));
@@ -521,12 +521,29 @@ public class SigningService {
                 .orElseThrow(() -> new InvalidRequestException(field, "unknown signer " + username));
     }
 
-    /** The holder of {@code position} in term today (institution's date). */
-    private PositionHolder currentHolder(Signer position, String field) {
+    /**
+     * The holder of {@code position} in term today (institution's date): the one of kind
+     * {@code acting} (Plh or definitive), or, when {@code acting} is null, the only one in term.
+     */
+    private PositionHolder currentHolder(Signer position, Boolean acting, String field) {
         LocalDate today = LocalDate.now(properties.institution().timeZone());
-        return positionHolderRepository.findCurrent(position, today)
-                .orElseThrow(() -> new NotPermittedException("Position " + position.getUsername() + " ("
-                        + position.getPosition() + ") has no holder in term on " + today + " (" + field + ")"));
+        if (acting != null) {
+            return positionHolderRepository.findCurrent(position, today, acting)
+                    .orElseThrow(() -> new NotPermittedException("Position " + position.getUsername() + " ("
+                            + position.getPosition() + ") has no " + (acting ? "acting (Plh)" : "definitive")
+                            + " holder in term on " + today + " (" + field + ".acting)"));
+        }
+        List<PositionHolder> current = positionHolderRepository.findAllCurrent(position, today);
+        if (current.isEmpty()) {
+            throw new NotPermittedException("Position " + position.getUsername() + " (" + position.getPosition()
+                    + ") has no holder in term on " + today + " (" + field + ".username)");
+        }
+        if (current.size() > 1) {
+            throw new InvalidRequestException(field + ".acting", "position " + position.getUsername()
+                    + " has a definitive and an acting (Plh) holder in term on " + today
+                    + "; say which one signs: true for the Plh, false for the definitive holder");
+        }
+        return current.get(0);
     }
 
     private SignerCertificate holderCertificate(PositionHolder holder) {

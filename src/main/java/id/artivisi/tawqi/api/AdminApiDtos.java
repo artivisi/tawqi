@@ -18,7 +18,7 @@ public final class AdminApiDtos {
 
     public record HolderInfo(UUID id, String position, String email, String displayName, String nip, String nidn,
                              String skNumber, LocalDate skDate, String skSha256, LocalDate termStart,
-                             LocalDate termEnd, HolderStatus status) {
+                             LocalDate termEnd, boolean acting, HolderStatus status) {
     }
 
     public record PositionInfo(String code, String title, List<String> documentTypes, List<String> applications,
@@ -29,11 +29,16 @@ public final class AdminApiDtos {
                                      @NotEmpty List<String> documentTypes, @NotNull List<String> applications) {
     }
 
-    /** Fields of the SK; {@code emailNamedInSk} only when the email is printed in the SK. */
+    /**
+     * Fields of the SK; {@code emailNamedInSk} only when the email is printed in the SK.
+     * {@code acting}: a Plh (Pelaksana Harian) who stands in for the definitive holder; titled
+     * "Plh. <position title>".
+     */
     public record AppointmentRequest(@NotBlank String position, @NotBlank String email, @NotBlank String displayName,
                                      @NotBlank String nip, String nidn, @NotBlank String skNumber,
                                      @NotNull LocalDate skDate, @NotNull LocalDate termStart,
-                                     @NotNull LocalDate termEnd, @NotNull Boolean emailNamedInSk) {
+                                     @NotNull LocalDate termEnd, @NotNull Boolean emailNamedInSk,
+                                     @NotNull Boolean acting) {
     }
 
     /**
@@ -51,5 +56,14 @@ public final class AdminApiDtos {
     }
 
     public record EndRequest(@NotBlank String reason) {
+    }
+
+    /**
+     * A change made on the admin pages while holders are managed by the client application.
+     * {@code change}: appoint, end, rename or identifiers; {@code entityType}: PositionHolder, or
+     * Signer (the position) for an appointment.
+     */
+    public record ManualOverride(java.time.Instant at, String actor, String change, String entityType,
+                                 UUID entityId, String reason) {
     }
 }

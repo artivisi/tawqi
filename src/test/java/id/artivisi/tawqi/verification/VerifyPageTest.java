@@ -205,7 +205,7 @@ class VerifyPageTest {
     private Document submit() {
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType,
                 "Surat Pengantar Magang - PT Contoh", new Commands.Subject("Aisyah", "2021110001", "NIM"),
-                LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)),
+                LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null)),
                 WorkflowType.SINGLE, "https://siakad.test.local/cb", "surat.pdf", Fixtures.pdf(1));
         return signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
     }

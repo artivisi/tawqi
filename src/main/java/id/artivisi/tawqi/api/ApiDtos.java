@@ -47,7 +47,8 @@ public final class ApiDtos {
 
     public record SignerEntry(
             @NotBlank String username,
-            @Valid @NotNull Placement signaturePlacement) {
+            @Valid @NotNull Placement signaturePlacement,
+            Boolean acting) {
     }
 
     public record RequestedBy(
@@ -102,8 +103,11 @@ public final class ApiDtos {
     }
 
     /** GET /positions/{code}: the position and its holder in term today. */
-    /** {@code holder} null only in GET /positions, for a position with no holder in term today. */
-    public record PositionResponse(String code, String title, Holder holder) {
+    /**
+     * {@code holder}: the definitive holder in term today; null only in GET /positions, for a position
+     * with none. {@code actingHolder}: the Plh in term today, or null.
+     */
+    public record PositionResponse(String code, String title, Holder holder, Holder actingHolder) {
     }
 
     /**

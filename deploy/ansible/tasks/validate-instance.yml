@@ -19,6 +19,7 @@
       - tawqi_openbao_secret_id
       - tawqi_portal_allowed_email_domains
       - tawqi_portal_totp_issuer
+      - tawqi_portal_signer_management
       - tawqi_mail_from
       - tawqi_mail_security_notice_recipients
       - tawqi_smtp_host
@@ -110,3 +111,8 @@
       Host has {{ ansible_facts['memtotal_mb'] }} MB RAM; {{ validate_other_installations.stdout | trim }}
       other installation(s) plus this one need {{ validate_needed_mb }} MB. Resize the host first.
   when: ansible_facts['memtotal_mb'] | int < validate_needed_mb | int
+
+- name: Validate tawqi_portal_signer_management
+  ansible.builtin.fail:
+    msg: "tawqi_portal_signer_management must be local or external, got '{{ tawqi_portal_signer_management }}'"
+  when: tawqi_portal_signer_management not in ['local', 'external']

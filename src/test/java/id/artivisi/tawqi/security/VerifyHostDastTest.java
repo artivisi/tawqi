@@ -54,7 +54,7 @@ class VerifyHostDastTest extends ZapDastTestBase {
     private Document signed(String type, Signer signer) {
         var cmd = new Commands.Submit("dast:" + UUID.randomUUID(), type, "Surat Pengantar Magang",
                 new Commands.Subject("Aisyah", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT, null)),
                 WorkflowType.SINGLE, "https://client.dast.local/cb", "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "dast", "127.0.0.1").document();
         return signingService.sign(doc.getId(), signer.getUsername(), SigningService.READ_STATEMENT, "127.0.0.1");

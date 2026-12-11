@@ -224,8 +224,8 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         tx.executeWithoutResult(s -> apiClientRepository.findByName(clientName).orElseThrow().getSigners().add(first));
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Surat Tugas Bersama",
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(first.getUsername(), BOX_LEFT),
-                        new Commands.SignerAssignment(username, BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(first.getUsername(), BOX_LEFT, null),
+                        new Commands.SignerAssignment(username, BOX_RIGHT, null)),
                 WorkflowType.SEQUENTIAL, null, "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
 
@@ -279,7 +279,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
         var other = fixtures.activePersonalSigner("Dr. Lain, M.T.", "Ketua Program Studi", Set.of(letterType));
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Bukan untuk Anda",
                 new Commands.Subject("Mahasiswa Lain", "2021110002", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(other.getUsername(), BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(other.getUsername(), BOX_RIGHT, null)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
 
@@ -296,7 +296,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
                 Set.of(letterType), Set.of(clientName)), "test", null);
         positionService.appoint(new PositionService.Appointment(position.getId(), email, "Endy Muhardin, S.T., M.E.",
                 "2024020001", Optional.empty(), "003/SK-SDM/STMIK-TZK/II/2024", LocalDate.of(2024, 2, 19), termStart, LocalDate.now().plusYears(1),
-                Fixtures.pdf(1), true), "test", null);
+                Fixtures.pdf(1), true, false), "test", null);
     }
 
     private List<Mailbox.Mail> activationNotices(String to) {
@@ -329,7 +329,7 @@ class PortalFunctionalTest extends PlaywrightTestBase {
     private Document submit(String title, String signer) {
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, title,
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(signer, BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(signer, BOX_RIGHT, null)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
         return signingService.submit(cmd, apiClientRepository.findByName(clientName).orElseThrow(), clientName,
                 "10.0.0.1").document();

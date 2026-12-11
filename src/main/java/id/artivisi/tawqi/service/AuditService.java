@@ -28,6 +28,10 @@ public class AuditService {
         auditEntryRepository.save(entry);
     }
 
+    public List<AuditEntry> entriesSince(String action, java.time.Instant since) {
+        return auditEntryRepository.findByActionAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(action, since);
+    }
+
     public List<AuditEntry> getEntriesForEntity(String entityType, UUID entityId) {
         return auditEntryRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc(entityType, entityId);
     }

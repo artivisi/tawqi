@@ -117,7 +117,8 @@ public class PositionService {
      */
     public record Appointment(UUID positionId, String email, String displayName, String nip, Optional<String> nidn,
                               String skNumber, LocalDate skDate,
-                              LocalDate termStart, LocalDate termEnd, byte[] skPdf, boolean emailNamedInSk) {
+                              LocalDate termStart, LocalDate termEnd, byte[] skPdf, boolean emailNamedInSk,
+                              boolean acting) {
         /** Compares the skPdf array by content; toString prints its length, not the bytes. */
         @Override
         public boolean equals(Object o) {
@@ -175,7 +176,7 @@ public class PositionService {
                 .orElseGet(() -> accountRepository.save(PortalAccount.create(email, actor)));
         PositionHolder holder = holderRepository.save(PositionHolder.appoint(position, account, a.displayName().trim(),
                 a.nip().trim(), a.nidn().orElse(null), a.skNumber().trim(), a.skDate(), sha256, path, a.termStart(),
-                a.termEnd(), actor));
+                a.termEnd(), a.acting(), actor));
         account.getHoldings().add(holder);
         position.getHolders().add(holder);
 
@@ -189,6 +190,7 @@ public class PositionService {
         details.put("skDate", holder.getAppointmentSkDate().toString());
         details.put("skSha256", sha256);
         details.put("emailNamedInSk", true);
+        details.put("acting", holder.isActing());
         details.put("termStart", holder.getTermStart().toString());
         details.put("termEnd", holder.getTermEnd().toString());
         auditService.log("PositionHolder", holder.getId(), "APPOINTED", actor, details, ipAddress);
@@ -265,7 +267,7 @@ public class PositionService {
         String email = PortalAccount.normalizeEmail(a.email());
         requireAllowedDomain(email);
         for (PositionHolder other : holderRepository.findBySignerOrderByTermStartDesc(position)) {
-            if (!other.isEnded() && !a.termStart().isAfter(other.getTermEnd())
+            if (!other.isEnded() && other.isActing() == a.acting() && !a.termStart().isAfter(other.getTermEnd())
                     && !a.termEnd().isBefore(other.getTermStart())) {
                 throw new ConflictException("Term " + a.termStart() + " to " + a.termEnd() + " overlaps "
                         + other.getDisplayName() + " (" + other.getTermStart() + " to " + other.getTermEnd()

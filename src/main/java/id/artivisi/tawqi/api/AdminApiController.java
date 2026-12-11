@@ -23,6 +23,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
@@ -72,6 +73,14 @@ public class AdminApiController {
         return ResponseEntity.status(result.created() ? HttpStatus.CREATED : HttpStatus.OK)
                 .location(URI.create("/api/v1/admin/holders/" + result.holder().id()))
                 .body(result.holder());
+    }
+
+    /** Holder changes made on the admin pages (emergency path) since the given instant, oldest first. */
+    @GetMapping("/manual-overrides")
+    public List<AdminApiDtos.ManualOverride> manualOverrides(
+            @RequestParam("since") @org.springframework.format.annotation.DateTimeFormat(
+                    iso = org.springframework.format.annotation.DateTimeFormat.ISO.DATE_TIME) java.time.Instant since) {
+        return service.manualOverrides(since);
     }
 
     @GetMapping("/holders/{id}")

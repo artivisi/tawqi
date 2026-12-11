@@ -2,6 +2,7 @@ package id.artivisi.tawqi.admin;
 
 import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.AdminService;
+import id.artivisi.tawqi.service.SignerManagementLock;
 import id.artivisi.tawqi.service.Exceptions.NotFoundException;
 import id.artivisi.tawqi.service.Exceptions.NotPermittedException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,9 +23,17 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 public class AdminAdvice {
 
     private final AdminService adminService;
+    private final SignerManagementLock lock;
 
-    public AdminAdvice(AdminService adminService) {
+    public AdminAdvice(AdminService adminService, SignerManagementLock lock) {
         this.adminService = adminService;
+        this.lock = lock;
+    }
+
+    /** True when holders are managed by the client application: the holder forms ask for an emergency reason. */
+    @ModelAttribute("signerManagementExternal")
+    boolean signerManagementExternal() {
+        return lock.external();
     }
 
     @ModelAttribute

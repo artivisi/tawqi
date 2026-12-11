@@ -12,12 +12,24 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface PositionHolderRepository extends JpaRepository<PositionHolder, UUID> {
 
-    /** The holder of {@code position} whose term covers {@code date}; at most one (exclusion constraint). */
+    /**
+     * The holder of {@code kind} (acting or definitive) of {@code position} whose term covers
+     * {@code date}; at most one (exclusion constraint).
+     */
+    @Query("""
+            select h from PositionHolder h
+            where h.signer = :position and h.acting = :acting and h.endedAt is null
+              and h.termStart <= :date and h.termEnd >= :date
+            """)
+    Optional<PositionHolder> findCurrent(Signer position, LocalDate date, boolean acting);
+
+    /** Definitive and acting holders of {@code position} in term on {@code date}. */
     @Query("""
             select h from PositionHolder h
             where h.signer = :position and h.endedAt is null and h.termStart <= :date and h.termEnd >= :date
+            order by h.acting
             """)
-    Optional<PositionHolder> findCurrent(Signer position, LocalDate date);
+    List<PositionHolder> findAllCurrent(Signer position, LocalDate date);
 
     List<PositionHolder> findBySignerOrderByTermStartDesc(Signer position);
 

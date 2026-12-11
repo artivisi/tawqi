@@ -51,7 +51,7 @@ public class DocumentApiController {
         var cmd = new Commands.Submit(metadata.externalReference(), metadata.documentType(), metadata.title(),
                 metadata.subject().toCommand(), metadata.issueDate(),
                 metadata.signers().stream()
-                        .map(s -> new Commands.SignerAssignment(s.username(), s.signaturePlacement().toDomain()))
+                        .map(s -> new Commands.SignerAssignment(s.username(), s.signaturePlacement().toDomain(), s.acting()))
                         .toList(),
                 metadata.workflow(), metadata.callbackUrl(), filename(file), bytes(file));
         var result = service.submit(client, cmd, request.getRemoteAddr());

@@ -124,6 +124,7 @@ public record TawqiProperties(
      * authenticator app (the {@code issuer} of the enrollment QR code), e.g. "Tanda Tangan STMIK
      * Tazkia"; it names the function, since the product name means nothing to an official.
      * {@code adminTokenMaxHours} caps the lifetime an admin may choose for an admin API token.
+     * {@code signerManagement}: see {@link SignerManagement}.
      */
     public record Portal(
             @NotEmpty List<@NotBlank @Pattern(regexp = "[a-z0-9.-]+") String> allowedEmailDomains,
@@ -131,8 +132,21 @@ public record TawqiProperties(
             @NotNull @Positive Integer totpMaxFailures,
             @NotNull @Positive Integer totpLockoutMinutes,
             @NotNull @Positive Integer adminTokenMaxHours,
+            @NotNull SignerManagement signerManagement,
             @NotNull @Valid Sso sso) {
+
+        public boolean signerManagementExternal() {
+            return signerManagement == SignerManagement.EXTERNAL;
+        }
     }
+
+    /**
+     * Where position holders are managed. {@code LOCAL}: on the admin pages. {@code EXTERNAL}: only
+     * the client application pushes them through the admin API; the admin pages refuse appointments,
+     * endings and corrections unless the admin states an emergency reason, which is audited as
+     * {@code MANUAL_OVERRIDE}.
+     */
+    public enum SignerManagement { LOCAL, EXTERNAL }
 
     /**
      * The OIDC identity provider of the portal login ({@code spring.security.oauth2.client}

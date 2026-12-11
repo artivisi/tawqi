@@ -24,6 +24,7 @@ import id.artivisi.tawqi.service.AuditService;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
 import id.artivisi.tawqi.service.Exceptions.NotFoundException;
 import id.artivisi.tawqi.service.PositionService;
+import id.artivisi.tawqi.service.SignerManagementLock;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -174,6 +175,16 @@ public class AdminApiService {
         return holder(holderId);
     }
 
+    /** Admin-page changes of holders since {@code since}, oldest first, for reconciliation. */
+    @Transactional(readOnly = true)
+    public List<AdminApiDtos.ManualOverride> manualOverrides(java.time.Instant since) {
+        return auditService.entriesSince(SignerManagementLock.ACTION, since).stream()
+                .map(e -> new AdminApiDtos.ManualOverride(e.getCreatedAt(), e.getActor(),
+                        String.valueOf(e.getDetails().get("change")), e.getEntityType(), e.getEntityId(),
+                        String.valueOf(e.getDetails().get("reason"))))
+                .toList();
+    }
+
     private Signer position(String code) {
         return signerRepository.findByUsernameAndDeletedAtIsNull(code)
                 .filter(s -> s.getType() == SignerType.PERSONAL)
@@ -184,7 +195,7 @@ public class AdminApiService {
         AppointmentRequest f = in.fields();
         return new PositionService.Appointment(position.getId(), f.email(), f.displayName(), f.nip(),
                 Optional.ofNullable(f.nidn()), f.skNumber(), f.skDate(), f.termStart(), f.termEnd(), in.skPdf(),
-                f.emailNamedInSk());
+                f.emailNamedInSk(), f.acting());
     }
 
     private void used(AdminApiPrincipal admin, String action, String entityType, UUID entityId, String ipAddress) {
@@ -211,6 +222,6 @@ public class AdminApiService {
                 : HolderStatus.PENDING_ACTIVATION;
         return new HolderInfo(h.getId(), h.getSigner().getUsername(), h.getPortalAccount().getEmail(),
                 h.getDisplayName(), h.getNip(), h.getNidn().orElse(null), h.getAppointmentSkNumber(),
-                h.getAppointmentSkDate(), h.getAppointmentSkSha256(), h.getTermStart(), h.getTermEnd(), status);
+                h.getAppointmentSkDate(), h.getAppointmentSkSha256(), h.getTermStart(), h.getTermEnd(), h.isActing(), status);
     }
 }

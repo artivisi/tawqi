@@ -6,6 +6,7 @@ import id.artivisi.tawqi.portal.PortalSession;
 import id.artivisi.tawqi.portal.PortalUser;
 import id.artivisi.tawqi.service.AdminQueryService;
 import id.artivisi.tawqi.service.AdminService;
+import id.artivisi.tawqi.service.SignerManagementLock;
 import id.artivisi.tawqi.service.AdminService.InstitutionalRegistration;
 import id.artivisi.tawqi.service.Exceptions.ConflictException;
 import id.artivisi.tawqi.service.Exceptions.InvalidRequestException;
@@ -42,9 +43,12 @@ public class AdminOfficialsController {
     private final AdminQueryService queries;
     private final TawqiProperties properties;
     private final PortalSession portalSession;
+    private final SignerManagementLock lock;
 
     public AdminOfficialsController(AdminService adminService, AdminQueryService queries,
-                                    TawqiProperties properties, PortalSession portalSession) {
+                                    TawqiProperties properties, PortalSession portalSession,
+                                    SignerManagementLock lock) {
+        this.lock = lock;
         this.adminService = adminService;
         this.queries = queries;
         this.properties = properties;
@@ -110,7 +114,7 @@ public class AdminOfficialsController {
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate skDate,
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate termStart,
                                   @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate termEnd,
-                                  boolean emailNamedInSk) {
+                                  boolean emailNamedInSk, String emergencyReason) {
     }
 
     @PostMapping("/admin/penanda-tangan/{id}/pemegang")
@@ -119,10 +123,13 @@ public class AdminOfficialsController {
                           @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
                           HttpServletResponse response, Model model, RedirectAttributes redirect) {
         try {
-            var holder = adminService.appoint(new PositionService.Appointment(id, form.email(), trim(form.displayName()),
-                    trim(form.nip()), Optional.ofNullable(trim(form.nidn())).filter(n -> !n.isEmpty()), trim(form.skNumber()), form.skDate(), form.termStart(), form.termEnd(),
-                    skFile == null ? null : skFile.getBytes(), form.emailNamedInSk()), Actor.email(user),
-                    Actor.ip(request));
+            byte[] sk = skFile == null ? null : skFile.getBytes();
+            var holder = lock.guarded("appoint", "Signer", id, form.emergencyReason(), Actor.email(user),
+                    Actor.ip(request), () -> adminService.appoint(new PositionService.Appointment(id, form.email(),
+                    trim(form.displayName()), trim(form.nip()),
+                    Optional.ofNullable(trim(form.nidn())).filter(n -> !n.isEmpty()), trim(form.skNumber()),
+                    form.skDate(), form.termStart(), form.termEnd(), sk, form.emailNamedInSk(), false),
+                    Actor.email(user), Actor.ip(request)));
             String done = holder.getDisplayName() + " ditetapkan sebagai " + holder.getPosition()
                     + ". Undangan aktivasi dikirim ke " + holder.getPortalAccount().getEmail() + ".";
             if (holder.getPortalAccount().getId().equals(user.accountId())) {
@@ -144,11 +151,16 @@ public class AdminOfficialsController {
     @PostMapping("/admin/pemegang/{id}/akhiri")
     public String endHolder(@PathVariable UUID id, @RequestParam(name = "positionId") UUID positionId,
                             @RequestParam(name = "reason", required = false) String reason,
+                            @RequestParam(name = "emergencyReason", required = false) String emergencyReason,
                             @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
                             RedirectAttributes redirect) {
         return Actor.change(redirect, "/admin/penanda-tangan/" + positionId,
                 "Pemegang jabatan diakhiri, sertifikatnya dicabut, dan dokumen yang menunggunya ditolak.",
-                () -> adminService.endHolder(id, reason, Actor.email(user), Actor.ip(request)));
+                () -> lock.guarded("end", "PositionHolder", id, emergencyReason, Actor.email(user),
+                        Actor.ip(request), () -> {
+                            adminService.endHolder(id, reason, Actor.email(user), Actor.ip(request));
+                            return null;
+                        }));
     }
 
     /** New name with titles (manual §1.5): certificate superseded, holder activates again. */
@@ -156,12 +168,17 @@ public class AdminOfficialsController {
     public String renameHolder(@PathVariable UUID id, @RequestParam(name = "positionId") UUID positionId,
                                @RequestParam(name = "displayName", required = false) String displayName,
                                @RequestParam(name = "reason", required = false) String reason,
+                               @RequestParam(name = "emergencyReason", required = false) String emergencyReason,
                                @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
                                RedirectAttributes redirect) {
         return Actor.change(redirect, "/admin/penanda-tangan/" + positionId,
                 "Nama diubah. Sertifikat lama dicabut dan undangan aktivasi ulang dikirim.",
-                () -> adminService.renameHolder(id, trim(displayName), trim(reason), Actor.email(user),
-                        Actor.ip(request)));
+                () -> lock.guarded("rename", "PositionHolder", id, emergencyReason, Actor.email(user),
+                        Actor.ip(request), () -> {
+                            adminService.renameHolder(id, trim(displayName), trim(reason), Actor.email(user),
+                                    Actor.ip(request));
+                            return null;
+                        }));
     }
 
     /** Corrected NIP and NIDN (manual §1.5); no certificate change. */
@@ -170,12 +187,17 @@ public class AdminOfficialsController {
                                            @RequestParam(name = "nip", required = false) String nip,
                                            @RequestParam(name = "nidn", required = false) String nidn,
                                            @RequestParam(name = "reason", required = false) String reason,
+                                           @RequestParam(name = "emergencyReason", required = false) String emergencyReason,
                                            @AuthenticationPrincipal PortalUser user, HttpServletRequest request,
                                            RedirectAttributes redirect) {
         return Actor.change(redirect, "/admin/penanda-tangan/" + positionId, "NIP dan NIDN dikoreksi.",
-                () -> adminService.correctHolderIdentifiers(id, trim(nip),
-                        Optional.ofNullable(trim(nidn)).filter(n -> !n.isEmpty()), trim(reason), Actor.email(user),
-                        Actor.ip(request)));
+                () -> lock.guarded("identifiers", "PositionHolder", id, emergencyReason, Actor.email(user),
+                        Actor.ip(request), () -> {
+                            adminService.correctHolderIdentifiers(id, trim(nip),
+                                    Optional.ofNullable(trim(nidn)).filter(n -> !n.isEmpty()), trim(reason),
+                                    Actor.email(user), Actor.ip(request));
+                            return null;
+                        }));
     }
 
     /** New title of a position with the same duties (manual §1.6). */
@@ -248,7 +270,7 @@ public class AdminOfficialsController {
         model.addAttribute("documentTypes", queries.documentTypes());
         model.addAttribute("allowedDomains", properties.portal().allowedEmailDomains());
         if (!model.containsAttribute("appointment")) {
-            model.addAttribute("appointment", new AppointmentForm(null, null, null, null, null, null, null, null, false));
+            model.addAttribute("appointment", new AppointmentForm(null, null, null, null, null, null, null, null, false, null));
         }
         return "admin/penanda-tangan";
     }

@@ -9,4 +9,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface AuditEntryRepository extends JpaRepository<AuditEntry, UUID>, JpaSpecificationExecutor<AuditEntry> {
 
     List<AuditEntry> findByEntityTypeAndEntityIdOrderByCreatedAtDesc(String entityType, UUID entityId);
+
+    List<AuditEntry> findByActionAndCreatedAtGreaterThanEqualOrderByCreatedAtAsc(String action, java.time.Instant since);
 }

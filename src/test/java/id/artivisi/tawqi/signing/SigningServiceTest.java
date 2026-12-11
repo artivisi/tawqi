@@ -95,8 +95,8 @@ class SigningServiceTest {
     @Test
     void sequentialSigningProducesTwoValidSignaturesAndOneQrCode() {
         Commands.Submit cmd = submit(letterType, WorkflowType.SEQUENTIAL, List.of(
-                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
-                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT)));
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT, null),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT, null)));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
         assertThat(doc.getStatus()).isEqualTo(DocumentStatus.PENDING);
         assertThat(doc.getDocumentCode()).matches("TQ-\\d{4}-\\d{5}");
@@ -130,9 +130,9 @@ class SigningServiceTest {
     void anyOrderSignersSignInAnyOrder() {
         Signer ketua = fixtures.activePersonalSigner("Prof. Hasan", "Ketua", Set.of(letterType));
         Commands.Submit cmd = submit(letterType, WorkflowType.ANY_ORDER, List.of(
-                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
-                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT),
-                new Commands.SignerAssignment(ketua.getUsername(), BOX_MIDDLE)));
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT, null),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT, null),
+                new Commands.SignerAssignment(ketua.getUsername(), BOX_MIDDLE, null)));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
 
         assertThat(mailRepository.findByDocumentIdOrderByCreatedAtAsc(doc.getId()))
@@ -158,7 +158,7 @@ class SigningServiceTest {
     @Test
     void anyOrderNeedsTwoSigners() {
         Commands.Submit cmd = submit(letterType, WorkflowType.ANY_ORDER,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT)));
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT, null)));
         assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
                 .hasMessageContaining("ANY_ORDER workflow takes two or more signers");
@@ -169,9 +169,9 @@ class SigningServiceTest {
     void anyOrderRejectionEndsTheDocument() {
         Signer ketua = fixtures.activePersonalSigner("Prof. Hasan", "Ketua", Set.of(letterType));
         Document doc = signingService.submit(submit(letterType, WorkflowType.ANY_ORDER, List.of(
-                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
-                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT),
-                new Commands.SignerAssignment(ketua.getUsername(), BOX_MIDDLE))), null, "siakad", "10.0.0.1").document();
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT, null),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT, null),
+                new Commands.SignerAssignment(ketua.getUsername(), BOX_MIDDLE, null))), null, "siakad", "10.0.0.1").document();
 
         signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
         assertThat(signingService.reject(doc.getId(), ketua.getUsername(), "Tanggal salah", "10.0.0.3").getStatus())
@@ -186,8 +186,8 @@ class SigningServiceTest {
     @Test
     void concurrentAnyOrderSignaturesAreBothApplied() throws Exception {
         Document doc = signingService.submit(submit(letterType, WorkflowType.ANY_ORDER, List.of(
-                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT),
-                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1")
+                new Commands.SignerAssignment(kaprodi.getUsername(), BOX_LEFT, null),
+                new Commands.SignerAssignment(wakilKetua.getUsername(), BOX_RIGHT, null))), null, "siakad", "10.0.0.1")
                 .document();
 
         CountDownLatch start = new CountDownLatch(1);
@@ -226,7 +226,7 @@ class SigningServiceTest {
     @Test
     void signingWithoutTheReadStatementIsRefused() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1")
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null))), null, "siakad", "10.0.0.1")
                 .document();
         assertThatThrownBy(() -> signingService.sign(doc.getId(), kaprodi.getUsername(), "Saya setuju.", "10.0.0.2"))
                 .isInstanceOf(IllegalArgumentException.class)
@@ -241,7 +241,7 @@ class SigningServiceTest {
                 LocalDate.now(JAKARTA).plusDays(1), LocalDate.now(JAKARTA).plusYears(2));
 
         assertThatThrownBy(() -> signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "siakad",
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT, null))), null, "siakad",
                 "10.0.0.1"))
                 .isInstanceOf(NotPermittedException.class)
                 .hasMessageContaining("has no holder in term on " + LocalDate.now(JAKARTA));
@@ -250,7 +250,7 @@ class SigningServiceTest {
     @Test
     void expiredCertificateIsRefused() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad",
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null))), null, "siakad",
                 "10.0.0.1").document();
         jdbc.update("UPDATE signer_certificates SET expires_at = now() - interval '1 minute' "
                 + "WHERE signer_id = ? AND active", kaprodi.getId());
@@ -266,7 +266,7 @@ class SigningServiceTest {
     void documentsWaitingAfterTermEndAreRejected() {
         Signer signer = fixtures.activePersonalSigner("Dr. Rahmat", "Wakil Ketua II", Set.of(letterType));
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT))), null, "siakad",
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT, null))), null, "siakad",
                 "10.0.0.1").document();
         LocalDate yesterday = LocalDate.now(JAKARTA).minusDays(1);
         jdbc.update("UPDATE position_holders SET term_start = ?, term_end = ? WHERE signer_id = ?",
@@ -319,7 +319,7 @@ class SigningServiceTest {
     @Test
     void signerMustBeAllowedForDocumentType() {
         Commands.Submit cmd = submit(memoType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)));
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null)));
 
         assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(NotPermittedException.class)
@@ -330,7 +330,7 @@ class SigningServiceTest {
     void institutionalSignerCannotBeAssignedToPortalWorkflow() {
         Signer kiosk = fixtures.activeInstitutionalSigner("Layanan Akademik Mandiri", "Bagian Akademik", Set.of(letterType));
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kiosk.getUsername(), BOX_RIGHT)));
+                List.of(new Commands.SignerAssignment(kiosk.getUsername(), BOX_RIGHT, null)));
 
         assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
@@ -341,7 +341,7 @@ class SigningServiceTest {
     void placementOutsidePageIsRejected() {
         SignaturePlacement offPage = new SignaturePlacement(-1, 500, 90, 180, 70);
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), offPage)));
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), offPage, null)));
 
         assertThatThrownBy(() -> signingService.submit(cmd, null, "siakad", "10.0.0.1"))
                 .isInstanceOf(InvalidRequestException.class)
@@ -351,7 +351,7 @@ class SigningServiceTest {
     @Test
     void resubmissionIsIdempotentAndChangedContentConflicts() {
         Commands.Submit cmd = submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT)));
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null)));
         SigningService.Submission first = signingService.submit(cmd, null, "siakad", "10.0.0.1");
         SigningService.Submission again = signingService.submit(cmd, null, "siakad", "10.0.0.1");
 
@@ -413,7 +413,7 @@ class SigningServiceTest {
     @Test
     void rejectAndRevoke() {
         Document pending = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1").document();
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null))), null, "siakad", "10.0.0.1").document();
         Document rejected = signingService.reject(pending.getId(), kaprodi.getUsername(), "Nama perusahaan salah", "10.0.0.2");
         assertThat(rejected.getStatus()).isEqualTo(DocumentStatus.REJECTED);
         assertThatThrownBy(() -> signingService.revoke(pending.getId(), "x", "siakad", "10.0.0.1"))
@@ -434,7 +434,7 @@ class SigningServiceTest {
 
     private Document signedSingle() {
         Document doc = signingService.submit(submit(letterType, WorkflowType.SINGLE,
-                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT))), null, "siakad", "10.0.0.1").document();
+                List.of(new Commands.SignerAssignment(kaprodi.getUsername(), BOX_RIGHT, null))), null, "siakad", "10.0.0.1").document();
         return signingService.sign(doc.getId(), kaprodi.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");
     }
 

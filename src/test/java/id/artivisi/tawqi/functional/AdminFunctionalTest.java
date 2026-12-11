@@ -290,7 +290,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
     private Commands.Submit submit(Signer position, String title) {
         return new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, title,
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(position.getUsername(), BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(position.getUsername(), BOX_RIGHT, null)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
     }
 
@@ -330,7 +330,7 @@ class AdminFunctionalTest extends PlaywrightTestBase {
         Signer signer = fixtures.activePersonalSigner("Dr. Penanda, M.T.", "Ketua Program Studi", Set.of(letterType));
         var cmd = new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType, "Surat Pengantar " + id,
                 new Commands.Subject("Aisyah Putri Rahmawati", "2021110001", "NIM"), LocalDate.of(2026, 11, 26),
-                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT)),
+                List.of(new Commands.SignerAssignment(signer.getUsername(), BOX_RIGHT, null)),
                 WorkflowType.SINGLE, null, "surat.pdf", Fixtures.pdf(1));
         Document doc = signingService.submit(cmd, null, "siakad", "10.0.0.1").document();
         signingService.sign(doc.getId(), signer.getUsername(), SigningService.READ_STATEMENT, "10.0.0.2");

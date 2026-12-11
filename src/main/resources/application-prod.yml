@@ -72,6 +72,8 @@ tawqi:
     allowed-email-domains: ${TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS}
     # Title of the entry in the official's authenticator app, e.g. Tanda Tangan STMIK Tazkia
     totp-issuer: ${TAWQI_PORTAL_TOTP_ISSUER}
+    # local: holders are managed on the admin pages; external: only the client application pushes them
+    signer-management: ${TAWQI_PORTAL_SIGNER_MANAGEMENT}
     sso:
       # Shown to officials, e.g. Google
       name: ${TAWQI_SSO_NAME}

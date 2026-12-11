@@ -22,7 +22,11 @@ public final class Commands {
     public record Subject(String name, String identifier, String identifierLabel) {
     }
 
-    public record SignerAssignment(String username, SignaturePlacement placement) {
+    /**
+     * {@code acting}: which holder of the position signs, a Plh (true) or the definitive holder
+     * (false); null only when the position has exactly one holder in term.
+     */
+    public record SignerAssignment(String username, SignaturePlacement placement, Boolean acting) {
     }
 
     /** End user behind an unattended request, e.g. the student's NIM, and the kiosk unit. */

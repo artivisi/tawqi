@@ -285,7 +285,7 @@ public class AdminQueryService {
     }
 
     private PositionHolder currentHolder(Signer position) {
-        return holderRepository.findCurrent(position, LocalDate.now(zone())).orElse(null);
+        return holderRepository.findCurrent(position, LocalDate.now(zone()), false).orElse(null);
     }
 
     private SignerRow signerRow(Signer s) {

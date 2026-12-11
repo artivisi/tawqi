@@ -242,7 +242,7 @@ public class SandboxSeeder implements ApplicationRunner {
         }
         List<Commands.SignerAssignment> assignments = new ArrayList<>();
         for (int i = 0; i < d.signers().size(); i++) {
-            assignments.add(new Commands.SignerAssignment(d.signers().get(i), boxes.get(i)));
+            assignments.add(new Commands.SignerAssignment(d.signers().get(i), boxes.get(i), null));
         }
         byte[] pdf = SandboxLetterRenderer.render(properties.institution().name(), d);
         // Without callbackUrl no webhook is sent; a seed sets one only to show failed deliveries.
@@ -295,7 +295,7 @@ public class SandboxSeeder implements ApplicationRunner {
         String sha256 = Commands.sha256Hex(sk);
         PositionHolder holder = holderRepository.save(PositionHolder.appoint(position, account, h.displayName(),
                 h.nip(), h.nidn(), h.appointmentSkNumber(), h.appointmentSkDate(), sha256,
-                storageService.storeAppointmentSk(sha256, sk), h.termStart(), h.termEnd(), ACTOR));
+                storageService.storeAppointmentSk(sha256, sk), h.termStart(), h.termEnd(), false, ACTOR));
         if (h.activated() && h.totpSecret() != null) {
             String previous = toActivate.putIfAbsent(account.getId(), h.totpSecret());
             if (previous != null && !previous.equals(h.totpSecret())) {

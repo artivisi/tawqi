@@ -85,7 +85,7 @@ class PositionChangeTest {
     void setUp() {
         letterType = fixtures.documentType("SURAT_PENGANTAR_MAGANG", "Surat Pengantar Magang");
         position = fixtures.activePersonalSigner("Ahmad Fauzi, M.Kom.", "Wakil Ketua I", Set.of(letterType));
-        holder = holderRepository.findCurrent(position, LocalDate.now(JAKARTA)).orElseThrow();
+        holder = holderRepository.findCurrent(position, LocalDate.now(JAKARTA), false).orElseThrow();
     }
 
     @Test
@@ -177,7 +177,7 @@ class PositionChangeTest {
     private Document submit() {
         return signingService.submit(new Commands.Submit("siakad:surat:" + UUID.randomUUID(), letterType,
                 "Surat Pengantar Magang", new Commands.Subject("Aisyah", "2021110001", "NIM"),
-                LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(position.getUsername(), BOX_LEFT)),
+                LocalDate.of(2026, 11, 26), List.of(new Commands.SignerAssignment(position.getUsername(), BOX_LEFT, null)),
                 WorkflowType.SINGLE, "https://siakad.test.local/api/tawqi/callback", "surat.pdf",
                 Fixtures.pdf(1)), null, "siakad", "10.0.0.1").document();
     }

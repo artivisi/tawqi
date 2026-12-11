@@ -85,7 +85,15 @@ public class Fixtures {
     public PositionHolder appoint(Signer position, String email, String displayName, LocalDate termStart,
                                   LocalDate termEnd) {
         return positionService.appoint(new PositionService.Appointment(position.getId(), email, displayName,
-                "1990010120260101", Optional.of("0101019001"), "SK-001/2026", LocalDate.of(2026, 1, 2), termStart, termEnd, pdf(1), true), "test", null);
+                "1990010120260101", Optional.of("0101019001"), "SK-001/2026", LocalDate.of(2026, 1, 2), termStart, termEnd, pdf(1), true, false), "test", null);
+    }
+
+    /** Appoints {@code email} as Plh (acting holder) of {@code position}; its term may overlap the definitive holder's. */
+    public PositionHolder appointActing(Signer position, String email, String displayName, LocalDate termStart,
+                                        LocalDate termEnd) {
+        return positionService.appoint(new PositionService.Appointment(position.getId(), email, displayName,
+                "1990010120260102", Optional.empty(), "SK-PLH-001/2026", LocalDate.of(2026, 1, 3), termStart, termEnd,
+                pdf(2), true, true), "test", null);
     }
 
     public Signer activeInstitutionalSigner(String displayName, String unit, Set<String> documentTypes) {

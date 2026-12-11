@@ -61,7 +61,8 @@ public class PositionApiController {
                 .filter(s -> s.getType() == SignerType.PERSONAL && !s.isEnded())
                 .sorted(Comparator.comparing(Signer::getUsername))
                 .map(p -> new PositionResponse(p.getUsername(), p.getPosition(),
-                        holderRepository.findCurrent(p, today).map(this::holder).orElse(null)))
+                        holderRepository.findCurrent(p, today, false).map(this::holder).orElse(null),
+                        holderRepository.findCurrent(p, today, true).map(this::holder).orElse(null)))
                 .toList();
     }
 
@@ -73,10 +74,11 @@ public class PositionApiController {
                 .filter(s -> s.getType() == SignerType.PERSONAL && client.mayUseSigner(s.getId()))
                 .orElseThrow(() -> new NotFoundException("Position not found: " + code));
         LocalDate today = today();
-        PositionHolder h = holderRepository.findCurrent(position, today)
+        PositionHolder h = holderRepository.findCurrent(position, today, false)
                 .orElseThrow(() -> new ConflictException("Position " + code + " (" + position.getPosition()
                         + ") has no holder in term on " + today));
-        return new PositionResponse(position.getUsername(), position.getPosition(), holder(h));
+        return new PositionResponse(position.getUsername(), position.getPosition(), holder(h),
+                holderRepository.findCurrent(position, today, true).map(this::holder).orElse(null));
     }
 
     private ApiClient client(ApiClientPrincipal principal) {

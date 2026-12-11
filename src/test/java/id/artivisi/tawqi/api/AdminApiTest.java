@@ -272,6 +272,7 @@ class AdminApiTest {
         m.put("termStart", today.toString());
         m.put("termEnd", today.plusYears(1).toString());
         m.put("emailNamedInSk", true);
+        m.put("acting", false);
         return m;
     }
 

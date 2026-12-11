@@ -63,6 +63,8 @@ tawqi:
     # demo.invalid: the officials in the demo seed pack
     allowed-email-domains: tazkia.ac.id,stmik.tazkia.ac.id,demo.invalid
     totp-issuer: Tanda Tangan STMIK Tazkia (dev)
+    # local: holders are managed on the admin pages; external: only the client application pushes them
+    signer-management: local
     sso:
       name: Google (dev)
       domain-claim: hd

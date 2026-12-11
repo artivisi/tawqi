@@ -44,7 +44,7 @@ class OidcProviderWithoutDomainClaimTest extends PlaywrightTestBase {
                 "Ketua Program Studi", Set.of(letterType), Set.of(clientName)), "test", null);
         positionService.appoint(new PositionService.Appointment(position.getId(), email, "Rina Hartati, M.Kom.",
                 "2024020002", Optional.empty(), "004/SK-SDM/STMIK-TZK/II/2024", LocalDate.of(2024, 2, 19),
-                LocalDate.of(2024, 2, 19), LocalDate.now().plusYears(1), Fixtures.pdf(1), true), "test", null);
+                LocalDate.of(2024, 2, 19), LocalDate.now().plusYears(1), Fixtures.pdf(1), true, false), "test", null);
     }
 
     @Test

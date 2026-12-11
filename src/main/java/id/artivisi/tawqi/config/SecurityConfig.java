@@ -67,7 +67,8 @@ public class SecurityConfig {
                                                    ProblemWriter problemWriter) throws Exception {
         http.securityMatcher("/api/v1/admin/**")
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/positions", "/api/v1/admin/holders/*")
+                        .requestMatchers(HttpMethod.GET, "/api/v1/admin/positions", "/api/v1/admin/holders/*",
+                                "/api/v1/admin/manual-overrides")
                         .hasAnyAuthority(AdminTokenAuthenticationFilter.ROLE,
                                 AdminTokenAuthenticationFilter.APPLICATION_ROLE)
                         .requestMatchers(HttpMethod.POST, "/api/v1/admin/appointments",

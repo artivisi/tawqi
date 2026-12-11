@@ -23,6 +23,7 @@ tawqi:
   portal:
     allowed-email-domains: test.local,staff.test.local
     totp-issuer: Tanda Tangan Uji
+    signer-management: local
     sso:
       name: Google
       domain-claim: hd

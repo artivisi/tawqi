@@ -20,6 +20,8 @@ import java.util.Optional;
 @Table(name = "position_holders")
 public class PositionHolder extends BaseAuditableEntity {
 
+    public static final String ACTING_PREFIX = "Plh. ";
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "signer_id", nullable = false, updatable = false)
     private Signer signer;
@@ -58,6 +60,10 @@ public class PositionHolder extends BaseAuditableEntity {
     @Column(name = "term_end", nullable = false, updatable = false)
     private LocalDate termEnd;
 
+    /** A Plh (acting holder): stands in for the definitive holder; titled "Plh. <position>". */
+    @Column(name = "acting", nullable = false, updatable = false)
+    private boolean acting;
+
     @Column(name = "consent_accepted_at")
     private Instant consentAcceptedAt;
 
@@ -77,18 +83,20 @@ public class PositionHolder extends BaseAuditableEntity {
     public static PositionHolder appoint(Signer position, PortalAccount account, String displayName, String nip,
                                          String nidn, String appointmentSkNumber, LocalDate appointmentSkDate,
                                          String appointmentSkSha256, String appointmentSkPath, LocalDate termStart,
-                                         LocalDate termEnd, String actor) {
+                                         LocalDate termEnd, boolean acting, String actor) {
         if (position.getType() != SignerType.PERSONAL) {
             throw new IllegalArgumentException(position.getUsername() + " is not a position");
         }
         return new PositionHolder(position, account, displayName, nip, nidn, appointmentSkNumber, appointmentSkDate,
-                appointmentSkSha256, appointmentSkPath, termStart, termEnd, actor);
+                appointmentSkSha256, appointmentSkPath, termStart, termEnd, acting, actor);
     }
 
     private PositionHolder(Signer position, PortalAccount account, String displayName, String nip, String nidn,
                            String appointmentSkNumber, LocalDate appointmentSkDate, String appointmentSkSha256,
-                           String appointmentSkPath, LocalDate termStart, LocalDate termEnd, String actor) {
+                           String appointmentSkPath, LocalDate termStart, LocalDate termEnd, boolean acting,
+                           String actor) {
         this.signer = position;
+        this.acting = acting;
         this.portalAccount = account;
         this.displayName = displayName;
         this.nip = nip;
@@ -171,8 +179,13 @@ public class PositionHolder extends BaseAuditableEntity {
         return displayName;
     }
 
+    /** The title this holder signs under: the position title, "Plh. " in front for an acting holder. */
     public String getPosition() {
-        return signer.getPosition();
+        return acting ? ACTING_PREFIX + signer.getPosition() : signer.getPosition();
+    }
+
+    public boolean isActing() {
+        return acting;
     }
 
     public String getAppointmentSkNumber() {

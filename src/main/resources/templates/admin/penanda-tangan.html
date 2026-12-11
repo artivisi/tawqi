@@ -89,6 +89,12 @@
                                     sudah ditandatangani tetap sah.</p>
                                 <label th:for="'reason-' + ${h.id()}">Alasan</label>
                                 <textarea th:id="'reason-' + ${h.id()}" name="reason" rows="2" required></textarea>
+                                <div th:if="${signerManagementExternal}" class="callout">
+                                    <label th:for="'emergency-end-' + ${h.id()}">Alasan darurat (aplikasi klien tidak dapat dipakai)</label>
+                                    <textarea th:id="'emergency-end-' + ${h.id()}" name="emergencyReason" rows="2" required></textarea>
+                                    <p class="muted">Pemegang jabatan dikelola aplikasi klien. Perubahan di sini dicatat sebagai
+                                        override manual agar aplikasi klien dapat merekonsiliasi.</p>
+                                </div>
                                 <button type="submit" class="button button-secondary">Akhiri dan cabut sertifikat</button>
                             </form>
                         </details>
@@ -105,6 +111,12 @@
                                        th:value="${h.displayName()}" required>
                                 <label th:for="'renameReason-' + ${h.id()}">Alasan</label>
                                 <textarea th:id="'renameReason-' + ${h.id()}" name="reason" rows="2" required></textarea>
+                                <div th:if="${signerManagementExternal}" class="callout">
+                                    <label th:for="'emergency-name-' + ${h.id()}">Alasan darurat (aplikasi klien tidak dapat dipakai)</label>
+                                    <textarea th:id="'emergency-name-' + ${h.id()}" name="emergencyReason" rows="2" required></textarea>
+                                    <p class="muted">Pemegang jabatan dikelola aplikasi klien. Perubahan di sini dicatat sebagai
+                                        override manual agar aplikasi klien dapat merekonsiliasi.</p>
+                                </div>
                                 <button type="submit" class="button button-secondary">Ubah nama</button>
                             </form>
                         </details>
@@ -122,6 +134,12 @@
                                        pattern="[0-9]{10}" th:value="${h.nidn()}">
                                 <label th:for="'nipReason-' + ${h.id()}">Alasan</label>
                                 <textarea th:id="'nipReason-' + ${h.id()}" name="reason" rows="2" required></textarea>
+                                <div th:if="${signerManagementExternal}" class="callout">
+                                    <label th:for="'emergency-nip-' + ${h.id()}">Alasan darurat (aplikasi klien tidak dapat dipakai)</label>
+                                    <textarea th:id="'emergency-nip-' + ${h.id()}" name="emergencyReason" rows="2" required></textarea>
+                                    <p class="muted">Pemegang jabatan dikelola aplikasi klien. Perubahan di sini dicatat sebagai
+                                        override manual agar aplikasi klien dapat merekonsiliasi.</p>
+                                </div>
                                 <button type="submit" class="button button-secondary">Simpan koreksi</button>
                             </form>
                         </details>
@@ -202,7 +220,13 @@
         </label>
 
         <div class="form-full">
-            <button type="submit" class="button">Tetapkan</button>
+            <div th:if="${signerManagementExternal}" class="form-full callout">
+                                    <label for="emergency-appoint">Alasan darurat (aplikasi klien tidak dapat dipakai)</label>
+                                    <textarea id="emergency-appoint" name="emergencyReason" rows="2" required></textarea>
+                                    <p class="muted">Pemegang jabatan dikelola aplikasi klien. Perubahan di sini dicatat sebagai
+                                        override manual agar aplikasi klien dapat merekonsiliasi.</p>
+                                </div>
+                                <button type="submit" class="button">Tetapkan</button>
         </div>
     </form>
 
