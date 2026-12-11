@@ -342,7 +342,7 @@ public class AdminService {
         if (subject.getEmail().equalsIgnoreCase(actor)) {
             auditService.log("PortalAccount", subject.getId(), "SELF_ACTION", actor, Map.of("action", action),
                     ipAddress);
-            log.warn("Admin {} performed {} on their own account", actor, action);
+            log.warn("Admin {} performed {} on their own account", LogText.clean(actor), LogText.clean(action));
         }
     }
 

@@ -1,5 +1,6 @@
 package id.artivisi.tawqi.config;
 
+import id.artivisi.tawqi.service.LogText;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,8 +57,8 @@ public class HostRoutingFilter extends OncePerRequestFilter {
                 chain.doFilter(request, response);
             }
         } else {
-            log.warn("Rejected request for unknown host '{}' {} {} from {}", host, request.getMethod(), path,
-                    request.getRemoteAddr());
+            log.warn("Rejected request for unknown host '{}' {} {} from {}", LogText.clean(host),
+                    LogText.clean(request.getMethod()), LogText.clean(path), request.getRemoteAddr());
             response.sendError(421, "Unknown host");
         }
     }

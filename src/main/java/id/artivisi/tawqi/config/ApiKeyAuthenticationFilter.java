@@ -2,6 +2,7 @@ package id.artivisi.tawqi.config;
 
 import id.artivisi.tawqi.domain.ApiClient;
 import id.artivisi.tawqi.service.ApiClientService;
+import id.artivisi.tawqi.service.LogText;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -42,7 +43,7 @@ public class ApiKeyAuthenticationFilter extends OncePerRequestFilter {
         if (key != null) {
             Optional<ApiClient> client = apiClientService.authenticate(key);
             if (client.isEmpty()) {
-                log.warn("Invalid or revoked API key {}... from {}", key.substring(0, Math.min(11, key.length())),
+                log.warn("Invalid or revoked API key (fingerprint {}) from {}", LogText.fingerprint(key),
                         request.getRemoteAddr());
                 problemWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED, "Invalid or revoked API key");
                 return;

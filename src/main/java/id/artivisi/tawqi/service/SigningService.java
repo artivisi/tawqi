@@ -385,7 +385,7 @@ public class SigningService {
         doc.revoke(reason, actor, now);
         audit(doc, "REVOKED", actor, ipAddress, Map.of("reason", reason));
         events.publishEvent(new DocumentEvent(doc.getId(), DocumentStatus.REVOKED, now, reason, null));
-        log.info("Document {} revoked by {}: {}", doc.getDocumentCode(), actor, reason);
+        log.info("Document {} revoked by {}: {}", doc.getDocumentCode(), LogText.clean(actor), LogText.clean(reason));
         return doc;
     }
 

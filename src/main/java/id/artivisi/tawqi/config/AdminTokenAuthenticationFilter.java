@@ -1,7 +1,8 @@
 package id.artivisi.tawqi.config;
 
-import id.artivisi.tawqi.service.AdminApiTokenService;
 import id.artivisi.tawqi.service.AdminApiTokenService.AdminApiPrincipal;
+import id.artivisi.tawqi.service.AdminApiTokenService;
+import id.artivisi.tawqi.service.LogText;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -44,8 +45,8 @@ public class AdminTokenAuthenticationFilter extends OncePerRequestFilter {
             String token = header.substring(BEARER.length()).trim();
             Optional<AdminApiPrincipal> principal = tokenService.authenticate(token);
             if (principal.isEmpty()) {
-                log.warn("Invalid, expired or revoked admin token {}... from {}",
-                        token.substring(0, Math.min(12, token.length())), request.getRemoteAddr());
+                log.warn("Invalid, expired or revoked admin token (fingerprint {}) from {}",
+                        LogText.fingerprint(token), request.getRemoteAddr());
                 problemWriter.write(response, HttpServletResponse.SC_UNAUTHORIZED,
                         "Invalid, expired or revoked admin token, or its owner is no longer an admin");
                 return;
