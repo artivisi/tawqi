@@ -27,12 +27,13 @@
         ansible_facts['processor_vcpus'] | int < site_min_vcpus
         or ansible_facts['memtotal_mb'] | int < site_base_memtotal_mb + site_per_installation_memtotal_mb
 
+  # Each role carries its own tag: `./deploy.sh <client> site.yml --tags nginx` applies one role.
   roles:
-    - common
-    - postgresql
-    - openbao
-    - nginx
-    - backup
+    - { role: common, tags: [common] }
+    - { role: postgresql, tags: [postgresql] }
+    - { role: openbao, tags: [openbao] }
+    - { role: nginx, tags: [nginx] }
+    - { role: backup, tags: [backup] }
 
   post_tasks:
     - name: Report OpenBao state

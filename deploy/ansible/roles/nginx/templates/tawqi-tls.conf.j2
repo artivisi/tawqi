@@ -4,6 +4,7 @@ ssl_prefer_server_ciphers off;
 ssl_session_cache shared:tawqi_tls:10m;
 ssl_session_timeout 1d;
 ssl_session_tickets off;
+# HSTS only here, on nginx's own responses and the app's (the app's copy is hidden in tawqi-proxy.conf).
+# X-Content-Type-Options, X-Frame-Options, Referrer-Policy and the CSP come from the app
+# (SecurityConfig), which is their one source: a second copy from nginx would be sent twice.
 add_header Strict-Transport-Security "max-age=63072000; includeSubDomains" always;
-add_header X-Content-Type-Options "nosniff" always;
-add_header Referrer-Policy "same-origin" always;
