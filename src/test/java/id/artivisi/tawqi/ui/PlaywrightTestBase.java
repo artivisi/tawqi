@@ -141,7 +141,7 @@ public abstract class PlaywrightTestBase {
      */
     protected void oidcLogin(String subject, String mail, boolean verified, String hd) {
         page.waitForURL("**/masuk**");
-        page.click("[data-login=sso]");
+        page.click("[data-tawqi=login]");
         page.waitForSelector("input[name=username]");
         page.fill("input[name=username]", subject);
         page.fill("textarea[name=claims]", "{\"email\":\"" + mail + "\",\"email_verified\":" + verified

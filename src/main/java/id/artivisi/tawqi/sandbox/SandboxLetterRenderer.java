@@ -1,4 +1,4 @@
-package id.artivisi.tawqi.demo;
+package id.artivisi.tawqi.sandbox;
 
 import id.artivisi.tawqi.domain.SignaturePlacement;
 import java.io.ByteArrayOutputStream;
@@ -19,7 +19,7 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
  * Renders a one-page A4 letter as a client application would, with empty boxes reserved for
  * the signatures. Box 1 (right) takes the first signer and the QR code; box 2 (left) the second.
  */
-final class DemoLetterRenderer {
+final class SandboxLetterRenderer {
 
     static final SignaturePlacement BOX_1 = new SignaturePlacement(1, 345, 80, 200, 72);
     static final SignaturePlacement BOX_2 = new SignaturePlacement(1, 50, 80, 200, 72);
@@ -28,10 +28,10 @@ final class DemoLetterRenderer {
     private static final float WIDTH = PDRectangle.A4.getWidth() - 2 * MARGIN;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMMM yyyy", Locale.of("id", "ID"));
 
-    private DemoLetterRenderer() {
+    private SandboxLetterRenderer() {
     }
 
-    static byte[] render(String institution, DemoSeed.DocumentSeed d) {
+    static byte[] render(String institution, SandboxPack.DocumentSeed d) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage(PDRectangle.A4);
             doc.addPage(page);
@@ -73,7 +73,7 @@ final class DemoLetterRenderer {
     }
 
     /** Stand-in appointment SK for a demo official: marked as demo data, naming the email. */
-    static byte[] renderAppointmentSk(String institution, String position, DemoSeed.HolderSeed s) {
+    static byte[] renderAppointmentSk(String institution, String position, SandboxPack.HolderSeed s) {
         try (PDDocument doc = new PDDocument(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             PDPage page = new PDPage(PDRectangle.A4);
             doc.addPage(page);

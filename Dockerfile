@@ -28,6 +28,8 @@ RUN apk add --no-cache tini wget && \
     mkdir -p /var/lib/tawqi && chown tawqi:tawqi /var/lib/tawqi
 
 WORKDIR /opt/tawqi
+# Default logo of the sandbox profile (application-sandbox.yml); an installation names its own.
+COPY --chown=tawqi:tawqi docker/branding/tawqi.svg ./branding/tawqi.svg
 COPY --from=build --chown=tawqi:tawqi /out/layers/dependencies/ ./
 COPY --from=build --chown=tawqi:tawqi /out/layers/spring-boot-loader/ ./
 COPY --from=build --chown=tawqi:tawqi /out/layers/snapshot-dependencies/ ./

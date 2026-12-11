@@ -164,7 +164,7 @@ For a tool acting as one admin, e.g. a coding agent that reads a folder of appoi
 
 - **Credential:** a personal admin token, issued by an admin on Sistem & integrasi > Token API admin (`/admin/token-api`), shown once, valid for at most `tawqi.portal.admin-token-max-hours`. Sent as `Authorization: Bearer tqa_...`. It stops working when it expires, when any admin revokes it, or when its owner loses the admin role (checked on every request).
 - **Audit:** every change is recorded exactly as from the admin pages, with the token's owner as actor, and once more against the token (`AdminApiToken` / `USED`, with `action`, `entityId` and `channel: api`).
-- **Scope:** positions and appointments only. Activation stays with the official (Google login, authenticator, consent). The API cannot activate, reset an authenticator, grant the admin role, end a holding, or revoke a certificate.
+- **Scope:** positions and appointments only. Activation stays with the official (Google login, authenticator, consent). The API cannot activate, reset an authenticator, grant the admin role, or revoke a certificate on its own; ending a holding revokes its certificate.
 
 | Call | Purpose |
 |---|---|
@@ -174,6 +174,7 @@ For a tool acting as one admin, e.g. a coding agent that reads a folder of appoi
 | `POST /admin/appointments` | Same input. `201` with the holder: account created on first appointment, SK stored, activation invitation queued. `200` with the existing holder when this SK (same SHA-256) already appointed it to the position, so a rerun over the same folder is safe |
 | `GET /admin/holders/{id}` | The holder and its status |
 | `POST /admin/holders/{id}/identifiers` | JSON `{nip, nidn, reason}`; NIP/NIDN correction. Not in the certificate: no new activation |
+| `POST /admin/holders/{id}/end` | JSON `{reason}`; ends the appointment early, as on the admin pages: the certificate is revoked and documents waiting for the holder are rejected with `HOLDER_ENDED` (webhook as usual). `409` when already ended |
 
 Appointment `metadata`: `position` (code), `email`, `displayName` (as in the SK, with degrees; it becomes the certificate CN), `nip`, `nidn` (10 digits, or null), `skNumber`, `skDate`, `termStart`, `termEnd` (ISO dates), `emailNamedInSk` (`true` only when the email is printed in the SK). Refusals are RFC 7807 problems: `400` with `field` (e.g. `position`, `email`, `nidn`, `emailNamedInSk`, `term`), `409` when the term overlaps another holder of the position.
 
@@ -185,7 +186,71 @@ Documents signed by Tawqi carry Tawqi's QR code, which points to the installatio
 
 ## Testing
 
-Each installation has a staging instance with its own OpenBao and test certificates. Integrate against staging; staging signatures are not valid documents of the institution.
+Each installation has a staging instance with its own OpenBao and test certificates. Integrate against staging; staging signatures are not valid documents of the institution. For automated tests in your own CI, use the sandbox below.
+
+## Sandbox for client CI
+
+The published image (`ghcr.io/artivisi/tawqi`) runs as a sandbox with `SPRING_PROFILES_ACTIVE=sandbox`: Tawqi sets up its own dev-mode OpenBao and loads a **pack** (a YAML file you mount) on first start, so a client application's integration tests start a real Tawqi with `docker compose up`, with invented officials, no secrets and no Google account. Nothing in the image signs without the official's login and authenticator code: a test signs through the portal, the same path an official uses.
+
+The sandbox refuses to start together with the `prod` profile. Never point it at real data.
+
+### Start and reset
+
+Copy `docker/sandbox/compose.yml` and your pack (as `pack.yml`) next to each other:
+
+```bash
+echo "127.0.0.1 sign.localhost verify.localhost oidc.localhost" | sudo tee -a /etc/hosts   # CI runner, once
+TAWQI_IMAGE_TAG=<release tag> docker compose up -d --wait
+docker compose down -v     # reset; the pack is loaded again on the next up
+```
+
+| | |
+|---|---|
+| Services | Tawqi, PostgreSQL 17, OpenBao (dev mode), a mock OIDC provider (`ghcr.io/navikt/mock-oauth2-server`), Mailpit (optional: activation and signature notices; no flow waits on mail) |
+| Hosts | Tawqi routes by `Host`: API and portal on `http://sign.localhost:8080`, verify pages on `http://verify.localhost:8080`. Chromium resolves `*.localhost` itself; an HTTP client needs the `/etc/hosts` line (or sends the `Host` header) |
+| Ready | `GET http://localhost:8081/actuator/health/readiness` (the compose healthcheck uses it; `--wait` blocks until it is up) |
+| Measured | Cold start: 8 s from `up` to ready, Tawqi itself 3 s, with the example pack (Docker Desktop, 8 GiB VM, images already pulled). Memory: Tawqi 413 MiB, mock OIDC 102 MiB, PostgreSQL 41 MiB, OpenBao 27 MiB, Mailpit 9 MiB |
+| Data | The pack loads once, only into an empty database. A restart of the same stack keeps the data; a database with other data, an OpenBao that is empty while the database is not (or half set up) is refused with the reason in the log. Reset both with `down -v` |
+| Differences from an installation | Root token instead of the AppRole policy; CA keys RSA 2048; no TLS (`http://` callbacks are accepted, `tawqi.webhook.allow-http-callbacks`); login through the mock provider with no domain claim (`tawqi.portal.sso.domain-claim: none`); webhook retry delay 2 s |
+
+Settings that depend on your pack, set in the compose file: `TAWQI_SANDBOX_PACK` (path of the pack in the container) and `TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS` (the domains of the holders' emails, exact match). Everything else has a sandbox value in `application-sandbox.yml` and can be replaced from the environment.
+
+### The pack
+
+`docker/sandbox/pack.example.yml` is a complete example: one client, two document types, three positions, an admin and a token. Every top-level list must be present (an empty list is allowed). The tests of this repository load `src/test/resources/demo/stmik/seed.yml`, a larger pack that also seeds letters in every status.
+
+| Section | Entries |
+|---|---|
+| `document-types` | `code`, `name` |
+| `signers` | `username` = the position code your application sends; `type: PERSONAL`, `position` (title), `document-types` (what the position may sign) and `holders`. A holder: `display-name`, `nip`, `nidn` (optional), `email`, `appointment-sk-number`, `appointment-sk-date`, `term-start`, `term-end`, `activated`, and for an activated holder `totp-secret` (base32). An activated holder with `totp-secret` is enrolled and has a certificate; `activated: false` leaves the holding pending (a submission naming it returns `403`); a holder with `ended-reason` is ended after seeding. `type: INSTITUTIONAL` entries (unattended keys) take `display-name`, `unit-name`, `authorising-sk-number`, `authorising-sk-date`, `accountable-position` instead |
+| `admins` | Emails granted the admin role |
+| `admin-tokens` | `email` (an admin above), `label`, `token`: a fixed admin API token, `tqa_` and 43 base64url characters |
+| `api-clients` | `name`, `document-types`, `signers` (position codes it may address), `api-key` (`tq_` and 43 base64url characters), `webhook-secret` (43 base64url characters): fixed, so your tests know them |
+| `documents` | Optional letters submitted and driven to an outcome at seeding (see the STMIK pack); `[]` for none |
+
+A person holding two positions appears under both with the same `email`; give both the same `totp-secret` (one authenticator per person), or activate only one.
+
+### Signing and rejecting as an official
+
+Through the portal, as in `docs/manual/02-penanda-tangan.md`:
+
+1. Open `http://sign.localhost:8080/dokumen/{documentId}`. Signed out, it redirects to `/masuk`; click `[data-tawqi=login]`.
+2. The mock provider shows a form: fill `input[name=username]` with any subject (keep it stable per person) and `textarea[name=claims]` with `{"email": "<the holder's email>", "email_verified": true}`; submit. It returns to the document.
+3. Sign: check `[data-tawqi=sign-confirm]`, fill `[data-tawqi=sign-code]` with the TOTP code, click `[data-tawqi=sign-submit]`. Or reject: fill `[data-tawqi=reject-reason]`, click `[data-tawqi=reject-submit]`.
+4. The page then shows `[data-status=signed]` or `[data-status=rejected]`: wait for that marker. A refused code shows `[data-error=TOTP_WRONG]`, `[data-error=TOTP_LOCKED]` or `[data-error=NOT_CONFIRMED]`.
+
+TOTP is RFC 6238 (HMAC-SHA1, 6 digits, 30 s) from the holder's `totp-secret`. A code is accepted once and only for a later time step than the holder's last accepted code (one signature per holder per 30 s step; the window is one step each way). A test that signs several documents as the same holder uses the previous, the current and the next step in that order, or waits for the next step.
+
+Ending an appointment while a document waits (to get `HOLDER_ENDED`): `POST /api/v1/admin/holders/{id}/end` with the pack's admin token (Admin API above); find the holder id with `GET /api/v1/admin/positions`.
+
+| Hook | Page |
+|---|---|
+| `[data-tawqi=login]` | `/masuk`, the login button |
+| `[data-tawqi=sign-form]`, `sign-confirm`, `sign-code`, `sign-submit` | document page, signing form (only when it is the holder's turn) |
+| `[data-tawqi=reject-form]`, `reject-reason`, `reject-submit` | document page, rejection form |
+| `[data-status=signed]`, `[data-status=rejected]`, `[data-error=...]` | document page, result after the action |
+
+What the client API returns for the usual refusals is the same as on an installation: a position whose holder has not activated, or a document type not granted to the key (an unknown type looks the same), is `403`; `externalReference` repeated returns the existing document.
 
 ## Differences from the API table in CLAUDE.md
 
@@ -200,9 +265,10 @@ This contract supersedes the endpoint table in CLAUDE.md where they differ: veri
 | `POST /batches`, `GET /batches/{id}` | Not built |
 | Webhooks | Built. Failed deliveries are logged at ERROR and listed on the admin page, which can send them again |
 | API key issuance | Admin page (`docs/manual/01-admin.md` §3.2): key and webhook secret shown once; replacing them invalidates the old key at once |
-| Signer portal (Google login, activation with TOTP and consent, sign, reject, email notices) | Built |
+| Signer portal (OIDC login with Google or another provider, activation with TOTP and consent, sign, reject, email notices) | Built |
 | Admin API (positions and appointments with a personal admin token) | Built |
 | `ANY_ORDER` workflow | Built |
+| Sandbox profile for client CI (seed pack, own OpenBao setup, compose file) | Built; image published on release tags and as `:main` |
 
 Refinements made during implementation, already reflected above:
 

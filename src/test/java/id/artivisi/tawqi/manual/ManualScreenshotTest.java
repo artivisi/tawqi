@@ -43,7 +43,8 @@ import org.springframework.test.context.DynamicPropertySource;
  *
  * <pre>./mvnw test -Dtest=ManualScreenshotTest</pre>
  */
-@ActiveProfiles({"test", "demo"})
+// test last: its values (hosts, OpenBao mounts, logo) win over the sandbox profile's.
+@ActiveProfiles(profiles = {"sandbox", "test"}, inheritProfiles = false)
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class ManualScreenshotTest extends PlaywrightTestBase {
 
@@ -93,9 +94,9 @@ class ManualScreenshotTest extends PlaywrightTestBase {
         r.add("tawqi.mail.security-notice-recipients", () -> "it@" + DOMAIN + ",sdm@" + DOMAIN);
         r.add("tawqi.branding.primary-color", () -> "#194189");
         r.add("tawqi.branding.accent-color", () -> "#ee7b1d");
-        r.add("tawqi.demo.pack", () -> CODE);
-        r.add("tawqi.demo.credentials-file",
-                () -> "target/manual-demo-credentials-" + UUID.randomUUID() + ".txt");
+        r.add("tawqi.sandbox.pack", () -> "src/test/resources/demo/" + CODE + "/seed.yml");
+        r.add("management.server.port", () -> "0");
+        r.add("tawqi.sandbox.set-up-open-bao", () -> "false");
     }
 
     /** OpenBao institution "STMIK Tazkia" on the shared container, created once: {role-id, secret-id}. */

@@ -49,4 +49,7 @@ public final class AdminApiDtos {
 
     public record IdentifiersRequest(@NotBlank String nip, String nidn, @NotBlank String reason) {
     }
+
+    public record EndRequest(@NotBlank String reason) {
+    }
 }

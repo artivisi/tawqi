@@ -1,4 +1,4 @@
-package id.artivisi.tawqi.demo;
+package id.artivisi.tawqi.sandbox;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -34,15 +34,17 @@ import org.springframework.transaction.support.TransactionTemplate;
 /** The stmik seed pack loads into an empty installation and produces real, verifiable documents. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @Import(TawqiTestConfig.class)
-@ActiveProfiles({"test", "demo"})
-class DemoSeedTest {
+// test last: its values (hosts, OpenBao mounts, logo) win over the sandbox profile's.
+@ActiveProfiles(profiles = {"sandbox", "test"}, inheritProfiles = false)
+class SandboxSeedTest {
 
-    private static final Path CREDENTIALS = Path.of("target", "demo-credentials-" + UUID.randomUUID() + ".txt");
+    private static final Path PACK = Path.of("src/test/resources/demo/stmik/seed.yml");
 
     @DynamicPropertySource
     static void demo(DynamicPropertyRegistry r) {
-        r.add("tawqi.demo.pack", () -> "stmik");
-        r.add("tawqi.demo.credentials-file", CREDENTIALS::toString);
+        r.add("tawqi.sandbox.pack", PACK::toString);
+        r.add("management.server.port", () -> "0");
+        r.add("tawqi.sandbox.set-up-open-bao", () -> "false");
         r.add("tawqi.portal.allowed-email-domains", () -> "test.local,demo.invalid");
     }
 
@@ -103,10 +105,8 @@ class DemoSeedTest {
         assertThat(verify.get().uri("/d/" + byRef.get("siakad:surat:demo-0001").getVerificationToken())
                 .retrieve().toEntity(String.class).getBody()).contains("Aisyah Putri Rahmawati", "Sah");
 
-        List<String> credentials = Files.readAllLines(CREDENTIALS);
-        assertThat(credentials).hasSize(6);
-        String kioskKey = credentials.stream().filter(l -> l.startsWith("kiosk.api-key=")).findFirst().orElseThrow()
-                .substring("kiosk.api-key=".length());
+        String kioskKey = SandboxSeeder.load(PACK).apiClients().stream()
+                .filter(c -> c.name().equals("kiosk")).findFirst().orElseThrow().apiKey();
         assertThat(apiClientService.authenticate(kioskKey)).isPresent();
         var api = Http.client(port, "sign.test.local");
         assertThat(api.get().uri("/api/v1/documents/" + byRef.get("kiosk:kiosk-01:demo:1").getId())

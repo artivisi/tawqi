@@ -21,7 +21,7 @@ to be a false positive, with a comment stating which.
             <Package name="id.artivisi.tawqi.api"/>
             <Package name="id.artivisi.tawqi.config"/>
             <Package name="id.artivisi.tawqi.web"/>
-            <Package name="id.artivisi.tawqi.demo"/>
+            <Package name="id.artivisi.tawqi.sandbox"/>
             <Package name="id.artivisi.tawqi.provision"/>
             <Package name="id.artivisi.tawqi.portal"/>
             <Package name="id.artivisi.tawqi.admin"/>

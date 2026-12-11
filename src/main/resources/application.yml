@@ -85,6 +85,8 @@ tawqi:
     timeout-seconds: 10
     retry-count: 3
     retry-delay-seconds: 30
+    # true only in the sandbox profile: a client application's test listens without TLS.
+    allow-http-callbacks: false
   portal:
     totp-max-failures: 5
     totp-lockout-minutes: 15

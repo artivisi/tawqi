@@ -1,0 +1,70 @@
+# Sandbox pack shaped like a client application's integration tests (aplikasi-tata-kelola):
+# activated officials with known TOTP secrets, one pending holding, an admin API token.
+# Invented people and values; the keys and secrets are public on purpose.
+seed:
+  document-types:
+    - code: BA_UJI
+      name: Berita Acara Uji
+    - code: SK_UJI
+      name: Surat Keputusan Uji
+
+  signers:
+    - username: ketua
+      type: PERSONAL
+      position: Ketua
+      document-types: [BA_UJI, SK_UJI]
+      holders:
+        - display-name: Dr. Sari Wulandari, M.M.
+          nip: "1990010001"
+          email: sari.wulandari@klien.invalid
+          appointment-sk-number: 001/SK/UJI/I/2026
+          appointment-sk-date: 2026-01-02
+          term-start: 2026-01-02
+          term-end: 2030-01-01
+          activated: true
+          totp-secret: LJPCERRK4KBQR3CBS6SU62NGOJY6NO37
+    - username: wk1
+      type: PERSONAL
+      position: Wakil Ketua I
+      document-types: [BA_UJI]
+      holders:
+        - display-name: Bayu Pratama, M.Kom.
+          nip: "1990010002"
+          nidn: "0401019001"
+          email: bayu.pratama@klien.invalid
+          appointment-sk-number: 002/SK/UJI/I/2026
+          appointment-sk-date: 2026-01-02
+          term-start: 2026-01-02
+          term-end: 2030-01-01
+          activated: true
+          totp-secret: EUVG2F4FEJTFYGOCC2T5C3IASTSWVGMK
+    # Same official as wk1, second position not activated yet: stays pending after wk1 is activated.
+    - username: kaprodi.ti
+      type: PERSONAL
+      position: Ketua Program Studi Teknik Informatika
+      document-types: [BA_UJI]
+      holders:
+        - display-name: Bayu Pratama, M.Kom.
+          nip: "1990010002"
+          nidn: "0401019001"
+          email: bayu.pratama@klien.invalid
+          appointment-sk-number: 003/SK/UJI/I/2026
+          appointment-sk-date: 2026-01-02
+          term-start: 2026-01-02
+          term-end: 2030-01-01
+          activated: false
+
+  admins: [admin@klien.invalid]
+  admin-tokens:
+    - email: admin@klien.invalid
+      label: Uji integrasi
+      token: tqa_CIuKA132cLuhMBKAPFs8sk3VLeInw7L3iC0QY42XkOc
+
+  api-clients:
+    - name: klien-uji
+      document-types: [BA_UJI, SK_UJI]
+      signers: [ketua, wk1, kaprodi.ti]
+      api-key: tq_jSIxxCnrHlnidiEAepB367s40qdOLyNkWIfngT9JAps
+      webhook-secret: m6bWTm-vJcb7NsNZP0NwvQIOBlWT_O-PgkqgvXbOAbU
+
+  documents: []

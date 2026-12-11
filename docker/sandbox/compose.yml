@@ -1,0 +1,88 @@
+# Tawqi sandbox for a client application's integration tests (docs/developer-guide, "Sandbox
+# for client CI"). Copy this file and your pack next to each other:
+#
+#   TAWQI_IMAGE_TAG=<release> docker compose -f compose.yml up -d --wait
+#   docker compose -f compose.yml down -v      # reset: the pack is loaded again on the next up
+#
+# Invented data only. The pack is loaded on the first start into an empty database.
+#
+# Hosts: Tawqi routes by Host. Map the names to the loopback address on the machine that runs
+# the tests (browser and HTTP client):  127.0.0.1 sign.localhost verify.localhost oidc.localhost
+# Chromium resolves *.localhost itself; a Java or curl client needs the /etc/hosts line.
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: tawqi
+      POSTGRES_USER: tawqi
+      POSTGRES_PASSWORD: tawqi
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tawqi -d tawqi"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Dev mode: in memory, known root token. Tawqi sets up its own PKI and Transit in it.
+  openbao:
+    image: openbao/openbao:2.7.3
+    environment:
+      BAO_DEV_ROOT_TOKEN_ID: sandbox-root-token
+      BAO_ADDR: http://127.0.0.1:8200
+    healthcheck:
+      test: ["CMD", "bao", "status"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Stands in for the institution's login provider. Interactive login: the form takes any
+  # username and the claims as JSON, e.g. {"email": "bayu.pratama@klien.invalid", "email_verified": true}.
+  # Published on 8090, and reached by Tawqi as oidc.localhost:8090 through extra_hosts, so the
+  # issuer URL is the same for Tawqi and for the browser.
+  oidc:
+    image: ghcr.io/navikt/mock-oauth2-server:2.1.10
+    ports:
+      - "8090:8080"
+    environment:
+      JSON_CONFIG: '{"interactiveLogin": true}'
+
+  # Optional: activation and signature notices. No flow waits on mail; without it each mail
+  # fails after its retries and is logged at ERROR. Inbox at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.27
+    ports:
+      - "8025:8025"
+
+  tawqi:
+    image: ghcr.io/artivisi/tawqi:${TAWQI_IMAGE_TAG:?set TAWQI_IMAGE_TAG to a release tag}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      openbao:
+        condition: service_healthy
+      # The image has no shell, so no healthcheck: Tawqi reads the issuer metadata at startup and
+      # restarts (below) if it started first.
+      oidc:
+        condition: service_started
+      mailpit:
+        condition: service_started
+    restart: on-failure
+    ports:
+      - "8080:8080"
+      - "8081:8081"
+    environment:
+      SPRING_PROFILES_ACTIVE: sandbox
+      TAWQI_SANDBOX_PACK: /pack/pack.yml
+      # Email domains of the holders in your pack (exact match, comma-separated).
+      TAWQI_PORTAL_ALLOWED_EMAIL_DOMAINS: klien.invalid
+    volumes:
+      - ./pack.yml:/pack/pack.yml:ro
+    extra_hosts:
+      - "oidc.localhost:host-gateway"
+      # Webhooks to the client application on the host: http://host.docker.internal:<port>/...
+      - "host.docker.internal:host-gateway"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/actuator/health/readiness"]
+      interval: 3s
+      timeout: 5s
+      retries: 60
+      start_period: 20s

@@ -163,6 +163,17 @@ public class AdminApiService {
         return holder(holderId);
     }
 
+    /**
+     * Ends the appointment before its term is over, as on the admin pages: the certificate is
+     * revoked and documents waiting for the holder are rejected with {@code HOLDER_ENDED}.
+     */
+    @Transactional
+    public HolderInfo endHolder(AdminApiPrincipal admin, UUID holderId, AdminApiDtos.EndRequest r, String ipAddress) {
+        adminService.endHolder(holderId, r.reason(), admin.email(), ipAddress);
+        used(admin, "HOLDER_ENDED", "PositionHolder", holderId, ipAddress);
+        return holder(holderId);
+    }
+
     private Signer position(String code) {
         return signerRepository.findByUsernameAndDeletedAtIsNull(code)
                 .filter(s -> s.getType() == SignerType.PERSONAL)

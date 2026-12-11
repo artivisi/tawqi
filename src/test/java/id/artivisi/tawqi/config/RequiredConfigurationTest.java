@@ -36,6 +36,7 @@ class RequiredConfigurationTest {
             "tawqi.webhook.timeout-seconds=10",
             "tawqi.webhook.retry-count=3",
             "tawqi.webhook.retry-delay-seconds=30",
+            "tawqi.webhook.allow-http-callbacks=false",
             "tawqi.portal.allowed-email-domains=tazkia.ac.id,stmik.tazkia.ac.id",
             "tawqi.portal.totp-issuer=Tanda Tangan STMIK Tazkia",
             "tawqi.portal.totp-max-failures=5",

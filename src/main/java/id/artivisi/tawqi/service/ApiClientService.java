@@ -30,6 +30,8 @@ import org.springframework.vault.core.VaultTransitOperations;
 public class ApiClientService {
 
     private static final String KEY_MARKER = "tq_";
+    /** 32 random bytes, base64url without padding. */
+    private static final String GENERATED_TOKEN = "[A-Za-z0-9_-]{43}";
     private static final SecureRandom RANDOM = new SecureRandom();
 
     private final ApiClientRepository apiClientRepository;
@@ -57,8 +59,31 @@ public class ApiClientService {
     @Transactional
     public IssuedCredentials create(String name, Set<String> documentTypeCodes, Set<String> signerUsernames,
                                     String actor) {
-        String apiKey = KEY_MARKER + randomToken(32);
-        String webhookSecret = randomToken(32);
+        return store(name, documentTypeCodes, signerUsernames, KEY_MARKER + randomToken(32), randomToken(32), actor);
+    }
+
+    /**
+     * A client with an API key and webhook secret given by the caller instead of generated: for a
+     * sandbox seed pack, whose values are known to the client application's tests. Same format
+     * as generated values: {@code tq_} and 43 base64url characters; a secret of 43 base64url
+     * characters.
+     */
+    @Transactional
+    public IssuedCredentials createWithCredentials(String name, Set<String> documentTypeCodes,
+                                                   Set<String> signerUsernames, String apiKey, String webhookSecret,
+                                                   String actor) {
+        if (apiKey == null || !apiKey.matches(KEY_MARKER + GENERATED_TOKEN)) {
+            throw new IllegalArgumentException("API client " + name + ": api key must be " + KEY_MARKER
+                    + " followed by 43 base64url characters");
+        }
+        if (webhookSecret == null || !webhookSecret.matches(GENERATED_TOKEN)) {
+            throw new IllegalArgumentException("API client " + name + ": webhook secret must be 43 base64url characters");
+        }
+        return store(name, documentTypeCodes, signerUsernames, apiKey, webhookSecret, actor);
+    }
+
+    private IssuedCredentials store(String name, Set<String> documentTypeCodes, Set<String> signerUsernames,
+                                    String apiKey, String webhookSecret, String actor) {
         ApiClient client = new ApiClient(name, apiKey.substring(0, 11), Commands.sha256Hex(apiKey.getBytes(StandardCharsets.UTF_8)),
                 transit.encrypt(webhookSecretKey, webhookSecret), actor);
         for (String code : documentTypeCodes) {

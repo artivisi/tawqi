@@ -1,0 +1,87 @@
+# Sandbox for client application integration tests and demos (docs/developer-guide, "Sandbox
+# for client CI"): SPRING_PROFILES_ACTIVE=sandbox on the published image, with PostgreSQL,
+# OpenBao in dev mode and an OIDC provider next to it (docker/sandbox/compose.yml). Invented
+# data only. Every value can be replaced from the environment, e.g. SPRING_DATASOURCE_URL or
+# TAWQI_HOSTS_SIGN. Refused together with the prod profile.
+#
+# Not set here, because they depend on the pack: tawqi.sandbox.pack (the pack file) and
+# tawqi.portal.allowed-email-domains (the domains of the holders' emails in the pack).
+server:
+  port: 8080
+
+# Reachable from outside the container so a client can wait on /actuator/health/readiness.
+management:
+  server:
+    port: 8081
+    address: 0.0.0.0
+
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/tawqi
+    username: tawqi
+    password: tawqi
+  # OpenBao dev mode with a known root token: the sandbox sets up its own PKI and Transit.
+  cloud:
+    vault:
+      uri: http://openbao:8200
+      token: sandbox-root-token
+      authentication: TOKEN
+  security:
+    oauth2:
+      client:
+        registration:
+          sso:
+            client-id: tawqi-sandbox
+            client-secret: tawqi-sandbox
+        provider:
+          sso:
+            # The issuer must be the same URL for Tawqi (inside the container) and for the
+            # client's browser: see the compose file.
+            issuer-uri: http://oidc.localhost:8090/default
+  mail:
+    host: mailpit
+    port: 1025
+
+logging:
+  level:
+    id.artivisi.tawqi: INFO
+
+tawqi:
+  sandbox:
+    set-up-open-bao: true
+  institution:
+    name: Institusi Sandbox
+    code: sandbox
+    time-zone: Asia/Jakarta
+  hosts:
+    sign: sign.localhost
+    verify: verify.localhost
+    verify-base-url: http://verify.localhost:8080/d/
+    sign-base-url: http://sign.localhost:8080/
+  storage:
+    path: /var/lib/tawqi/sandbox
+  openbao:
+    pki-mount: pki-sandbox
+    transit-mount: transit-sandbox
+    transit-key-prefix: signer-
+    webhook-secret-key: webhook-secrets
+    totp-secret-key: totp-secrets
+  signing:
+    document-code-prefix: SBX
+  webhook:
+    retry-delay-seconds: 2
+    allow-http-callbacks: true
+  portal:
+    totp-issuer: Tanda Tangan Sandbox
+    sso:
+      name: Sandbox
+      # The sandbox provider has no hosted-domain claim
+      domain-claim: none
+  mail:
+    from: Tawqi Sandbox <noreply@sandbox.invalid>
+    security-notice-recipients: it@sandbox.invalid
+    poll-seconds: 2
+  branding:
+    primary-color: "#1b4a4b"
+    accent-color: "#a8874a"
+    logo: /opt/tawqi/branding/tawqi.svg

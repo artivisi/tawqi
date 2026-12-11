@@ -145,6 +145,18 @@ class AdminApiTest {
                 Map.of("nip", "017.190", "nidn", "0408067907", "reason", "Salah ketik NIP"));
         assertThat(corrected.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(corrected.getBody()).containsEntry("nip", "017.190").containsEntry("status", "PENDING_ACTIVATION");
+
+        ResponseEntity<Map> ended = post("/api/v1/admin/holders/" + holderId + "/end",
+                Map.of("reason", "Dimutasi ke unit lain"));
+        assertThat(ended.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(ended.getBody()).containsEntry("status", "ENDED");
+        assertThat(post("/api/v1/admin/holders/" + holderId + "/end", Map.of("reason", "Lagi")).getStatusCode())
+                .isEqualTo(HttpStatus.CONFLICT);
+        assertThat(auditRepository.findByEntityTypeAndEntityIdOrderByCreatedAtDesc("PositionHolder", holderId))
+                .anySatisfy(e -> {
+                    assertThat(e.getAction()).isEqualTo("ENDED");
+                    assertThat(e.getActor()).isEqualTo(adminEmail);
+                });
     }
 
     @Test

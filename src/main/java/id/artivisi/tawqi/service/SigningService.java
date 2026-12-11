@@ -127,6 +127,11 @@ public class SigningService {
         DocumentType type = documentType(cmd.documentType());
         validateSubject(cmd.subject());
         validateWorkflow(cmd.workflow(), cmd.signers().size());
+        // The API requires a callback; a caller of the service may submit without one (no webhooks).
+        if (cmd.callbackUrl() != null && !cmd.callbackUrl().startsWith("https://")
+                && !properties.webhook().allowHttpCallbacks()) {
+            throw new InvalidRequestException("callbackUrl", "must be an https URL");
+        }
 
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < cmd.signers().size(); i++) {

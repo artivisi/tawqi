@@ -26,17 +26,17 @@ Requires Java 25 and Docker (tests start PostgreSQL, OpenBao, ZAP and an HTTPS w
 
 ## Demo data
 
-A seed pack (`src/test/resources/demo/<pack>/seed.yml`, test sources only, so the production jar carries neither the seeder nor the packs) loads document types, personal and institutional signers with real Transit keys and certificates, API clients, and letters in every status into an **empty** installation, through the same services as the API:
+A sandbox pack (`src/test/resources/demo/<pack>/seed.yml`) loads document types, personal and institutional signers with real Transit keys and certificates, API clients with fixed keys, and letters in every status into an **empty** installation, through the same services as the API (profile `sandbox`, refused together with `prod`):
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d
 # Once per OpenBao start (dev mode is in memory): CA chain, Transit, policy and AppRole for code `dev`
 docker compose -f docker/docker-compose.yml exec openbao sh /openbao/scripts/dev-init.sh dev "STMIK Tazkia (dev)" verify.localhost
-./mvnw spring-boot:test-run -Dspring-boot.run.main-class=id.artivisi.tawqi.TawqiApplication -Dspring-boot.run.profiles=dev,demo \
-  -Dspring-boot.run.arguments="--tawqi.demo.pack=stmik --tawqi.demo.credentials-file=data/demo-credentials.txt"
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev,sandbox \
+  -Dspring-boot.run.arguments="--tawqi.sandbox.pack=src/test/resources/demo/stmik/seed.yml"
 ```
 
-API keys and webhook secrets are written once to the credentials file (refused if it exists). The seed needs an empty database and empty document storage, and refuses otherwise. Reset both: `docker compose -f docker/docker-compose.yml down -v && rm -rf data/documents`. Requests are routed by Host: `sign.localhost:8080` for the API, `verify.localhost:8080` for the verify pages. `DemoSeedTest` keeps the pack loadable.
+The pack is loaded on the first start only; a later start finds its marker and leaves the data as it is. A database with other data, or non-empty document storage, is refused. Reset both: `docker compose -f docker/docker-compose.yml down -v && rm -rf data/documents`. Requests are routed by Host: `sign.localhost:8080` for the API, `verify.localhost:8080` for the verify pages. `SandboxSeedTest` keeps the pack loadable; client applications use the same mechanism for their integration tests (#5).
 
 ## Quality and security checks
 

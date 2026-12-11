@@ -1,4 +1,4 @@
-# Demo seed pack: a fictional STMIK with the three integrations from docs/developer-guide, in
+# Sandbox pack (tawqi.sandbox.pack): a fictional STMIK with the three integrations from docs/developer-guide, in
 # every state the admin pages and the user manual show.
 # All people and numbers are fictional.
 seed:
@@ -112,19 +112,27 @@ seed:
       accountable-position: Kepala Bagian Administrasi Akademik dan Kemahasiswaan
       document-types: [SURAT_AKTIF_KULIAH]
 
+  # Fixed keys and secrets: public, invented data only.
   api-clients:
     - name: siakad
       document-types: [SURAT_AKTIF_KULIAH, SURAT_PENGANTAR_MAGANG, PENGUMUMAN, MEMO]
       signers: [waket1, kaprodi.si, kaprodi.ti, kaak, ketua]
+      api-key: tq_QKR5y5AEi-deGgvS54K2RqnKQIqYXazasQwbTv0Uhmc
+      webhook-secret: hqR2htDb-mhTtRxOzmTQpW14aUVmGPK1G5HW3TeP1fk
     - name: pmb
       document-types: [SURAT_PENERIMAAN]
       signers: [ketua]
+      api-key: tq_c_BsZfRkhNBmrV09OeagD8roDEiHJe5BrBnPrgyM_DY
+      webhook-secret: W_P_lFgNJ4TOBS1m708IfWAPbqUL4la0vK0_ZBsCcoM
     - name: kiosk
       document-types: [SURAT_AKTIF_KULIAH]
       signers: [layanan-akademik-mandiri]
+      api-key: tq_VnoFlsTA8KGkfF-THHHHoZZ8WuUVNdY92qcS_TwnVgM
+      webhook-secret: cY28zZrpNEfSLkQhRd-eKCP2-YdZFUYmFjQAaHD19l0
 
   # Ahmad Fauzan is both an official and an admin; the TIK staff member is an admin only.
   admins: [ahmad.fauzan@demo.invalid, tik@demo.invalid]
+  admin-tokens: []
 
   documents:
     - external-reference: "siakad:surat:demo-0001"

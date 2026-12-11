@@ -83,26 +83,27 @@
         </figure>
     </section>
 
-    <form class="card" method="post" th:if="${item.stage().name() == 'YOUR_TURN'}"
+    <form class="card" method="post" th:if="${item.stage().name() == 'YOUR_TURN'}" data-tawqi="sign-form"
           th:action="@{/dokumen/{id}/tandatangan(id=${item.documentId()})}">
         <h2>Tanda tangani</h2>
-        <label class="check"><input type="checkbox" name="setuju" value="true" required>
+        <label class="check"><input type="checkbox" name="setuju" value="true" required
+                                    data-tawqi="sign-confirm">
             <span data-statement th:text="${readStatement}">Pernyataan</span></label>
         <label for="kode">Kode enam digit dari aplikasi authenticator</label>
         <input id="kode" name="kode" class="code-input" inputmode="numeric" autocomplete="one-time-code"
-               pattern="[0-9]{6}" maxlength="6" required>
-        <button type="submit" class="button">Tanda tangani</button>
+               pattern="[0-9]{6}" maxlength="6" required data-tawqi="sign-code">
+        <button type="submit" class="button" data-tawqi="sign-submit">Tanda tangani</button>
     </form>
 
     <form class="card" method="post"
           th:if="${item.stage().name() == 'YOUR_TURN' or item.stage().name() == 'WAITING_FOR_EARLIER'}"
-          th:action="@{/dokumen/{id}/tolak(id=${item.documentId()})}">
+          data-tawqi="reject-form" th:action="@{/dokumen/{id}/tolak(id=${item.documentId()})}">
         <h2>Tolak</h2>
         <p class="muted">Tolak dokumen yang isinya salah atau di luar kewenangan jabatan. Alasan diteruskan ke aplikasi
             pengirim.</p>
         <label for="alasan">Alasan penolakan</label>
-        <textarea id="alasan" name="alasan" rows="3" required></textarea>
-        <button type="submit" class="button button-secondary">Tolak dokumen</button>
+        <textarea id="alasan" name="alasan" rows="3" required data-tawqi="reject-reason"></textarea>
+        <button type="submit" class="button button-secondary" data-tawqi="reject-submit">Tolak dokumen</button>
     </form>
 
     <p class="aside"><a th:href="@{/dokumen}">Kembali ke daftar dokumen</a></p>

@@ -1,11 +1,13 @@
-# The image build consumes pom.xml, .git, src/ and the two analysis config files only.
+# The image build consumes pom.xml, .git, src/, docker/branding (the sandbox's default logo) and the
+# two analysis config files only.
 # Do NOT exclude .git: git-commit-id-maven-plugin reads it.
 target/
 data/
 logs/
 docs/
 deploy/
-docker/
+docker/*
+!docker/branding/
 .github/
 .claude/
 .idea/

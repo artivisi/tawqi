@@ -101,11 +101,17 @@ public record TawqiProperties(
     public record Signing(@NotBlank @Pattern(regexp = "[A-Z0-9]+") String documentCodePrefix) {
     }
 
-    /** One attempt plus {@code retryCount} retries, {@code retryDelaySeconds} times the attempt number apart. */
+    /**
+     * One attempt plus {@code retryCount} retries, {@code retryDelaySeconds} times the attempt
+     * number apart. {@code allowHttpCallbacks}: accept {@code http://} callback URLs, for a
+     * sandbox whose client application listens without TLS on the same host; false everywhere
+     * else, where a callback must be {@code https://}.
+     */
     public record Webhook(
             @NotNull @Positive Integer timeoutSeconds,
             @NotNull @Positive Integer retryCount,
-            @NotNull @Positive Integer retryDelaySeconds) {
+            @NotNull @Positive Integer retryDelaySeconds,
+            @NotNull Boolean allowHttpCallbacks) {
     }
 
     /**

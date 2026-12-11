@@ -86,6 +86,13 @@ public class AdminApiController {
         return service.correctIdentifiers(admin, id, body, request.getRemoteAddr());
     }
 
+    /** Ends the appointment early; documents waiting for the holder are rejected (HOLDER_ENDED). */
+    @PostMapping("/holders/{id}/end")
+    public HolderInfo endHolder(@AuthenticationPrincipal AdminApiPrincipal admin, @PathVariable UUID id,
+                                @RequestBody @Valid AdminApiDtos.EndRequest body, HttpServletRequest request) {
+        return service.endHolder(admin, id, body, request.getRemoteAddr());
+    }
+
     private static byte[] bytes(MultipartFile file) {
         try {
             return file.getBytes();

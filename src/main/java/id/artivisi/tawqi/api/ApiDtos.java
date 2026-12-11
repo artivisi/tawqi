@@ -64,7 +64,7 @@ public final class ApiDtos {
             @NotNull LocalDate issueDate,
             @NotEmpty List<@Valid @NotNull SignerEntry> signers,
             @NotNull WorkflowType workflow,
-            @NotBlank @Size(max = 1000) @Pattern(regexp = "https://\\S+", message = "must be an https URL")
+            @NotBlank @Size(max = 1000) @Pattern(regexp = "https?://\\S+", message = "must be an https URL")
             String callbackUrl) {
     }
 

@@ -51,7 +51,7 @@ class OidcProviderWithoutDomainClaimTest extends PlaywrightTestBase {
     void loginWithoutDomainClaimIsAdmitted() {
         page.navigate(signUrl("/aktivasi"));
         page.waitForURL("**/masuk");
-        assertThat(page.locator("[data-login=sso]")).hasText("Masuk dengan Keycloak Kampus");
+        assertThat(page.locator("[data-tawqi=login]")).hasText("Masuk dengan Keycloak Kampus");
 
         oidcLogin(subject, email, true, null);
 

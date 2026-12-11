@@ -70,6 +70,43 @@ public class AdminApiTokenService {
     public IssuedToken issue(UUID ownerAccountId, String label, Integer hours, String ipAddress) {
         adminService.requireAdmin(ownerAccountId);
         PortalAccount owner = accountRepository.findById(ownerAccountId).orElseThrow();
+        validate(label, hours);
+        byte[] random = new byte[32];
+        RANDOM.nextBytes(random);
+        return store(owner, label, hours, TOKEN_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(random),
+                ipAddress);
+    }
+
+    /**
+     * A token whose value is given by the caller instead of generated: for a sandbox seed pack,
+     * whose value is known to the client application's tests. Same rules as {@link #issue}; the
+     * value has the generated format, {@code tqa_} and 43 base64url characters.
+     */
+    @Transactional
+    public IssuedToken issueWithValue(UUID ownerAccountId, String label, Integer hours, String value,
+                                      String ipAddress) {
+        if (value == null || !value.matches(TOKEN_MARKER + "[A-Za-z0-9_-]{43}")) {
+            throw new IllegalArgumentException("Admin token must be " + TOKEN_MARKER + " followed by 43 base64url characters");
+        }
+        adminService.requireAdmin(ownerAccountId);
+        PortalAccount owner = accountRepository.findById(ownerAccountId).orElseThrow();
+        validate(label, hours);
+        return store(owner, label, hours, value, ipAddress);
+    }
+
+    private IssuedToken store(PortalAccount owner, String label, Integer hours, String value, String ipAddress) {
+        Instant expiresAt = Instant.now().plus(Duration.ofHours(hours));
+        AdminApiToken token = tokenRepository.save(new AdminApiToken(owner, label.trim(),
+                value.substring(0, PREFIX_LENGTH), hash(value), expiresAt, owner.getEmail()));
+        auditService.log("AdminApiToken", token.getId(), "ISSUED", owner.getEmail(), Map.of(
+                "label", token.getLabel(), "prefix", token.getTokenPrefix(), "expiresAt", expiresAt.toString()),
+                ipAddress);
+        log.info("Admin API token {}... issued to {}, expires {}", token.getTokenPrefix(),
+                LogText.clean(owner.getEmail()), expiresAt);
+        return new IssuedToken(token, value);
+    }
+
+    private void validate(String label, Integer hours) {
         if (label == null || label.isBlank()) {
             throw new InvalidRequestException("label", "is required, e.g. the tool and the task");
         }
@@ -80,18 +117,6 @@ public class AdminApiTokenService {
         if (hours == null || hours < 1 || hours > max) {
             throw new InvalidRequestException("hours", "1 to " + max);
         }
-        byte[] random = new byte[32];
-        RANDOM.nextBytes(random);
-        String value = TOKEN_MARKER + Base64.getUrlEncoder().withoutPadding().encodeToString(random);
-        Instant expiresAt = Instant.now().plus(Duration.ofHours(hours));
-        AdminApiToken token = tokenRepository.save(new AdminApiToken(owner, label.trim(),
-                value.substring(0, PREFIX_LENGTH), hash(value), expiresAt, owner.getEmail()));
-        auditService.log("AdminApiToken", token.getId(), "ISSUED", owner.getEmail(), Map.of(
-                "label", token.getLabel(), "prefix", token.getTokenPrefix(), "expiresAt", expiresAt.toString()),
-                ipAddress);
-        log.info("Admin API token {}... issued to {}, expires {}", token.getTokenPrefix(),
-                LogText.clean(owner.getEmail()), expiresAt);
-        return new IssuedToken(token, value);
     }
 
     /** Any admin may revoke any token. */
