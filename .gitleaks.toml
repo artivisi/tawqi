@@ -45,4 +45,6 @@ regexes = [
 ]
 paths = [
     '''src/test/resources/.*''',
+    # Invented credentials of the sandbox example pack, public on purpose (docs/developer-guide, "Sandbox for client CI").
+    '''docker/sandbox/pack\.example\.yml''',
 ]
