@@ -81,6 +81,9 @@ public class ProvisionRunner implements ApplicationRunner {
         if (Files.exists(credentials)) {
             throw new IllegalStateException("Provision refused: credentials file exists: " + credentials);
         }
+        int[] grantTypes = new int[1];
+        int[] grantClients = new int[1];
+        int[] grantUnchanged = new int[1];
         transaction.executeWithoutResult(status -> {
             for (ProvisionFile.DocumentTypeEntry t : file.documentTypes()) {
                 if (documentTypeRepository.existsById(t.code())) {
@@ -105,6 +108,13 @@ public class ProvisionRunner implements ApplicationRunner {
                 positionService.createPosition(new PositionService.NewPosition(p.code(), p.title(),
                         new HashSet<>(p.documentTypes()), new HashSet<>(p.apiClients())), ACTOR, null);
             }
+            for (ProvisionFile.PositionGrantEntry g : file.positionGrants()) {
+                var result = positionService.grantAccess(g.position(), new HashSet<>(g.documentTypes()),
+                        new HashSet<>(g.apiClients()), ACTOR, null);
+                grantTypes[0] += result.typesAdded();
+                grantClients[0] += result.clientsAdded();
+                grantUnchanged[0] += result.unchanged();
+            }
             for (ProvisionFile.PortalReturnUrlEntry r : file.portalReturnUrls()) {
                 apiClientRepository.findByName(r.client())
                         .orElseThrow(() -> new IllegalStateException("Provision refused: unknown API client: "
@@ -124,9 +134,11 @@ public class ProvisionRunner implements ApplicationRunner {
                 writeCredentials(credentials, lines);
             }
         });
-        log.info("Provisioned {} document types, {} API clients, {} positions, {} return URLs, "
+        log.info("Provisioned {} document types, {} API clients, {} positions, {} position grants "
+                        + "({} document types added, {} client grants added, {} already granted), {} return URLs, "
                         + "{} client scopes, {} TOTP resets, {} admins{}",
                 file.documentTypes().size(), file.apiClients().size(), file.positions().size(),
+                file.positionGrants().size(), grantTypes[0], grantClients[0], grantUnchanged[0],
                 file.portalReturnUrls().size(), file.apiClientScopes().size(), file.totpResets().size(),
                 file.admins().size(),
                 file.apiClients().isEmpty() ? "" : "; credentials written to " + credentials.toAbsolutePath());
@@ -150,10 +162,10 @@ public class ProvisionRunner implements ApplicationRunner {
                     .bind("provision", ProvisionFile.class)
                     .orElseThrow(() -> new IllegalStateException("Provision file " + path + " has no 'provision' root"));
             if (file.documentTypes() == null || file.apiClients() == null || file.positions() == null
-                    || file.portalReturnUrls() == null || file.apiClientScopes() == null
+                    || file.positionGrants() == null || file.portalReturnUrls() == null || file.apiClientScopes() == null
                     || file.totpResets() == null || file.admins() == null) {
                 throw new IllegalStateException("Provision file " + path + " must list document-types, api-clients, "
-                        + "positions, portal-return-urls, api-client-scopes, totp-resets and admins "
+                        + "positions, position-grants, portal-return-urls, api-client-scopes, totp-resets and admins "
                         + "(an empty list is allowed)");
             }
             for (ProvisionFile.ApiClientScopeEntry c : file.apiClientScopes()) {
@@ -166,6 +178,13 @@ public class ProvisionRunner implements ApplicationRunner {
                 if (p.code() == null || p.title() == null || p.documentTypes() == null || p.apiClients() == null) {
                     throw new IllegalStateException("Provision file " + path + ": position " + p.code()
                             + " needs code, title, document-types and api-clients");
+                }
+            }
+            for (ProvisionFile.PositionGrantEntry g : file.positionGrants()) {
+                if (g.position() == null || g.documentTypes() == null || g.apiClients() == null
+                        || g.documentTypes().isEmpty() && g.apiClients().isEmpty()) {
+                    throw new IllegalStateException("Provision file " + path + ": position-grants entries need "
+                            + "position, document-types and api-clients (a list may be empty, not both)");
                 }
             }
             for (ProvisionFile.PortalReturnUrlEntry r : file.portalReturnUrls()) {

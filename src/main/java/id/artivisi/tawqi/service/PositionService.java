@@ -2,12 +2,14 @@ package id.artivisi.tawqi.service;
 
 import id.artivisi.tawqi.config.TawqiProperties;
 import id.artivisi.tawqi.domain.ApiClient;
+import id.artivisi.tawqi.domain.DocumentType;
 import id.artivisi.tawqi.domain.PortalAccount;
 import id.artivisi.tawqi.domain.PositionHolder;
 import id.artivisi.tawqi.domain.RejectionKind;
 import id.artivisi.tawqi.domain.Signer;
 import id.artivisi.tawqi.domain.SignerType;
 import id.artivisi.tawqi.repository.ApiClientRepository;
+import id.artivisi.tawqi.repository.DocumentTypeRepository;
 import id.artivisi.tawqi.repository.PortalAccountRepository;
 import id.artivisi.tawqi.repository.PositionHolderRepository;
 import id.artivisi.tawqi.repository.SignerCertificateRepository;
@@ -23,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.TreeSet;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -49,6 +52,7 @@ public class PositionService {
     private final PortalAccountRepository accountRepository;
     private final SignerCertificateRepository certificateRepository;
     private final ApiClientRepository apiClientRepository;
+    private final DocumentTypeRepository documentTypeRepository;
     private final SignerService signerService;
     private final SigningService signingService;
     private final OpenBaoPkiService openBaoPkiService;
@@ -60,7 +64,7 @@ public class PositionService {
     public PositionService(SignerRepository signerRepository, PositionHolderRepository holderRepository,
                            PortalAccountRepository accountRepository,
                            SignerCertificateRepository certificateRepository, ApiClientRepository apiClientRepository,
-                           SignerService signerService, SigningService signingService,
+                           DocumentTypeRepository documentTypeRepository, SignerService signerService, SigningService signingService,
                            OpenBaoPkiService openBaoPkiService, StorageService storageService,
                            MailService mailService, AuditService auditService, TawqiProperties properties) {
         this.signerRepository = signerRepository;
@@ -68,6 +72,7 @@ public class PositionService {
         this.accountRepository = accountRepository;
         this.certificateRepository = certificateRepository;
         this.apiClientRepository = apiClientRepository;
+        this.documentTypeRepository = documentTypeRepository;
         this.signerService = signerService;
         this.signingService = signingService;
         this.openBaoPkiService = openBaoPkiService;
@@ -107,6 +112,59 @@ public class PositionService {
         log.info("Position {} ({}) created by {}", LogText.clean(position.getUsername()),
                 LogText.clean(position.getPosition()), LogText.clean(actor));
         return position;
+    }
+
+    /** What {@link #grantAccess} changed: entries added, and entries that were already granted. */
+    public record GrantResult(int typesAdded, int clientsAdded, int unchanged) {
+    }
+
+    /**
+     * Adds document types to an existing position and lets API clients address it. Only adds:
+     * nothing is removed, and what is already granted counts as unchanged. An unknown or ended
+     * position, document type or client is an error.
+     */
+    @Transactional
+    public GrantResult grantAccess(String code, Set<String> documentTypes, Set<String> apiClients, String actor,
+                                   String ipAddress) {
+        Signer position = signerRepository.findByUsernameAndDeletedAtIsNull(code)
+                .filter(x -> x.getType() == SignerType.PERSONAL)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown position: " + code));
+        if (position.isEnded()) {
+            throw new ConflictException("Position " + code + " has ended");
+        }
+        int typesAdded = 0;
+        int clientsAdded = 0;
+        int unchanged = 0;
+        Set<String> added = new TreeSet<>();
+        for (String typeCode : documentTypes) {
+            DocumentType type = documentTypeRepository.findById(typeCode)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown document type: " + typeCode));
+            if (position.getAllowedDocumentTypes().add(type)) {
+                added.add(typeCode);
+                typesAdded++;
+            } else {
+                unchanged++;
+            }
+        }
+        if (!added.isEmpty()) {
+            position.setUpdatedBy(actor);
+            auditService.log("Signer", position.getId(), "DOCUMENT_TYPES_ADDED", actor, Map.of("added", added),
+                    ipAddress);
+        }
+        for (String clientName : apiClients) {
+            ApiClient client = apiClientRepository.findByName(clientName)
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown API client: " + clientName));
+            if (client.getSigners().add(position)) {
+                auditService.log("ApiClient", client.getId(), "SIGNER_GRANTED", actor,
+                        Map.of("signer", position.getUsername()), ipAddress);
+                clientsAdded++;
+            } else {
+                unchanged++;
+            }
+        }
+        log.info("Position {} access: {} types added, {} clients added, {} unchanged by {}",
+                LogText.clean(code), typesAdded, clientsAdded, unchanged, LogText.clean(actor));
+        return new GrantResult(typesAdded, clientsAdded, unchanged);
     }
 
     // ---------------------------------------------------------------- holders

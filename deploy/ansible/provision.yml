@@ -5,15 +5,18 @@
 #   ./deploy.sh <client> <instance> provision.yml -e provision_app=<name>
 #
 # Input (plain, committed): <client_dir>/provision/<instance>/<name>.yml, a `provision` root
-#   with document-types, api-clients, positions, portal-return-urls, api-client-scopes,
-#   totp-resets and admins
+#   with document-types, api-clients, positions, position-grants, portal-return-urls,
+#   api-client-scopes, totp-resets and admins
 #   (every section present; empty lists allowed). api-clients is empty, or exactly one entry
 #   named <name>.
 # Output, only when api-clients is not empty (Ansible Vault, committed):
 #   <client_dir>/secrets/<instance>/apps/<name>.yml with tawqi_base_url, tawqi_api_key,
 #   tawqi_webhook_secret. Refuses to run when it exists.
-# Positions, return URLs and TOTP resets need no output: the runner refuses an existing position
-# code. Holders are appointed with the SK PDF on the admin pages or through the admin API
+# Positions, position grants, return URLs and TOTP resets need no output: the runner refuses an
+# existing position code. position-grants adds document types and client access to existing
+# positions (position, document-types, api-clients; never removes; an item already granted is
+# counted as unchanged, not an error; an unknown position, type or client refuses the whole run).
+# An older Tawqi release ignores the section, so check the "position grants" count in the report. Holders are appointed with the SK PDF on the admin pages or through the admin API
 # (/api/v1/admin/appointments), never from a provision file.
 # The run is one transaction on the server (ProvisionRunner); the key and secret exist in
 # plain text only in a root-owned temporary directory that is removed afterwards.

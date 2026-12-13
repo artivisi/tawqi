@@ -73,6 +73,7 @@ class ProvisionRunnerTest {
                       title: Ketua Program Studi
                       document-types: [PROV_PENGUMUMAN]
                       api-clients: []
+                  position-grants: []
                   portal-return-urls:
                     - client: prov-app
                       url: https://prov-app.test.local/
@@ -176,5 +177,54 @@ class ProvisionRunnerTest {
 
         assertThatThrownBy(() -> again.run(new DefaultApplicationArguments()))
                 .hasMessageContaining("credentials file exists");
+    }
+
+    /** position-grants: adds types and client access to existing positions, never removes, reports repeats. */
+    @Test
+    void grantsAccessToExistingPositionsAndRefusesUnknownOnes() throws IOException {
+        Path grants = DIR.resolve("grants.yml");
+        Files.writeString(grants, """
+                provision:
+                  document-types:
+                    - code: PROV_NOTULEN
+                      name: Notulen Uji
+                  api-clients: []
+                  positions: []
+                  position-grants:
+                    - position: prov-kaprodi
+                      document-types: [PROV_NOTULEN, PROV_PENGUMUMAN]
+                      api-clients: [prov-app]
+                  portal-return-urls: []
+                  api-client-scopes: []
+                  totp-resets: []
+                  admins: []
+                """);
+        runner(grants).run(new DefaultApplicationArguments());
+
+        transaction.executeWithoutResult(s -> {
+            Signer kaprodi = signerRepository.findByUsernameAndDeletedAtIsNull("prov-kaprodi").orElseThrow();
+            assertThat(kaprodi.getAllowedDocumentTypes()).extracting(DocumentType::getCode)
+                    .containsExactlyInAnyOrder("PROV_PENGUMUMAN", "PROV_NOTULEN");
+            assertThat(apiClientRepository.findByName("prov-app").orElseThrow().getSigners())
+                    .extracting(Signer::getUsername).containsExactlyInAnyOrder("prov-waket1", "prov-kaprodi");
+        });
+
+        PositionService.GrantResult again = transaction.execute(s -> positionService.grantAccess("prov-kaprodi",
+                java.util.Set.of("PROV_NOTULEN"), java.util.Set.of("prov-app"), "provision", null));
+        assertThat(again).isEqualTo(new PositionService.GrantResult(0, 0, 2));
+
+        Path unknown = DIR.resolve("unknown.yml");
+        Files.writeString(unknown, Files.readString(grants)
+                .replace("name: Notulen Uji", "name: Notulen Dua").replace("PROV_NOTULEN", "PROV_NOTULEN2")
+                .replace("prov-kaprodi", "prov-tidak-ada"));
+        assertThatThrownBy(() -> runner(unknown).run(new DefaultApplicationArguments()))
+                .hasMessageContaining("Unknown position: prov-tidak-ada");
+        assertThat(documentTypeRepository.findById("PROV_NOTULEN2")).isEmpty();
+    }
+
+    private ProvisionRunner runner(Path file) {
+        return new ProvisionRunner(new ProvisionProperties(file.toString(), DIR.resolve(file.getFileName() + ".env")
+                .toString()), documentTypeRepository, apiClientRepository, apiClientService, signerRepository,
+                portalAccountService, adminService, positionService, transaction);
     }
 }
