@@ -38,7 +38,19 @@
   vars:
     required_vars:
       - backup_remote_target
-      - backup_remote_retention_days
+      - backup_remote_prune
       - backup_remote_rclone_config
       - backup_encryption_passphrase
   when: validate_scope == 'site' and backup_remote_enabled
+
+- name: Validate backup_remote_prune is a boolean
+  ansible.builtin.fail:
+    msg: "backup_remote_prune must be true or false"
+  when: validate_scope == 'site' and backup_remote_enabled and backup_remote_prune is not boolean
+
+- name: Validate remote retention
+  ansible.builtin.include_tasks: require-vars.yml
+  vars:
+    required_vars:
+      - backup_remote_retention_days
+  when: validate_scope == 'site' and backup_remote_enabled and backup_remote_prune

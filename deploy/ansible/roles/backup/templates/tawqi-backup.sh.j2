@@ -61,7 +61,9 @@ if [ "$REMOTE_ENABLED" = "true" ]; then
             --passphrase-file "$CONF_DIR/encryption-passphrase" -o "$archive"
     rclone --config "$CONF_DIR/rclone.conf" copy "$archive" "$REMOTE_TARGET"
     rm -f "$archive"
-    rclone --config "$CONF_DIR/rclone.conf" delete --min-age "${REMOTE_RETENTION_DAYS}d" "$REMOTE_TARGET"
+    if [ "$REMOTE_PRUNE" = "true" ]; then
+        rclone --config "$CONF_DIR/rclone.conf" delete --min-age "${REMOTE_RETENTION_DAYS}d" "$REMOTE_TARGET"
+    fi
 fi
 
 find "$BACKUP_ROOT" -mindepth 1 -maxdepth 1 -type d -name '20*' -mtime +"$RETENTION_DAYS" -exec rm -rf {} +

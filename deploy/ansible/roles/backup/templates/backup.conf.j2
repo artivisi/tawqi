@@ -6,5 +6,8 @@ BAO_ADDR={{ openbao_addr }}
 REMOTE_ENABLED={{ 'true' if backup_remote_enabled else 'false' }}
 {% if backup_remote_enabled %}
 REMOTE_TARGET={{ backup_remote_target }}
+REMOTE_PRUNE={{ 'true' if backup_remote_prune else 'false' }}
+{% if backup_remote_prune %}
 REMOTE_RETENTION_DAYS={{ backup_remote_retention_days }}
+{% endif %}
 {% endif %}

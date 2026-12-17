@@ -34,7 +34,7 @@ Host (`group_vars/all.yml`):
 | `openbao_node_id` | site | Raft node id |
 | `backup_on_calendar` | site | systemd `OnCalendar`, e.g. `*-*-* 01:30:00` |
 | `backup_retention_days` | site | local retention |
-| `backup_remote_enabled` | site | `true` / `false`; when `true`, also `backup_remote_target` (rclone `remote:path`), `backup_remote_retention_days`, `backup_remote_rclone_config` (rclone.conf content), `backup_encryption_passphrase` |
+| `backup_remote_enabled` | site | `true` / `false`; when `true`, also `backup_remote_target` (rclone `remote:path`), `backup_remote_prune` (`true` / `false`: delete expired remote files; `false` when the remote account may not delete), `backup_remote_retention_days` (only with `backup_remote_prune: true`), `backup_remote_rclone_config` (rclone.conf content), `backup_encryption_passphrase` |
 | `nginx_verify_rate`, `nginx_verify_burst` | instance, setup-ssl | `5r/s`, `20` |
 | `certbot_email` | setup-ssl | ACME account email |
 
@@ -65,7 +65,7 @@ Ports: `tawqi_server_port` on all interfaces is blocked by ufw; nginx proxies to
 
 ## Backup
 
-One run of `/usr/local/sbin/tawqi-backup` (timer `tawqi-backup.timer`) writes, per registered installation, `pg_dump -Fc` then a tar of its storage, and finally one OpenBao Raft snapshot, into one timestamped directory with `SHA256SUMS`. The order makes the set consistent: every document row in a dump has its file in the later archive, and every key referenced by the dumps is in the later snapshot. Local sets older than `backup_retention_days` are deleted. With `backup_remote_enabled`, the set is tarred, encrypted with `gpg --symmetric` (AES256, `backup_encryption_passphrase`) and copied with rclone; remote files older than `backup_remote_retention_days` are deleted.
+One run of `/usr/local/sbin/tawqi-backup` (timer `tawqi-backup.timer`) writes, per registered installation, `pg_dump -Fc` then a tar of its storage, and finally one OpenBao Raft snapshot, into one timestamped directory with `SHA256SUMS`. The order makes the set consistent: every document row in a dump has its file in the later archive, and every key referenced by the dumps is in the later snapshot. Local sets older than `backup_retention_days` are deleted. With `backup_remote_enabled`, the set is tarred, encrypted with `gpg --symmetric` (AES256, `backup_encryption_passphrase`) and copied with rclone; with `backup_remote_prune`, remote files older than `backup_remote_retention_days` are deleted.
 
 The snapshot needs an OpenBao token. The script logs in with the `tawqi-backup` AppRole (policy: read `sys/storage/raft/snapshot`) created by `openbao-init.yml`, whose credentials are in `/etc/tawqi-backup/openbao-role-id` and `openbao-secret-id` (root, 0600).
 
